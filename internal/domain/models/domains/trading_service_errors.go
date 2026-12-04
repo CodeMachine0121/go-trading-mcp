@@ -10,3 +10,12 @@ import "errors"
 // not help and sending the same thing later will. Told as one sentence, an assistant
 // spends its retries rewriting a request that was fine.
 var ErrTradingServiceUnreachable = errors.New("連不到交易服務")
+
+// ErrTradingServiceTimedOut is what an ask that waited past its limit without a
+// finished answer gets said about it.
+//
+// It is kept apart from ErrTradingServiceUnreachable on purpose: unreachable means
+// the request never arrived, whereas timed out means the trading service received it
+// and may still be running or have already mutated state, so resending verbatim risks
+// duplicate work or retry storms.
+var ErrTradingServiceTimedOut = errors.New("等待交易服務回覆逾時。交易服務可能仍在處理中，請勿直接原樣重送；請先確認目前狀態或縮小範圍後再決定下一步")

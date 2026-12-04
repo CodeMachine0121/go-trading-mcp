@@ -1,6 +1,7 @@
 package domains
 
 import (
+	"context"
 	"errors"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
@@ -22,6 +23,16 @@ func (failureReasonDomain FailureReasonDomain) ToToolResultDto() dto.ToolResultD
 		return dto.ToolResultDto{
 			Outcome: dto.ToolOutcomeReconnectRequired,
 			Content: ErrReconnectRequired.Error(),
+		}
+	case errors.Is(failureReasonDomain.cause, ErrTradingServiceTimedOut):
+		return dto.ToolResultDto{
+			Outcome: dto.ToolOutcomeTradingServiceTimedOut,
+			Content: failureReasonDomain.cause.Error(),
+		}
+	case errors.Is(failureReasonDomain.cause, context.DeadlineExceeded):
+		return dto.ToolResultDto{
+			Outcome: dto.ToolOutcomeTradingServiceTimedOut,
+			Content: ErrTradingServiceTimedOut.Error() + "：" + failureReasonDomain.cause.Error(),
 		}
 	case errors.Is(failureReasonDomain.cause, ErrTradingServiceUnreachable):
 		return dto.ToolResultDto{

@@ -3,9 +3,12 @@ package tradingservice_test
 import (
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -306,7 +309,8 @@ func TestAnAskThatWaitsLongerOutlastsTheUsualWait(t *testing.T) {
 
 				return
 			}
-			assert.ErrorIs(t, sendError, domains.ErrTradingServiceUnreachable)
+			assert.ErrorIs(t, sendError, domains.ErrTradingServiceTimedOut)
+			assert.NotErrorIs(t, sendError, domains.ErrTradingServiceUnreachable)
 		})
 	}
 }
@@ -378,6 +382,235 @@ func TestInspectingWhenTheTradingServiceIsNotThereIsNotAJudgement(t *testing.T) 
 			_, inspectionError := proxy.InspectConnectorAuthorization(context.Background(), "a-token")
 
 			assert.ErrorIs(t, inspectionError, domains.ErrTradingServiceUnreachable)
+		})
+	}
+}
+
+func TestKeepAliveConnectionsAreReusedAcrossConcurrentRequests(t *testing.T) {
+	const concurrency = 8
+
+	var newConnections atomic.Int64
+	gate := make(chan struct{})
+	var wave1Arrived atomic.Int64
+	allArrived := make(chan struct{})
+
+	standIn := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/wave1" {
+			if wave1Arrived.Add(1) == concurrency {
+				close(allArrived)
+			}
+			<-gate
+		}
+		_, _ = writer.Write([]byte(`{"ok":true}`))
+	}))
+	standIn.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			newConnections.Add(1)
+		}
+	}
+	standIn.Start()
+	t.Cleanup(standIn.Close)
+
+	proxy := tradingservice.NewTradingServiceProxy(standIn.URL, 5*time.Second)
+
+	// Wave 1: open 8 concurrent connections simultaneously so all 8 enter the idle pool.
+	wave1Failed := make(chan struct{})
+	var failOnce sync.Once
+	var wave1Group sync.WaitGroup
+	for range concurrency {
+		wave1Group.Add(1)
+		go func() {
+			defer wave1Group.Done()
+			_, sendError := proxy.Send(context.Background(),
+				vo.TradingServiceRequestVo{Verb: vo.RequestVerbRead, Path: "/wave1"}, "")
+			if !assert.NoError(t, sendError) {
+				failOnce.Do(func() { close(wave1Failed) })
+			}
+		}()
+	}
+	select {
+	case <-allArrived:
+	case <-wave1Failed:
+		close(gate)
+		wave1Group.Wait()
+		t.FailNow()
+	}
+	close(gate)
+	wave1Group.Wait()
+
+	connectionsAfterWave1 := newConnections.Load()
+	assert.Equal(t, int64(concurrency), connectionsAfterWave1)
+
+	// Wave 2: 8 more concurrent requests must reuse the 8 pooled keep-alive connections
+	// (would have had to dial 6 new ones under Go's default MaxIdleConnsPerHost of 2).
+	var wave2Group sync.WaitGroup
+	for range concurrency {
+		wave2Group.Add(1)
+		go func() {
+			defer wave2Group.Done()
+			_, sendError := proxy.Send(context.Background(),
+				vo.TradingServiceRequestVo{Verb: vo.RequestVerbRead, Path: "/wave2"}, "")
+			assert.NoError(t, sendError)
+		}()
+	}
+	wave2Group.Wait()
+
+	assert.Equal(t, connectionsAfterWave1, newConnections.Load(),
+		"dedicated pool should keep all 8 idle connections open for reuse")
+}
+
+func TestNon200IntrospectionResponseDrainsBodyAndReusesConnection(t *testing.T) {
+	var newConnections atomic.Int64
+	var callCount atomic.Int64
+
+	standIn := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		if callCount.Add(1) == 1 {
+			writer.WriteHeader(http.StatusTooManyRequests)
+			_, _ = writer.Write([]byte(`{"message":"rate limited"}`))
+			return
+		}
+		_, _ = writer.Write([]byte(`{"active":true,"sub":"42","aud":"https://trading-mcp.example.com/mcp"}` + "\n"))
+	}))
+	standIn.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			newConnections.Add(1)
+		}
+	}
+	standIn.Start()
+	t.Cleanup(standIn.Close)
+
+	proxy := tradingservice.NewTradingServiceProxy(standIn.URL, 5*time.Second)
+
+	_, firstError := proxy.InspectConnectorAuthorization(context.Background(), "token-1")
+	assert.ErrorIs(t, firstError, domains.ErrTradingServiceUnreachable)
+
+	inspection, secondError := proxy.InspectConnectorAuthorization(context.Background(), "token-2")
+	require.NoError(t, secondError)
+	assert.True(t, inspection.IsActive)
+
+	_, thirdError := proxy.InspectConnectorAuthorization(context.Background(), "token-3")
+	require.NoError(t, thirdError)
+
+	assert.Equal(t, int64(1), newConnections.Load(),
+		"draining non-200 bodies and trailing JSON newlines must preserve keep-alive reuse")
+}
+
+func TestAnOversizedAnswerStopsDrainingAtTheCeiling(t *testing.T) {
+	serverReleased := make(chan struct{})
+
+	standIn := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		chunk := []byte(strings.Repeat("x", 1<<20))
+		// Write 17 MiB (16 MiB answer ceiling + 1 MiB beyond), then block until test ends
+		// or client disconnects. An unbounded drain would hang here forever.
+		for range 17 {
+			if _, writeError := writer.Write(chunk); writeError != nil {
+				return
+			}
+		}
+		writer.(http.Flusher).Flush()
+		select {
+		case <-request.Context().Done():
+		case <-serverReleased:
+		}
+	}))
+	t.Cleanup(func() {
+		close(serverReleased)
+		standIn.Close()
+	})
+
+	proxy := tradingservice.NewTradingServiceProxy(standIn.URL, 5*time.Second)
+
+	startedAt := time.Now()
+	response, sendError := proxy.Send(context.Background(),
+		vo.TradingServiceRequestVo{Verb: vo.RequestVerbRead, Path: "/k-candles"}, "")
+
+	require.NoError(t, sendError)
+	assert.Equal(t, 16<<20, len(response.Content))
+	assert.Less(t, time.Since(startedAt), 2*time.Second,
+		"bounded drain must close after 64 KiB rather than waiting for the rest of a runaway body")
+}
+
+func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.T) {
+	testCases := []struct {
+		name        string
+		answer      func(writer http.ResponseWriter)
+		call        func(proxy *tradingservice.TradingServiceProxy) error
+		expectedErr error
+		notErr      error
+	}{
+		{
+			name: "Send 標頭逾時回逾時哨兵",
+			answer: func(writer http.ResponseWriter) {
+				time.Sleep(250 * time.Millisecond)
+				_, _ = writer.Write([]byte(`{}`))
+			},
+			call: func(proxy *tradingservice.TradingServiceProxy) error {
+				_, err := proxy.Send(context.Background(),
+					vo.TradingServiceRequestVo{Verb: vo.RequestVerbRead, Path: "/slow"}, "")
+				return err
+			},
+			expectedErr: domains.ErrTradingServiceTimedOut,
+			notErr:      domains.ErrTradingServiceUnreachable,
+		},
+		{
+			name: "Send 讀取內文逾時回逾時哨兵",
+			answer: func(writer http.ResponseWriter) {
+				writer.WriteHeader(http.StatusOK)
+				writer.(http.Flusher).Flush()
+				time.Sleep(250 * time.Millisecond)
+				_, _ = writer.Write([]byte(`{}`))
+			},
+			call: func(proxy *tradingservice.TradingServiceProxy) error {
+				_, err := proxy.Send(context.Background(),
+					vo.TradingServiceRequestVo{Verb: vo.RequestVerbRead, Path: "/slow-body"}, "")
+				return err
+			},
+			expectedErr: domains.ErrTradingServiceTimedOut,
+			notErr:      domains.ErrTradingServiceUnreachable,
+		},
+		{
+			name: "InspectConnectorAuthorization 標頭逾時回逾時哨兵",
+			answer: func(writer http.ResponseWriter) {
+				time.Sleep(250 * time.Millisecond)
+				_, _ = writer.Write([]byte(`{"active":true}`))
+			},
+			call: func(proxy *tradingservice.TradingServiceProxy) error {
+				_, err := proxy.InspectConnectorAuthorization(context.Background(), "token")
+				return err
+			},
+			expectedErr: domains.ErrTradingServiceTimedOut,
+			notErr:      domains.ErrTradingServiceUnreachable,
+		},
+		{
+			name: "InspectConnectorAuthorization 讀取內文逾時回逾時哨兵",
+			answer: func(writer http.ResponseWriter) {
+				writer.WriteHeader(http.StatusOK)
+				writer.(http.Flusher).Flush()
+				time.Sleep(250 * time.Millisecond)
+				_, _ = writer.Write([]byte(`{"active":true}`))
+			},
+			call: func(proxy *tradingservice.TradingServiceProxy) error {
+				_, err := proxy.InspectConnectorAuthorization(context.Background(), "token")
+				return err
+			},
+			expectedErr: domains.ErrTradingServiceTimedOut,
+			notErr:      domains.ErrTradingServiceUnreachable,
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			standIn := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+				testCase.answer(writer)
+			}))
+			t.Cleanup(standIn.Close)
+			proxy := tradingservice.NewTradingServiceProxy(standIn.URL, 100*time.Millisecond)
+
+			callError := testCase.call(proxy)
+
+			assert.ErrorIs(t, callError, testCase.expectedErr)
+			assert.NotErrorIs(t, callError, testCase.notErr)
 		})
 	}
 }
