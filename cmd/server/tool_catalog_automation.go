@@ -1,6 +1,8 @@
 package main
 
 import (
+	"time"
+
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
@@ -220,7 +222,7 @@ const contractAutoOrderResultNote = "\n\n**合約機器人那一輪排了自動�
 	"partiallyFilled 部分成交（其餘已撤單，例如「部分成交 0.001／0.002」）、unfilled 沒有成交（已撤單）。" +
 	"沒有參考價可算的那一輪沒有這些欄位；**這個功能上線前的紀錄也沒有**——沒有不代表那一輪沒下單"
 
-func strategyBotApiTools() []domains.ApiToolDomain {
+func strategyBotApiTools(longRequestWaitLimit time.Duration) []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
 		domains.NewApiToolDomain(
 			"trading_create_strategy_bot",
@@ -326,7 +328,7 @@ func strategyBotApiTools() []domains.ApiToolDomain {
 				contractStrategyBotSkippedRoundNote+contractAutoOrderResultNote+strategyBotReplyNote,
 			vo.RequestVerbSubmit, "/strategy-bots/{id}/runs",
 			pathParameter("id", "要叫哪一台立刻跑"),
-		),
+		).Waiting(longRequestWaitLimit),
 	}
 }
 

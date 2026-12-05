@@ -20,14 +20,27 @@ import (
 // here waits on a line that could stay open indefinitely.
 const shutdownDrainLimit = 15 * time.Second
 
+// buildHttpServer is the listener with the guards a public-facing process needs.
+//
+// ReadHeaderTimeout and IdleTimeout protect against slow-header and abandoned
+// connections. There is deliberately NO WriteTimeout: it is a deadline on the whole
+// response, so it would cut off Streamable HTTP SSE replies and the 210–300 second
+// abilities mid-answer. How long an ask may take is bounded per ask by the proxy's
+// own wait limits, not by the listener.
+func buildHttpServer(applicationConfig ApplicationConfig) *http.Server {
+	return &http.Server{
+		Addr:              applicationConfig.ServerBindAddress + ":" + applicationConfig.ServerPort,
+		Handler:           buildHttpHandler(applicationConfig),
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+}
+
 func main() {
 	_ = godotenv.Load()
 
 	applicationConfig := loadApplicationConfig()
-	httpServer := &http.Server{
-		Addr:    applicationConfig.ServerBindAddress + ":" + applicationConfig.ServerPort,
-		Handler: buildHttpHandler(applicationConfig),
-	}
+	httpServer := buildHttpServer(applicationConfig)
 
 	stopSignalled, stopListening := signal.NotifyContext(
 		context.Background(), syscall.SIGINT, syscall.SIGTERM)

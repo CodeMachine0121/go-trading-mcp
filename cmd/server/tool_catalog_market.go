@@ -7,7 +7,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
-func kCandleApiTools(liveUpdateWaitLimit time.Duration) []domains.ApiToolDomain {
+func kCandleApiTools(liveUpdateWaitLimit time.Duration, longRequestWaitLimit time.Duration) []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
 		domains.NewApiToolDomain(
 			"trading_create_k_candle",
@@ -81,7 +81,7 @@ func kCandleApiTools(liveUpdateWaitLimit time.Duration) []domains.ApiToolDomain 
 				"\n\n加進觀察清單時會自動補一次，所以正常情況下不必按這一支。沒登錄過的代號回 404。",
 			vo.RequestVerbSubmit, "/k-candles/backfill",
 			bodyParameter("symbol", vo.ToolParameterKindString, "要補哪一個交易標的", true),
-		),
+		).Waiting(longRequestWaitLimit),
 		domains.NewApiToolDomain(
 			"trading_sync_k_candle_history",
 			"同步一段指定長度的歷史。**它不等抓完**——立刻回一筆輪次識別碼，"+
@@ -125,7 +125,7 @@ func kCandleApiTools(liveUpdateWaitLimit time.Duration) []domains.ApiToolDomain 
 	}
 }
 
-func tradingSymbolApiTools() []domains.ApiToolDomain {
+func tradingSymbolApiTools(longRequestWaitLimit time.Duration) []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
 		domains.NewApiToolDomain(
 			"trading_list_trading_symbols",
@@ -149,7 +149,7 @@ func tradingSymbolApiTools() []domains.ApiToolDomain {
 			bodyParameter("market", vo.ToolParameterKindString,
 				"所屬市場：taiwanStock（台股，台北時間 09:00–13:30、週一至週五）"+
 					"或 crypto（加密貨幣，全天候）", true),
-		),
+		).Waiting(longRequestWaitLimit),
 		domains.NewApiToolDomain(
 			"trading_remove_from_watchlist",
 			"把一個交易標的移出觀察清單。**只停止自動抓取**——已經抓回來的 K 線一根都不刪，"+
@@ -190,7 +190,7 @@ func indicatorCalculationParameters() []vo.ToolParameterVo {
 	}
 }
 
-func indicatorApiTools() []domains.ApiToolDomain {
+func indicatorApiTools(longRequestWaitLimit time.Duration) []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
 		domains.NewApiToolDomain(
 			"trading_calculate_indicator",
@@ -214,7 +214,7 @@ func indicatorApiTools() []domains.ApiToolDomain {
 			append([]vo.ToolParameterVo{
 				bodyParameter("symbol", vo.ToolParameterKindString, "要算哪一個交易標的", true),
 			}, indicatorCalculationParameters()...)...,
-		),
+		).Waiting(longRequestWaitLimit),
 		// Sits beside the spot calculation because it runs somebody's strategy script, not market data.
 		domains.NewApiToolDomain(
 			"trading_calculate_contract_indicator",
@@ -235,6 +235,6 @@ func indicatorApiTools() []domains.ApiToolDomain {
 				bodyParameter("symbol", vo.ToolParameterKindString,
 					"要算哪一個合約標的，如 BTCUSDT（永續合約的代號，與現貨代號不一定對應）", true),
 			}, indicatorCalculationParameters()...)...,
-		),
+		).Waiting(longRequestWaitLimit),
 	}
 }

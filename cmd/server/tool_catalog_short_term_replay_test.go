@@ -63,24 +63,48 @@ func TestAReplayWithNeitherSendsWhatItSentBefore(t *testing.T) {
 	}
 }
 
-func TestOnlyWhatIsReplayedOnTheSpotOrLookedAtWithAWaitWaitsLonger(t *testing.T) {
-	for _, apiTool := range apiToolCatalog(10*time.Second, 120*time.Second) {
-		request, buildError := apiTool.BuildRequest(replayArgumentsWith(nil))
+func TestEachAbilityWaitsAsLongAsItsTierSaysAndNoLonger(t *testing.T) {
+	longWaiting := map[string]bool{
+		"trading_calculate_indicator":          true,
+		"trading_calculate_contract_indicator": true,
+		"trading_run_strategy_bot_now":         true,
+		"trading_add_to_contract_watchlist":    true,
+		"trading_add_to_watchlist":             true,
+		"trading_backfill_k_candles":           true,
+		"trading_backfill_contract_k_candles":  true,
+	}
+	replayWaiting := map[string]bool{
+		"trading_compare_contract_trades_with_backtest": true,
+		"trading_compare_spot_trades_with_backtest":     true,
+		"trading_get_backtest_run":                      true,
+		"trading_get_symbol_screening_run":              true,
+	}
+
+	foundLong := 0
+	foundReplay := 0
+	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
+		request, buildError := apiTool.BuildRequest(replayArgumentsWith(map[string]json.RawMessage{
+			"market": json.RawMessage(`"crypto"`),
+		}))
 		if buildError != nil {
 			continue
 		}
 
-		waitsLonger := apiTool.Name() == "trading_compare_contract_trades_with_backtest" ||
-			apiTool.Name() == "trading_compare_spot_trades_with_backtest" ||
-			apiTool.Name() == "trading_get_backtest_run" ||
-			apiTool.Name() == "trading_get_symbol_screening_run"
-
-		if waitsLonger {
-			assert.Equal(t, 120*time.Second, request.ResponseWaitLimit, apiTool.Name())
-			continue
+		switch {
+		case longWaiting[apiTool.Name()]:
+			foundLong++
+			assert.Equal(t, 210*time.Second, request.ResponseWaitLimit, apiTool.Name())
+		case replayWaiting[apiTool.Name()]:
+			foundReplay++
+			assert.Equal(t, 300*time.Second, request.ResponseWaitLimit, apiTool.Name())
+		default:
+			assert.Zero(t, request.ResponseWaitLimit,
+				"只有長耗時同步能力、當場重演與看一筆輪次該等比較久：%s", apiTool.Name())
 		}
-		assert.Zero(t, request.ResponseWaitLimit, "只有當場重演、看一筆回測輪次與看一筆標的篩選該等比較久：%s", apiTool.Name())
 	}
+
+	assert.Equal(t, len(longWaiting), foundLong, "七件長耗時能力都要在清單上且套用較長等待")
+	assert.Equal(t, len(replayWaiting), foundReplay, "四件重演等待能力都要在清單上")
 }
 
 func TestOnlyLookingAtABacktestRunCondensesWhatItHandsOn(t *testing.T) {
@@ -91,7 +115,7 @@ func TestOnlyLookingAtABacktestRunCondensesWhatItHandsOn(t *testing.T) {
 	longResult := `{"summary":{},"equityCurve":[` + strings.Join(equityPoints, ",") + `]}`
 	succeeded := vo.TradingServiceResponseVo{Outcome: vo.TradingServiceSucceeded, Content: longResult}
 
-	for _, apiTool := range apiToolCatalog(10*time.Second, 120*time.Second) {
+	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
 		relayed := apiTool.Relayed(succeeded).Content
 		if apiTool.Name() == "trading_get_backtest_run" {
 			assert.Contains(t, relayed, `"equityCurvePointTotalCount":300`)

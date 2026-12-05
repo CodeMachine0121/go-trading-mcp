@@ -39,13 +39,14 @@ func assembledConnector(t *testing.T) *httptest.Server {
 	t.Cleanup(tradingServiceStandIn.Close)
 
 	connectorStandIn := httptest.NewServer(buildHttpHandler(ApplicationConfig{
-		McpPath:                      "/mcp",
-		PublicBaseUrl:                connectorPublicBaseUrl,
-		TradingServiceBaseUrl:        tradingServiceStandIn.URL,
-		TradingServicePublicUrl:      "https://trading-api.example.com",
-		TradingServiceRequestTimeout: time.Second,
-		TradingServiceReplayTimeout:  time.Second,
-		LiveUpdateWaitLimit:          time.Second,
+		McpPath:                          "/mcp",
+		PublicBaseUrl:                    connectorPublicBaseUrl,
+		TradingServiceBaseUrl:            tradingServiceStandIn.URL,
+		TradingServicePublicUrl:          "https://trading-api.example.com",
+		TradingServiceRequestTimeout:     time.Second,
+		TradingServiceLongRequestTimeout: time.Second,
+		TradingServiceReplayTimeout:      time.Second,
+		LiveUpdateWaitLimit:              time.Second,
 	}))
 	t.Cleanup(connectorStandIn.Close)
 
@@ -192,4 +193,36 @@ func TestTheAssembledConnectorAnswersACallThatCarriesNoSession(t *testing.T) {
 	listedBody, readError := io.ReadAll(listed.Body)
 	require.NoError(t, readError)
 	assert.Contains(t, string(listedBody), "trading_get_backtest_run")
+}
+
+func TestTheConnectorInstructionsNeverTellAnAssistantToBlindlyResendATimedOutAsk(t *testing.T) {
+	assistantSession := assistantSessionOn(t, assembledConnector(t))
+
+	instructions := assistantSession.InitializeResult().Instructions
+	for _, phrase := range []string{
+		"等待交易服務回覆逾時",
+		"可能仍在處理",
+		"絕不要原樣重送",
+		"先用讀取類能力確認目前的狀態",
+		"連不到交易服務",
+		"請求根本沒有送達",
+	} {
+		assert.Contains(t, instructions, phrase)
+	}
+}
+
+func TestTheHttpServerGuardsAgainstSlowHeadersWithoutCuttingLongAnswersShort(t *testing.T) {
+	httpServer := buildHttpServer(ApplicationConfig{
+		ServerBindAddress: "127.0.0.1",
+		ServerPort:        "8090",
+		McpPath:           "/mcp",
+		PublicBaseUrl:     connectorPublicBaseUrl,
+	})
+
+	assert.Equal(t, "127.0.0.1:8090", httpServer.Addr)
+	assert.NotNil(t, httpServer.Handler)
+	assert.Equal(t, 10*time.Second, httpServer.ReadHeaderTimeout)
+	assert.Equal(t, 120*time.Second, httpServer.IdleTimeout)
+	assert.Zero(t, httpServer.WriteTimeout,
+		"a write timeout would cut off SSE replies and the 210-300 second abilities mid-answer")
 }

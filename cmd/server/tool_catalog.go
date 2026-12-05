@@ -201,20 +201,30 @@ func backtestParameters() []vo.ToolParameterVo {
 // it refused*, because an assistant that cannot see the second one discovers it by
 // being refused. Second, nothing here repeats a rule the trading service enforces —
 // the descriptions explain, they do not validate.
-func apiToolCatalog(liveUpdateWaitLimit time.Duration, replayWaitLimit time.Duration) []domains.ApiToolDomain {
+//
+// Three wait tiers exist beyond the usual one: the live peek, the long synchronous
+// abilities (indicator calculation, run-a-bot-now, watchlist adds, manual backfills)
+// and replays. The longer two are deliberately longer than the trading service's own
+// limits, so the trading service answers or refuses first rather than this connector
+// cutting the ask off and having it read as a retryable outage.
+func apiToolCatalog(
+	liveUpdateWaitLimit time.Duration,
+	longRequestWaitLimit time.Duration,
+	replayWaitLimit time.Duration,
+) []domains.ApiToolDomain {
 	catalog := []domains.ApiToolDomain{}
 	catalog = append(catalog, systemApiTools()...)
 	catalog = append(catalog, accountApiTools()...)
-	catalog = append(catalog, kCandleApiTools(liveUpdateWaitLimit)...)
-	catalog = append(catalog, tradingSymbolApiTools()...)
-	catalog = append(catalog, contractApiTools(liveUpdateWaitLimit)...)
-	catalog = append(catalog, indicatorApiTools()...)
+	catalog = append(catalog, kCandleApiTools(liveUpdateWaitLimit, longRequestWaitLimit)...)
+	catalog = append(catalog, tradingSymbolApiTools(longRequestWaitLimit)...)
+	catalog = append(catalog, contractApiTools(liveUpdateWaitLimit, longRequestWaitLimit)...)
+	catalog = append(catalog, indicatorApiTools(longRequestWaitLimit)...)
 	catalog = append(catalog, strategyScriptApiTools()...)
 	catalog = append(catalog, tradingStrategyApiTools()...)
 	catalog = append(catalog, backtestApiTools()...)
 	catalog = append(catalog, contractBacktestApiTools()...)
 	catalog = append(catalog, backtestRunApiTools(replayWaitLimit)...)
-	catalog = append(catalog, strategyBotApiTools()...)
+	catalog = append(catalog, strategyBotApiTools(longRequestWaitLimit)...)
 	catalog = append(catalog, telegramDeliveryApiTools()...)
 	catalog = append(catalog, binanceTradingKeyApiTools()...)
 	catalog = append(catalog, tradeJournalApiTools(replayWaitLimit)...)

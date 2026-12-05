@@ -167,7 +167,7 @@ func spotTradeJournalApiTools(replayWaitLimit time.Duration) []domains.ApiToolDo
 			"trading_compare_spot_trades_with_backtest",
 			"拿一份 K 線（現貨）交易策略的已平倉現貨實單，對照同一段期間的現貨重演，並排平倉筆數與勝率。**重演不計成本**（現貨沒有手續費率），回覆時說出來。"+
 				"**會替每個標的重演一次，需要時間**。某一列重演失敗時實盤照常、回測欄說出原因；策略已刪除時說無法重演。"+
-				"標的多時可能超過等待上限而被當成連不到交易服務——**這時不要立刻重送**（會再重演一輪），請使用者稍後再試。",
+				"標的多時可能超過等待上限而回覆逾時——**這時不要立刻重送**（會再重演一輪），請使用者稍後再試。",
 			vo.RequestVerbRead, "/trading-strategies/{id}/spot-trade-comparison",
 			pathParameter("id", "K 線交易策略識別碼"),
 		).Waiting(replayWaitLimit),

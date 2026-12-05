@@ -142,7 +142,7 @@ func TestLookingAtAScreeningCanWaitAWhile(t *testing.T) {
 			} else {
 				assert.Equal(t, testCase.expectedQuery, request.Query)
 			}
-			assert.Equal(t, 120*time.Second, request.ResponseWaitLimit)
+			assert.Equal(t, 300*time.Second, request.ResponseWaitLimit)
 		})
 	}
 }
