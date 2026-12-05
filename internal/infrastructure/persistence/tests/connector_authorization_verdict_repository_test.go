@@ -2,6 +2,7 @@ package persistence_test
 
 import (
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -91,4 +92,73 @@ func TestRanOutJudgementsStayUnfoundWhetherOrNotManyAreRemembered(t *testing.T) 
 			assert.True(t, isFreshFound)
 		})
 	}
+}
+
+func TestInvalidTokenFloodIsBoundedAndNeverEvictsActiveVerdicts(t *testing.T) {
+	repository := persistence.NewConnectorAuthorizationVerdictRepository()
+	inactiveVerdict := domains.NewConnectorAuthorizationDomain(vo.ConnectorAuthorizationInspectionVo{IsActive: false})
+
+	const activeCount = 50
+	for index := range activeCount {
+		repository.Save("active-"+strconv.Itoa(index), aLiveVerdict(), savedAt)
+	}
+
+	const inactiveFloodCount = 2_500
+	for index := range inactiveFloodCount {
+		repository.Save("invalid-"+strconv.Itoa(index), inactiveVerdict, savedAt)
+	}
+
+	askedAt := savedAt.Add(5 * time.Second)
+	for index := range activeCount {
+		found, isFound := repository.Find("active-"+strconv.Itoa(index), askedAt)
+		assert.True(t, isFound, "active verdict #%d must survive an invalid-token flood", index)
+		assert.Equal(t, "42", found.ToDto().Subject)
+	}
+
+	// The oldest inactive entries beyond the 2,000 cap must have been evicted.
+	_, isOldestInvalidFound := repository.Find("invalid-0", askedAt)
+	_, isRecentInvalidFound := repository.Find("invalid-"+strconv.Itoa(inactiveFloodCount-1), askedAt)
+	assert.False(t, isOldestInvalidFound)
+	assert.True(t, isRecentInvalidFound)
+
+	// Inactive verdicts expire after 15 seconds.
+	_, isExpiredInvalidFound := repository.Find("invalid-"+strconv.Itoa(inactiveFloodCount-1), savedAt.Add(15*time.Second))
+	assert.False(t, isExpiredInvalidFound)
+}
+
+func TestReplacingAVerdictAcrossBucketsDoesNotLeaveAStaleCopyBehind(t *testing.T) {
+	repository := persistence.NewConnectorAuthorizationVerdictRepository()
+	inactiveVerdict := domains.NewConnectorAuthorizationDomain(vo.ConnectorAuthorizationInspectionVo{IsActive: false})
+
+	repository.Save("token-x", aLiveVerdict(), savedAt)
+	repository.Save("token-x", inactiveVerdict, savedAt.Add(time.Second))
+
+	found, isFound := repository.Find("token-x", savedAt.Add(2*time.Second))
+	assert.True(t, isFound)
+	assert.False(t, found.IsActive())
+}
+
+func TestConcurrentFindAndSaveAreRaceFree(t *testing.T) {
+	repository := persistence.NewConnectorAuthorizationVerdictRepository()
+	inactiveVerdict := domains.NewConnectorAuthorizationDomain(vo.ConnectorAuthorizationInspectionVo{IsActive: false})
+
+	var group sync.WaitGroup
+	for worker := range 12 {
+		group.Add(1)
+		go func(id int) {
+			defer group.Done()
+			for step := range 200 {
+				token := "token-" + strconv.Itoa((id*31+step)%100)
+				if step%3 == 0 {
+					repository.Save(token, aLiveVerdict(), savedAt)
+				} else if step%3 == 1 {
+					repository.Save(token, inactiveVerdict, savedAt)
+				} else {
+					_, _ = repository.Find(token, savedAt.Add(5*time.Second))
+				}
+			}
+		}(worker)
+	}
+
+	group.Wait()
 }

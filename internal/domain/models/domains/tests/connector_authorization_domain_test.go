@@ -53,13 +53,14 @@ func TestAJudgementIsRememberedForAMinuteAtMostAndNeverPastTheExpiry(t *testing.
 		{"二十秒後到期", vo.ConnectorAuthorizationInspectionVo{IsActive: true, ExpiresAt: judgedAt.Add(20 * time.Second)},
 			judgedAt.Add(20 * time.Second)},
 		{"失效的判定", vo.ConnectorAuthorizationInspectionVo{IsActive: false},
-			judgedAt.Add(time.Minute)},
+			judgedAt.Add(15 * time.Second)},
 	}
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			authorization := domains.NewConnectorAuthorizationDomain(testCase.inspection)
 
+			assert.Equal(t, testCase.inspection.IsActive, authorization.IsActive())
 			assert.Equal(t, testCase.expectedRememberedUntil, authorization.RememberedUntil(judgedAt))
 		})
 	}
