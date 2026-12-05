@@ -1,6 +1,7 @@
 package domains_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -18,6 +19,8 @@ func TestEachWayOfFailingAsksTheReaderForSomethingDifferent(t *testing.T) {
 		expectedOutcome dto.ToolOutcome
 	}{
 		{"交易服務不認得這份外掛授權", domains.ErrReconnectRequired, dto.ToolOutcomeReconnectRequired},
+		{"等待交易服務回覆逾時", domains.ErrTradingServiceTimedOut, dto.ToolOutcomeTradingServiceTimedOut},
+		{"底層截止逾時", context.DeadlineExceeded, dto.ToolOutcomeTradingServiceTimedOut},
 		{"交易服務不在", domains.ErrTradingServiceUnreachable, dto.ToolOutcomeTradingServiceUnreachable},
 		{"其他沒見過的狀況", errors.New("something else"), dto.ToolOutcomeTradingServiceUnreachable},
 	}
@@ -57,4 +60,25 @@ func TestTheReasonIsSaidOnceRatherThanOnceForEveryLayerItPassedThrough(t *testin
 	assert.Equal(t, 1,
 		strings.Count(resultDto.Content, domains.ErrTradingServiceUnreachable.Error()),
 		"每經過一層就再說一次，讀起來像壞了兩次")
+}
+
+func TestATimeoutNeverReadsAsUnreachableAndSaysTheReasonOnce(t *testing.T) {
+	testCases := []struct {
+		name  string
+		cause error
+	}{
+		{"已包裝的逾時哨兵", fmt.Errorf("%w：%w", domains.ErrTradingServiceTimedOut, context.DeadlineExceeded)},
+		{"裸截止逾時", fmt.Errorf("request failed: %w", context.DeadlineExceeded)},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			resultDto := domains.NewFailureReasonDomain(testCase.cause).ToToolResultDto()
+
+			assert.Equal(t, dto.ToolOutcomeTradingServiceTimedOut, resultDto.Outcome)
+			assert.Equal(t, 1, strings.Count(resultDto.Content, domains.ErrTradingServiceTimedOut.Error()))
+			assert.NotContains(t, resultDto.Content, domains.ErrTradingServiceUnreachable.Error())
+			assert.Contains(t, resultDto.Content, "請勿直接原樣重送")
+		})
+	}
 }

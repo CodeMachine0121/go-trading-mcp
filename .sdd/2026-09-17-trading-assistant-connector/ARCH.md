@@ -175,7 +175,7 @@ sequenceDiagram
 | US-01 換一個帳號登入 | `SignedInSessionRepository` 以連線鍵覆蓋 |
 | US-02 已登入代辦要身分的事 | `ApiToolService.CallApiTool` + `ApiToolDomain.RequiresSignIn` |
 | US-02 未登入代辦要身分的事 | `ApiToolService` → `signInRequired` |
-| US-02 未登入代辦不需要身分的事 | `ApiToolDomain.RequiresSignIn` 為否 |
+| US-02 未登入代辦不需要身分的事 / 未登入，建立一位使用者 | `ApiToolDomain.RequiresSignIn` 為否（後由瀏覽器登入改為全面要求授權並移除建立使用者） |
 | US-03 登入還沒過期 | `SignedInSessionDomain.IsAccessTokenUsable` |
 | US-03 過期但續用還有效 | `AuthenticationService.UsableAccessToken` 自動續用 |
 | US-03 續用也失效 | `AuthenticationService` → `signInExpired` |
@@ -185,8 +185,9 @@ sequenceDiagram
 | US-05 各自的連線各自的身分 | `SessionKeyVo` + `SignedInSessionRepository` |
 | US-05 沒登入的連線借不到別人的身分 | 同上 |
 | US-06 自備身分 / 優先 / 已失效 | `ApiToolService` 讀 `ToolCallDto.SuppliedAccessToken`，且不替它續用 |
-| US-07 原話帶回拒絕原因（五種） | `ApiToolService` + `TradingServiceResponseVo` |
-| US-07 整個連不上 | `TradingServiceProxy` → `tradingServiceUnreachable` |
+| US-07 一切正常 / 回溯天數超過上限 / 沒登錄過的交易標的 / 讀不屬於自己也沒上架的策略腳本 | `ApiToolService` + `TradingServiceResponseVo` 原話帶回 |
+| US-07 整個連不上 | `TradingServiceProxy` → `ErrTradingServiceUnreachable` → `FailureReasonDomain` (`tradingServiceUnreachable`) |
+| US-07 等待交易服務回覆逾時 | `TradingServiceProxy` (`context.DeadlineExceeded`) → `ErrTradingServiceTimedOut` → `FailureReasonDomain` (`tradingServiceTimedOut`) |
 | US-08 看一眼即時更新（三種） | `TradingServiceProxy` 的等待上限收線 + `LiveUpdatePeekVo` |
 | US-09 能力清單涵蓋每一件事 | `cmd/server/tool_catalog.go` 的 `apiToolCatalog` |
 | US-09 每件事說得出要不要身分與要填什麼 | `ApiToolDomain.ToDefinitionDto` + `ToolInputSchemaVo` |
@@ -203,4 +204,27 @@ sequenceDiagram
 - **Open decisions（實作時定案）**
   - 即時更新等待上限預設 10 秒、收到第一則即回，兩者皆可設定。
   - 服務埠號預設 `8090`（避開交易服務的 `8080`）；MCP 掛在 `/mcp`。
-  - 交易服務網址預設 `http://localhost:8080`，請求逾時預設 30 秒。
+  - 交易服務網址預設 `http://localhost:8080`，一般請求逾時預設 30 秒。
+
+---
+
+## 9. Hardening & Timeout Alignment Update (2026-12-04)
+
+為消除單一後端 Host 的連線池瓶頸、逾時誤判成連不上導致的 LLM 重試風暴，以及伺服器資源保護缺口，補齊以下設計（不改動既有 Clean / Onion 分層與宣告式目錄原則）：
+
+1. **`TradingServiceProxy` 專屬連線池與有界 Body Drain**（`internal/infrastructure/tradingservice/trading_service_proxy.go`）：
+   - 以複製自 `http.DefaultTransport` 的專屬 `*http.Transport` 取代裸 `&http.Client{}`：`MaxIdleConns = 100`、`MaxIdleConnsPerHost = 64`、`IdleConnTimeout = 90s`（維持 `http.Client.Timeout = 0`，仍由每次呼叫的 `context.WithTimeout` 控制逾時）。
+   - `Send`、`InspectConnectorAuthorization` 與 `peekLiveUpdates` 非 200 分支在 `Close()` 前先以有界上限（`64 KiB`）排空殘餘 `Body`（`io.Copy(io.Discard, io.LimitReader(body, 64<<10))`），確保 HTTP/1.1 Keep-Alive 連線重用，同時避免失控超大串流拖垮記憶體或頻寬。`peekLiveUpdates` 200 SSE 串流刻意不排空，收到第一則即關閉。
+2. **區分逾時與連不上**（`trading_service_errors.go`、`failure_reason_domain.go`、`tool_result_dto.go`、`trading_service_proxy.go`）：
+   - 新增哨兵錯誤 `ErrTradingServiceTimedOut` 與結果分類 `dto.ToolOutcomeTradingServiceTimedOut`（`tradingServiceTimedOut`）。
+   - `TradingServiceProxy` 在 `context.DeadlineExceeded`（包含 `askCtx` 逾時）時包裝為 `ErrTradingServiceTimedOut`，不再包裝成 `ErrTradingServiceUnreachable`；一般網路連線／讀寫失敗維持 `ErrTradingServiceUnreachable`；`peekLiveUpdates` 等待期滿仍維持正常結果。
+   - `FailureReasonDomain` 辨識 `ErrTradingServiceTimedOut` 與 `context.DeadlineExceeded`，明確回傳逾時結果，提醒呼叫端交易服務可能仍在處理中、勿直接原樣重送。
+3. **能力等級等待上限對齊**（`cmd/server/config.go`、`cmd/server/tool_catalog*.go`）：
+   - 保留 `TRADING_SERVICE_REQUEST_TIMEOUT_SECONDS`（預設 `30s`）供一般能力與授權確認使用。
+   - 新增 `TRADING_SERVICE_LONG_REQUEST_TIMEOUT_SECONDS`（預設 `210s`），套用 `.Waiting(longRequestWaitLimit)` 於 7 件長耗時同步能力：`trading_calculate_indicator`、`trading_calculate_contract_indicator`（後端含訂單流歷史下載可達 180s）、`trading_run_strategy_bot_now`（後端單輪上限 120s）、`trading_add_to_contract_watchlist`（5 段同步抓取）、`trading_add_to_watchlist`、`trading_backfill_k_candles`、`trading_backfill_contract_k_candles`。
+   - 調整 `TRADING_SERVICE_REPLAY_TIMEOUT_SECONDS` 預設值由 `120s` 提高為 `300s`，持續套用於 `trading_compare_contract_trades_with_backtest`、`trading_compare_spot_trades_with_backtest`（多標的循序每標的 90s）、`trading_get_backtest_run`、`trading_get_symbol_screening_run`。
+4. **修正 MCP 伺服器 `Instructions` 重試指引**（`cmd/server/dependencies.go`）：
+   - 明確區分三類失敗處置：交易服務拒絕（照原話改參數再試）、等待回覆逾時（交易服務可能仍在處理或已完成寫入，**絕不直接原樣重送**，寫入／觸發類先查狀態、重型查詢縮小範圍或稍候）、連不到交易服務（請求未送達，唯讀可稍候再試，不密集連打）。
+5. **MCP HTTP 伺服器強化與取消傳遞**（`cmd/server/main.go`、`cmd/server/dependencies.go`）：
+   - `http.Server` 設定 `ReadHeaderTimeout: 10s`、`IdleTimeout: 120s`，**刻意不設定全域 `WriteTimeout`**，避免切斷 Streamable HTTP SSE 與長耗時能力（210s–300s）。
+   - `mcp.StreamableHTTPOptions` 啟用 `PropagateRequestCancellation: true`（與 `Stateless: true` 並存），使支援新版協定的用戶端斷線時立即取消進行中的後端代理請求。

@@ -12,6 +12,10 @@ const (
 	// ToolOutcomeTradingServiceUnreachable means this connector could not reach the
 	// trading service at all. Explicitly not the caller's fault.
 	ToolOutcomeTradingServiceUnreachable ToolOutcome = "tradingServiceUnreachable"
+	// ToolOutcomeTradingServiceTimedOut means the ask reached the trading service
+	// (or was in flight) and exceeded this connector's wait limit. The trading
+	// service may still be running it, so callers must not blindly resend verbatim.
+	ToolOutcomeTradingServiceTimedOut ToolOutcome = "tradingServiceTimedOut"
 	// ToolOutcomeReconnectRequired means the person must reconnect from Claude Code.
 	ToolOutcomeReconnectRequired ToolOutcome = "reconnectRequired"
 	// ToolOutcomeUnknownTool means this connector does not do that.

@@ -181,3 +181,40 @@ func TestTheMetadataSaysWhichResourceThisIsAndWhereToGetAnAuthorization(t *testi
 		"authorization_servers": ["`+authorizationServerUrl+`"],
 		"bearer_methods_supported": ["header"]}`, string(body))
 }
+
+func TestATimedOutIntrospectionIsNotAnsweredAsARejectedAuthorizationOrUnreachable(t *testing.T) {
+	tradingServiceHost := atomic.Value{}
+	tradingServiceStandIn := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		tradingServiceHost.Store(request.Host)
+		time.Sleep(250 * time.Millisecond)
+		_, _ = writer.Write([]byte(liveJudgementFor(protectedResourceUrl)))
+	}))
+	t.Cleanup(tradingServiceStandIn.Close)
+
+	connectorAuthorizationController := controller.NewConnectorAuthorizationController(
+		application.NewConnectorAuthorizationApplication(service.NewConnectorAuthorizationService(
+			tradingservice.NewTradingServiceProxy(tradingServiceStandIn.URL, 80*time.Millisecond),
+			persistence.NewConnectorAuthorizationVerdictRepository(),
+			clock.NewClock(),
+			protectedResourceUrl,
+		)),
+		protectedResourceUrl, resourceMetadataUrl, authorizationServerUrl)
+
+	router := http.NewServeMux()
+	router.Handle("/mcp", connectorAuthorizationController.Guard(http.HandlerFunc(
+		func(writer http.ResponseWriter, _ *http.Request) {
+			writer.WriteHeader(http.StatusOK)
+		})))
+	connectorStandIn := httptest.NewServer(router)
+	t.Cleanup(connectorStandIn.Close)
+
+	response := callConnector(t, connectorStandIn.URL, "Bearer slow")
+	body, _ := io.ReadAll(response.Body)
+
+	assert.NotEqual(t, http.StatusUnauthorized, response.StatusCode)
+	assert.Empty(t, response.Header.Get("WWW-Authenticate"))
+	assert.Contains(t, string(body), "等待交易服務回覆逾時")
+	assert.NotContains(t, string(body), "連不到交易服務")
+	require.NotEmpty(t, tradingServiceHost.Load())
+	assert.NotContains(t, string(body), tradingServiceHost.Load().(string))
+}

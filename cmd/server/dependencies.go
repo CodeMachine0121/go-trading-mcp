@@ -29,9 +29,11 @@ func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
 
 	server := buildMcpServer(applicationConfig, tradingServiceProxy)
 	// Stateless: every call carries its own bearer, so any replica can answer any call.
+	// PropagateRequestCancellation: a client that disconnects cancels the in-flight
+	// proxied request instead of leaving the trading service working for nobody.
 	mcpHandler := mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return server },
-		&mcp.StreamableHTTPOptions{Stateless: true})
+		&mcp.StreamableHTTPOptions{Stateless: true, PropagateRequestCancellation: true})
 
 	router := http.NewServeMux()
 	router.Handle(applicationConfig.McpPath, connectorAuthorizationController.Guard(mcpHandler))
@@ -50,7 +52,10 @@ func buildMcpServer(
 	tradingServiceProxy *tradingservice.TradingServiceProxy,
 ) *mcp.Server {
 	apiToolService := service.NewApiToolService(
-		apiToolCatalog(applicationConfig.LiveUpdateWaitLimit, applicationConfig.TradingServiceReplayTimeout),
+		apiToolCatalog(
+			applicationConfig.LiveUpdateWaitLimit,
+			applicationConfig.TradingServiceLongRequestTimeout,
+			applicationConfig.TradingServiceReplayTimeout),
 		tradingServiceProxy,
 	)
 
@@ -66,7 +71,10 @@ func buildMcpServer(
 			"每一件事都以使用者在 Claude Code 授權給這個外掛的帳號進行，**絕不要向使用者要電子郵件或密碼**。" +
 			"回覆要他重新連線時，請他到 Claude Code 的 /mcp 選單重新連線這個外掛，在瀏覽器登入並按允許。\n\n" +
 			"被拒絕時，回覆裡的是交易服務自己的說法——請照它說的改一改再試，不要重送一模一樣的東西。" +
-			"回覆說「連不到交易服務」時則相反：那不是你送錯了，晚一點再試同一件事。\n\n" +
+			"回覆說「等待交易服務回覆逾時」時是第三種情況：請求已經送出，交易服務**可能仍在處理、甚至已經做完**，" +
+			"所以**絕不要原樣重送**——寫入或觸發類（新增、修改、補歷史、立刻跑一輪）先用讀取類能力確認目前的狀態再決定；" +
+			"重型查詢則縮小範圍（區間、標的數）或稍後再試，也不要密集重試。" +
+			"回覆說「連不到交易服務」時則相反：請求根本沒有送達，不是你送錯了，唯讀的事晚一點再試同一件事即可，但不要密集連打。\n\n" +
 			"**幣安交易金鑰與自動下單，這個外掛只讀得到**：機器人回覆裡的 autoOrderEnabled，以及 trading_get_binance_trading_key_status 的有沒有設定與可交易市場。" +
 			autoOrderReallyTradesNote +
 			"機器人的進場滑價容忍度（autoOrderEntrySlippageTolerancePercentage）是機器人設定，這個外掛讀得到也改得動。" +

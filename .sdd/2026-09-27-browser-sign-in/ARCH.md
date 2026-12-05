@@ -21,14 +21,14 @@
 | `internal/domain/interface/i_trading_service_proxy.go` | **Modify** | 拿掉 `SignIn` / `RenewSession` / `RevokeSession`；加 `InspectConnectorAuthorization(ctx, accessToken)`。確認授權也是對交易服務的呼叫，照「一個外部資源一個 Proxy」放同一個介面 |
 | `internal/domain/interface/i_connector_authorization_verdict_repository.go` | **Add** | 記住確認結果：`Find(accessToken, now)`、`Save(accessToken, verdict, rememberedUntil)` |
 | `internal/domain/models/vo/connector_authorization_inspection_vo.go` | **Add** | 交易服務對一份授權的原始判定（active、subject、audience、expiresAt），附 `ToConnectorAuthorizationDomain()` |
-| `internal/domain/models/domains/connector_authorization_domain.go` | **Add** | `IsGrantedTo(protectedResourceUrl)`（active 且 audience 去結尾斜線後相等）、`RememberedUntil(now)`（min(exp, now+60s)；不通過者 now+60s）、`ToDto()` |
+| `internal/domain/models/domains/connector_authorization_domain.go` | **Add** | `IsActive()`、`IsGrantedTo(protectedResourceUrl)`（active 且 audience 去結尾斜線後相等）、`RememberedUntil(now)`（active 者 `min(exp, now+60s)`；inactive 者 `now+15s`）、`ToDto()` |
 | `internal/domain/models/domains/connector_authorization_errors.go` | **Add** | `ErrConnectorAuthorizationRejected`、`ErrReconnectRequired`（「請到 Claude Code 的 /mcp 選單重新連線」） |
 | `internal/domain/models/dto/connector_authorization_dto.go` | **Add** | 通過確認的授權：`Subject`、`ExpiresAt` |
-| `internal/domain/service/connector_authorization_service.go` | **Add** | `VerifyConnectorAuthorization`：先查記住的結果，沒有才問交易服務；問不到不記、回 `ErrTradingServiceUnreachable` |
+| `internal/domain/service/connector_authorization_service.go` | **Add** | `VerifyConnectorAuthorization`：先查記住的結果，未命中時以 `singleflight.Group`（鍵為 token SHA-256 指紋、`DoChan` + `context.WithoutCancel(ctx)`）合併同 token 並行確認，避免快取到期瞬間驚群並讓單一呼叫取消不波及同儕；問不到或逾時不記、回 `ErrTradingServiceUnreachable` / `ErrTradingServiceTimedOut` |
 | `internal/application/connector_authorization_application.go` | **Add** | 用例入口 |
-| `internal/controller/connector_authorization_controller.go` | **Add** | `Guard(handler)` 包 `auth.RequireBearerToken`（被拒 → `auth.ErrInvalidToken` → 401 + `WWW-Authenticate: Bearer resource_metadata=...`；問不到交易服務 → 非 401 錯誤）、`MetadataHandler()` 包 `auth.ProtectedResourceMetadataHandler`；TokenInfo 帶 `UserID=subject`，SDK 因此擋下跨使用者搶用連線 |
-| `internal/infrastructure/persistence/connector_authorization_verdict_repository.go` | **Add** | 記憶體實作，鍵為 token 的 SHA-256；存入時順手清掉過期項，不會只長不縮 |
-| `internal/infrastructure/tradingservice/trading_service_proxy.go` + `connector_authorization_inspection_wire.go` | **Modify / Add** | 以 form `token=...` POST `/oauth/introspection`；非 2xx 或看不懂 → `ErrTradingServiceUnreachable`；刪 `session_tokens_wire.go` |
+| `internal/controller/connector_authorization_controller.go` | **Add** | `Guard(handler)` 包 `auth.RequireBearerToken`（被拒 → `auth.ErrInvalidToken` → 401 + `WWW-Authenticate: Bearer resource_metadata=...`；問不到交易服務或逾時 → 非 401 錯誤，絕不誤導重新授權）、`MetadataHandler()` 包 `auth.ProtectedResourceMetadataHandler`；TokenInfo 帶 `UserID=subject`，SDK 因此擋下跨使用者搶用連線 |
+| `internal/infrastructure/persistence/connector_authorization_verdict_repository.go` | **Add** | 記憶體實作：`sync.RWMutex` 讀寫分離、鎖外計算 `[32]byte` SHA-256 指紋、有效與無效判定分開以 O(1) 有界 FIFO/LRU 佇列存放（有效上限 `10,000`、無效上限 `2,000`），徹底消除 O(N²) 持鎖全表掃描與記憶體無限成長 |
+| `internal/infrastructure/tradingservice/trading_service_proxy.go` + `connector_authorization_inspection_wire.go` | **Modify / Add** | 以 form `token=...` POST `/oauth/introspection`（依 RFC 7662 不帶 `Authorization` 標頭）；專屬高併發 `http.Transport` 並在 `Close()` 前以有界上限（64 KiB）排空非 200 與 JSON 後殘餘位元組以重用 Keep-Alive；`context.DeadlineExceeded` 回 `ErrTradingServiceTimedOut`，其餘非 2xx 或看不懂回 `ErrTradingServiceUnreachable`；刪 `session_tokens_wire.go` |
 | `internal/domain/service/api_tool_service.go` | **Modify** | 不再依賴 `AuthenticationService`：一律帶 `ToolCallDto.AccessToken`；交易服務回「不認得」→ `ToolOutcomeReconnectRequired` + `ErrReconnectRequired`，不重試 |
 | `ApiToolDomain` / `ToolDefinitionDto` / `TradingServiceRequestVo` | **Modify** | 拿掉 `requiresSignIn` / `RequiresSignIn` / `CarriesIdentity`：整個端點都已要求授權，這一格不再有任何作用（死碼） |
 | `ToolCallDto`、`mcpCaller`、`ApiToolController` | **Modify** | 拿掉 `SessionKey`；`SuppliedAccessToken` → `AccessToken`；刪掉每件能力的「請先登入」附註 |
@@ -96,6 +96,8 @@ ApiToolController ─▶ ApiToolService ─▶ ITradingServiceProxy.Send(request
 | US-01 只差結尾斜線算同一個 | Domain `IsGrantedTo` 去結尾斜線 |
 | US-01 問不到交易服務不說成授權失效 | Service 回 `ErrTradingServiceUnreachable` → Controller 非 401 |
 | US-02 一分鐘內不再確認／滿一分鐘重問／不超過到期／問不到不記 | Domain `RememberedUntil` + Repository + Service |
+| US-02 同一份授權同時湧入多次呼叫只向交易服務確認一次 | `ConnectorAuthorizationService` (`singleflight.Group` + `DoChan` + `context.WithoutCancel`) |
+| US-02 無效授權只短暫記憶且不影響有效授權快取 | `ConnectorAuthorizationDomain.RememberedUntil`（無效 15s）+ `ConnectorAuthorizationVerdictRepository`（有效 10,000 / 無效 2,000 獨立有界 O(1) 佇列 + `RWMutex`） |
 | US-03 授權說明、兩個位址同一份 | Controller `MetadataHandler` + `buildHttpHandler` |
 | US-04 帶著授權去問（改與看都是） | `ApiToolService` 一律帶 `AccessToken` |
 | US-04 不認得 → 重新連線、不重試 | `ApiToolService` + `ErrReconnectRequired` |
@@ -105,6 +107,6 @@ ApiToolController ─▶ ApiToolService ─▶ ITradingServiceProxy.Send(request
 ## 8. Risks & Open Decisions
 
 - 部署順序：交易服務授權伺服器與部署設定（`PUBLIC_BASE_URL`、`TRADING_SERVICE_PUBLIC_URL`）必須先到位。
-- 交易服務的 introspection 與登入共用限流器，所有使用者的確認都從外掛同一個來源發出；一分鐘的記住大幅降低呼叫量，但使用者多時仍可能被限流（屆時回「連不到交易服務」，不會誤導成重新授權）。
+- 交易服務的 `/oauth/introspection` 端點由 `go-trading` 獨立限流鍵保護（不與登入共用限流桶）；外掛端加上 `singleflight` 並行去重、有效快取 60 秒、無效快取 15 秒與獨立有界容量（`10,000` 有效 / `2,000` 無效），可避免驚群與無效 Token 洪水拖垮全體使用者（遇限流或逾時皆回非 401 錯誤，不誤導重新授權）。
 - 問不到交易服務時 SDK 回 500 而不是 503——SDK 只分 401/400/500；重點是不回 401，Claude Code 不會因此要求重新授權。
 - 決定（代替提問）：每一件能力都轉送授權；不再區分需不需要身分；連線（session）保留為有狀態，閒置回收設定保留。

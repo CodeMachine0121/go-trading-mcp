@@ -37,7 +37,7 @@ func TestEveryAbilityThatAnswersWithAStrategyBotSaysAutoOrderReallyTrades(t *tes
 }
 
 func TestNoAbilitySaysAutoOrderDoesNotPlaceOrdersYet(t *testing.T) {
-	for _, apiTool := range apiToolCatalog(10*time.Second, 120*time.Second) {
+	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
 		definitionDto := apiTool.ToDefinitionDto()
 		assert.NotContains(t, definitionDto.Description, "還不會下單", apiTool.Name())
 		for _, parameter := range definitionDto.Parameters {
@@ -71,7 +71,7 @@ func TestReadingTheBinanceTradingKeyStatusSaysHowToReportEachAnswer(t *testing.T
 }
 
 func TestNoAbilityWritesABinanceTradingKeyOrSwitchesAutoOrder(t *testing.T) {
-	for _, apiTool := range apiToolCatalog(10*time.Second, 120*time.Second) {
+	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
 		everyBoxFilledIn := map[string]json.RawMessage{}
 		for _, parameter := range apiTool.ToDefinitionDto().Parameters {
 			everyBoxFilledIn[parameter.Name] = json.RawMessage(`"7"`)

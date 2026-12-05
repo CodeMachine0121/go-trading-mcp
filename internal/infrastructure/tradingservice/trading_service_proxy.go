@@ -28,6 +28,11 @@ import (
 // is a few hundred kilobytes; a replay with its trade detail, a few megabytes).
 const answerSizeCeiling = 16 << 20
 
+// bodyDrainCeiling is the most residual response body drained before closing so
+// HTTP/1.1 Keep-Alive connections return to the idle pool without letting an oversized
+// or runaway response stream tie up memory or bandwidth.
+const bodyDrainCeiling = 64 << 10
+
 // methodsPerVerbs is the one place an ask becomes an HTTP method.
 //
 // One place, so that the domain never has to hold an HTTP word, and so that moving to
@@ -57,9 +62,14 @@ type TradingServiceProxy struct {
 }
 
 func NewTradingServiceProxy(baseUrl string, requestTimeout time.Duration) *TradingServiceProxy {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.MaxIdleConns = 100
+	transport.MaxIdleConnsPerHost = 64
+	transport.IdleConnTimeout = 90 * time.Second
+
 	return &TradingServiceProxy{
 		baseUrl:        strings.TrimSuffix(baseUrl, "/"),
-		httpClient:     &http.Client{},
+		httpClient:     &http.Client{Transport: transport},
 		requestTimeout: requestTimeout,
 	}
 }
@@ -87,12 +97,11 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 	if sendError != nil {
 		return vo.TradingServiceResponseVo{}, sendError
 	}
-	defer httpResponse.Body.Close()
+	defer drainAndClose(httpResponse.Body)
 
 	content, readError := io.ReadAll(io.LimitReader(httpResponse.Body, answerSizeCeiling))
 	if readError != nil {
-		return vo.TradingServiceResponseVo{}, fmt.Errorf(
-			"%w：%s", domains.ErrTradingServiceUnreachable, readError.Error())
+		return vo.TradingServiceResponseVo{}, tradingServiceProxy.transportError(askCtx, readError)
 	}
 
 	return tradingServiceProxy.responseOf(httpResponse.StatusCode, string(content)), nil
@@ -118,10 +127,9 @@ func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
 
 	httpResponse, sendError := tradingServiceProxy.httpClient.Do(httpRequest)
 	if sendError != nil {
-		return vo.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
-			"%w：%s", domains.ErrTradingServiceUnreachable, sendError.Error())
+		return vo.ConnectorAuthorizationInspectionVo{}, tradingServiceProxy.transportError(askCtx, sendError)
 	}
-	defer httpResponse.Body.Close()
+	defer drainAndClose(httpResponse.Body)
 
 	if httpResponse.StatusCode != http.StatusOK {
 		return vo.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
@@ -131,6 +139,10 @@ func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
 	var inspection connectorAuthorizationInspectionWire
 	if decodeError := json.NewDecoder(
 		io.LimitReader(httpResponse.Body, answerSizeCeiling)).Decode(&inspection); decodeError != nil {
+		if errors.Is(decodeError, context.DeadlineExceeded) || errors.Is(askCtx.Err(), context.DeadlineExceeded) {
+			return vo.ConnectorAuthorizationInspectionVo{}, tradingServiceProxy.transportError(askCtx, decodeError)
+		}
+
 		return vo.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
 			"%w：交易服務回了一份看不懂的外掛授權確認", domains.ErrTradingServiceUnreachable)
 	}
@@ -158,13 +170,16 @@ func (tradingServiceProxy *TradingServiceProxy) peekLiveUpdates(
 	if sendError != nil {
 		return vo.TradingServiceResponseVo{}, sendError
 	}
-	defer httpResponse.Body.Close()
 
 	if httpResponse.StatusCode != http.StatusOK {
+		defer drainAndClose(httpResponse.Body)
 		content, _ := io.ReadAll(io.LimitReader(httpResponse.Body, answerSizeCeiling))
 
 		return tradingServiceProxy.responseOf(httpResponse.StatusCode, string(content)), nil
 	}
+	// Do not drain 200 SSE streams: closing immediately after the first event keeps
+	// the return instant rather than waiting on a continuous server stream.
+	defer httpResponse.Body.Close()
 
 	lines := bufio.NewScanner(io.LimitReader(httpResponse.Body, answerSizeCeiling))
 	for lines.Scan() {
@@ -231,10 +246,23 @@ func (tradingServiceProxy *TradingServiceProxy) send(
 
 	httpResponse, sendError := tradingServiceProxy.httpClient.Do(httpRequest)
 	if sendError != nil {
-		return nil, fmt.Errorf("%w：%s", domains.ErrTradingServiceUnreachable, sendError.Error())
+		return nil, tradingServiceProxy.transportError(ctx, sendError)
 	}
 
 	return httpResponse, nil
+}
+
+func (tradingServiceProxy *TradingServiceProxy) transportError(ctx context.Context, cause error) error {
+	if errors.Is(cause, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return fmt.Errorf("%w：%s", domains.ErrTradingServiceTimedOut, cause.Error())
+	}
+
+	return fmt.Errorf("%w：%s", domains.ErrTradingServiceUnreachable, cause.Error())
+}
+
+func drainAndClose(body io.ReadCloser) {
+	_, _ = io.Copy(io.Discard, io.LimitReader(body, bodyDrainCeiling))
+	_ = body.Close()
 }
 
 // Unauthorized is singled out because it is answered by reconnecting, not rewording.

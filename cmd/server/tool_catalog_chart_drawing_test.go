@@ -157,7 +157,7 @@ func TestRemovingNamesWhichDrawingsAsOptionalText(t *testing.T) {
 }
 
 func TestNoAbilityCanRewriteAWholeChartDrawingBoard(t *testing.T) {
-	for _, apiTool := range apiToolCatalog(10*time.Second, 120*time.Second) {
+	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
 		arguments := map[string]string{}
 		for _, parameter := range apiTool.ToDefinitionDto().Parameters {
 			arguments[parameter.Name] = `"filled"`

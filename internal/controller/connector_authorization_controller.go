@@ -61,6 +61,12 @@ func (connectorAuthorizationController *ConnectorAuthorizationController) verify
 		return nil, fmt.Errorf("%w：%s", auth.ErrInvalidToken, verificationError.Error())
 	}
 
+	if errors.Is(verificationError, domains.ErrTradingServiceTimedOut) {
+		slog.Error("確認外掛授權逾時", slog.String("error", verificationError.Error()))
+
+		return nil, domains.ErrTradingServiceTimedOut
+	}
+
 	if verificationError != nil {
 		slog.Error("確認外掛授權失敗", slog.String("error", verificationError.Error()))
 

@@ -8,7 +8,10 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
-const connectorAuthorizationVerdictMemoryLimit = time.Minute
+const (
+	connectorAuthorizationVerdictMemoryLimit = time.Minute
+	inactiveAuthorizationVerdictMemoryLimit  = 15 * time.Second
+)
 
 type ConnectorAuthorizationDomain struct {
 	isActive  bool
@@ -28,6 +31,10 @@ func NewConnectorAuthorizationDomain(
 	}
 }
 
+func (connectorAuthorizationDomain ConnectorAuthorizationDomain) IsActive() bool {
+	return connectorAuthorizationDomain.isActive
+}
+
 func (connectorAuthorizationDomain ConnectorAuthorizationDomain) IsGrantedTo(
 	protectedResourceUrl string,
 ) bool {
@@ -36,9 +43,12 @@ func (connectorAuthorizationDomain ConnectorAuthorizationDomain) IsGrantedTo(
 }
 
 func (connectorAuthorizationDomain ConnectorAuthorizationDomain) RememberedUntil(now time.Time) time.Time {
+	if !connectorAuthorizationDomain.isActive {
+		return now.Add(inactiveAuthorizationVerdictMemoryLimit)
+	}
+
 	memoryLimit := now.Add(connectorAuthorizationVerdictMemoryLimit)
-	if connectorAuthorizationDomain.isActive &&
-		!connectorAuthorizationDomain.expiresAt.IsZero() &&
+	if !connectorAuthorizationDomain.expiresAt.IsZero() &&
 		connectorAuthorizationDomain.expiresAt.Before(memoryLimit) {
 		return connectorAuthorizationDomain.expiresAt
 	}

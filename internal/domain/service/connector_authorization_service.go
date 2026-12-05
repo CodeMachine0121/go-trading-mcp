@@ -2,10 +2,13 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 
 	_interface "github.com/CodeMachine0121/go-trading-mcp/internal/domain/interface"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
+	"golang.org/x/sync/singleflight"
 )
 
 type ConnectorAuthorizationService struct {
@@ -13,6 +16,7 @@ type ConnectorAuthorizationService struct {
 	connectorAuthorizationVerdictRepository _interface.IConnectorAuthorizationVerdictRepository
 	clock                                   _interface.IClock
 	protectedResourceUrl                    string
+	inspections                             singleflight.Group
 }
 
 func NewConnectorAuthorizationService(
@@ -37,14 +41,43 @@ func (connectorAuthorizationService *ConnectorAuthorizationService) VerifyConnec
 
 	verdict, isRemembered := connectorAuthorizationService.connectorAuthorizationVerdictRepository.Find(accessToken, now)
 	if !isRemembered {
-		inspection, inspectionError := connectorAuthorizationService.tradingServiceProxy.
-			InspectConnectorAuthorization(ctx, accessToken)
-		if inspectionError != nil {
-			return dto.ConnectorAuthorizationDto{}, inspectionError
-		}
+		fingerprint := sha256.Sum256([]byte(accessToken))
+		resultChannel := connectorAuthorizationService.inspections.DoChan(
+			hex.EncodeToString(fingerprint[:]),
+			func() (any, error) {
+				checkNow := connectorAuthorizationService.clock.Now()
+				if cachedVerdict, isCached := connectorAuthorizationService.
+					connectorAuthorizationVerdictRepository.Find(accessToken, checkNow); isCached {
+					return cachedVerdict, nil
+				}
 
-		verdict = domains.NewConnectorAuthorizationDomain(inspection)
-		connectorAuthorizationService.connectorAuthorizationVerdictRepository.Save(accessToken, verdict, now)
+				// Detach caller cancellation so one caller giving up does not fail sibling
+				// callers coalesced onto the same introspection call; the proxy's own
+				// request timeout still bounds the upstream RPC.
+				inspection, inspectionError := connectorAuthorizationService.tradingServiceProxy.
+					InspectConnectorAuthorization(context.WithoutCancel(ctx), accessToken)
+				if inspectionError != nil {
+					return domains.ConnectorAuthorizationDomain{}, inspectionError
+				}
+
+				freshVerdict := domains.NewConnectorAuthorizationDomain(inspection)
+				connectorAuthorizationService.connectorAuthorizationVerdictRepository.
+					Save(accessToken, freshVerdict, connectorAuthorizationService.clock.Now())
+
+				return freshVerdict, nil
+			},
+		)
+
+		select {
+		case <-ctx.Done():
+			return dto.ConnectorAuthorizationDto{}, ctx.Err()
+		case result := <-resultChannel:
+			if result.Err != nil {
+				return dto.ConnectorAuthorizationDto{}, result.Err
+			}
+
+			verdict = result.Val.(domains.ConnectorAuthorizationDomain)
+		}
 	}
 
 	if !verdict.IsGrantedTo(connectorAuthorizationService.protectedResourceUrl) {

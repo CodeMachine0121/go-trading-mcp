@@ -273,7 +273,7 @@ func TestOnlyTheSpotBacktestComparisonWaitsLikeAReplay(t *testing.T) {
 		request := buildTradeJournalRequest(t, abilityName, filledIn)
 
 		if abilityName == "trading_compare_spot_trades_with_backtest" {
-			assert.Equal(t, 120*time.Second, request.ResponseWaitLimit)
+			assert.Equal(t, 300*time.Second, request.ResponseWaitLimit)
 			continue
 		}
 		assert.Zero(t, request.ResponseWaitLimit, abilityName)

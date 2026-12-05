@@ -61,7 +61,7 @@ func contractRangeParameters() []vo.ToolParameterVo {
 //
 // Every name carries "contract" so that an assistant choosing between a spot ability
 // and its contract twin cannot mistake one for the other by name alone.
-func contractApiTools(liveUpdateWaitLimit time.Duration) []domains.ApiToolDomain {
+func contractApiTools(liveUpdateWaitLimit time.Duration, longRequestWaitLimit time.Duration) []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
 		domains.NewApiToolDomain(
 			"trading_create_contract_k_candle",
@@ -138,7 +138,7 @@ func contractApiTools(liveUpdateWaitLimit time.Duration) []domains.ApiToolDomain
 				"沒登錄過的代號回 404。",
 			vo.RequestVerbSubmit, "/contract-k-candles/backfill",
 			bodyParameter("symbol", vo.ToolParameterKindString, "要補哪一個合約標的", true),
-		),
+		).Waiting(longRequestWaitLimit),
 		domains.NewApiToolDomain(
 			"trading_sync_contract_k_candle_history",
 			"同步一段指定長度的永續合約歷史。**它不等抓完**——立刻回一筆輪次（識別碼與現貨那串互不相干），"+
@@ -210,7 +210,7 @@ func contractApiTools(liveUpdateWaitLimit time.Duration) []domains.ApiToolDomain
 			vo.RequestVerbSubmit, "/contract-watchlist",
 			bodyParameter("symbol", vo.ToolParameterKindString,
 				"合約代號。注意合約與現貨的代號不一定對應：現貨 SHIBUSDT 在合約叫 1000SHIBUSDT，價格差一千倍", true),
-		),
+		).Waiting(longRequestWaitLimit),
 		domains.NewApiToolDomain(
 			"trading_remove_from_contract_watchlist",
 			"把一個合約標的移出合約追蹤名單。**只停止追蹤**——已存下的合約 K 線、資金費率結算、持倉統計一筆都不刪，"+
