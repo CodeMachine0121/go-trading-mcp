@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"strconv"
-	"strings"
 )
 
 const (
@@ -46,9 +45,18 @@ func NewReplayResultDomain(content string) ReplayResultDomain {
 // is not a replay result at all — condensing must never be the reason an answer does
 // not reach the assistant.
 func (replayResultDomain ReplayResultDomain) ToCondensedContent() string {
-	fields := map[string]json.RawMessage{}
-	if decodeError := json.Unmarshal([]byte(replayResultDomain.content), &fields); decodeError != nil {
+	condensed, isShortened := replayResultDomain.condense([]byte(replayResultDomain.content))
+	if !isShortened {
 		return replayResultDomain.content
+	}
+
+	return string(condensed)
+}
+
+func (replayResultDomain ReplayResultDomain) condense(raw []byte) ([]byte, bool) {
+	fields := map[string]json.RawMessage{}
+	if decodeError := json.Unmarshal(raw, &fields); decodeError != nil || fields == nil {
+		return raw, false
 	}
 
 	// shortenedLists are the lists written back shorter, joined by hand below so that
@@ -77,7 +85,13 @@ func (replayResultDomain ReplayResultDomain) ToCondensedContent() string {
 	}
 
 	for listName, keptElements := range shortenedLists {
+		estimatedListSize := len(keptElements) + 1
+		for _, element := range keptElements {
+			estimatedListSize += len(element)
+		}
+
 		joined := bytes.Buffer{}
+		joined.Grow(estimatedListSize)
 		joined.WriteByte('[')
 		for elementIndex, element := range keptElements {
 			if elementIndex > 0 {
@@ -96,26 +110,31 @@ func (replayResultDomain ReplayResultDomain) ToCondensedContent() string {
 			continue
 		}
 
-		condensedPart := NewReplayResultDomain(string(part)).ToCondensedContent()
-		if condensedPart != string(part) {
+		condensedPart, partShortened := replayResultDomain.condense(part)
+		if partShortened {
 			fields[partName] = json.RawMessage(condensedPart)
 			isShortened = true
 		}
 	}
 
 	if !isShortened {
-		return replayResultDomain.content
+		return raw, false
 	}
 
 	// Written back without HTML escaping, the way the trading service wrote it: an
 	// escaped "<" or "&" in a strategy's name would reach the assistant as a literal
 	// escape sequence.
+	estimatedObjectSize := 2
+	for fieldName, fieldValue := range fields {
+		estimatedObjectSize += len(fieldName) + len(fieldValue) + 4
+	}
 	buffer := bytes.Buffer{}
+	buffer.Grow(estimatedObjectSize)
 	encoder := json.NewEncoder(&buffer)
 	encoder.SetEscapeHTML(false)
 	// Every field is JSON the trading service wrote or a list joined from its own
 	// elements, so there is nothing here that can fail to encode.
 	_ = encoder.Encode(fields)
 
-	return strings.TrimSuffix(buffer.String(), "\n")
+	return bytes.TrimSuffix(buffer.Bytes(), []byte{'\n'}), true
 }
