@@ -23,6 +23,8 @@
 
 下一個可能的需求是「再多一種只有使用者能畫的種類」或「讓助手也能畫 brush」。兩者都只改這一檔的說明字串與對應測試片語；轉送路徑不需動，因為外掛從不解析 `drawings`。
 
+> **2026-12-06 Payload 瘦身更新**：`trading_get_chart_drawings` 掛上 `CondensingChartDrawingBoard()`（`ChartDrawingBoardResponseDomain`）。當繪圖板上有 `kind == "brush"` 且 `anchors` 超過 20 個點的奇異筆時，外掛在交給助理前以頭尾必留的等距取樣精簡至 20 點，並在該筆繪圖上補上 `anchorTotalCount` 記錄原始點數；其餘繪圖種類（1–2 個錨點）與所有繪圖中繼資料（`id`、`source`、樣式等）完全不動，不解析價格小數。`trading_get_chart_drawings` 說明同步註明此精簡行為。
+
 ## Traceability
 
 | PRD 情境 | 元件 / 驗證 |
