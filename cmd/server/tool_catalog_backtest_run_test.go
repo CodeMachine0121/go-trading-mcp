@@ -11,15 +11,26 @@ import (
 )
 
 func TestEveryReplayTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
+	canonical := apiToolNamed(t, "trading_backtest_strategy_script").ToDefinitionDto().Description
+	for _, taught := range []string{
+		"它不等算完", "trading_get_backtest_run", "把輪次編號說給使用者",
+		"會自動開始，不要重送", "你同時最多", "超過時間上限",
+	} {
+		assert.Contains(t, canonical, taught)
+	}
+
 	for _, abilityName := range replayAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
 			description := apiToolNamed(t, abilityName).ToDefinitionDto().Description
 
 			for _, taught := range []string{
 				"它不等算完", "trading_get_backtest_run", "把輪次編號說給使用者",
-				"會自動開始，不要重送", "你同時最多", "超過時間上限",
+				"不要重送",
 			} {
 				assert.Contains(t, description, taught)
+			}
+			if abilityName != "trading_backtest_strategy_script" {
+				assert.Contains(t, description, "trading_backtest_strategy_script")
 			}
 			for _, noLongerSaid := range []string{"整體的時間上限", "交到你手上之前會先精簡", "回來的是成績單"} {
 				assert.NotContains(t, description, noLongerSaid)

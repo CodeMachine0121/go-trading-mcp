@@ -168,13 +168,15 @@ func TestBothContractReplaysShareOneListExtendingTheSpotOne(t *testing.T) {
 // Both contract replays say how a contract account is replayed, word for word, and say
 // the figures an assistant would otherwise misread.
 func TestBothContractReplaysSayHowTheContractAccountIsReplayed(t *testing.T) {
-	for _, abilityName := range []string{
+	assert.Contains(t, abilityNamed(t, "trading_backtest_contract_strategy_script").Description, contractAccountReplayNote)
+
+	strategyReplay := abilityNamed(t, "trading_backtest_contract_trading_strategy").Description
+	for _, phrase := range []string{
+		"逐倉合約帳戶規則", "成本照名目", "標記價強平", "資金費率",
+		"maintenanceMarginBasis", "liquidationExitCount", "blockedOpeningCount",
 		"trading_backtest_contract_strategy_script",
-		"trading_backtest_contract_trading_strategy",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			assert.Contains(t, abilityNamed(t, abilityName).Description, contractAccountReplayNote)
-		})
+		assert.Contains(t, strategyReplay, phrase)
 	}
 
 	for _, phrase := range []string{
@@ -287,6 +289,7 @@ func TestTradingStrategyToolsExplainSourcesOnDifferentIntervals(t *testing.T) {
 }
 
 func TestReplayToolsSayEachRunSeesOnlyItsLookback(t *testing.T) {
+	assert.Contains(t, abilityNamed(t, "trading_backtest_strategy_script").Description, "**重演裡每一格只看得到它自己的回看根數**")
 	for _, abilityName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
@@ -295,7 +298,7 @@ func TestReplayToolsSayEachRunSeesOnlyItsLookback(t *testing.T) {
 	} {
 		description := abilityNamed(t, abilityName).Description
 
-		assert.Contains(t, description, "**重演裡每一格只看得到它自己的回看根數**", abilityName)
+		assert.Contains(t, description, "每一格只看得到它自己的回看根數", abilityName)
 		assert.Contains(t, description, "與機器人每一輪讀的一樣", abilityName)
 	}
 }

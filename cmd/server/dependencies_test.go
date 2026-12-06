@@ -1,7 +1,9 @@
 package main
 
 import (
+	"compress/gzip"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -225,4 +227,65 @@ func TestTheHttpServerGuardsAgainstSlowHeadersWithoutCuttingLongAnswersShort(t *
 	assert.Equal(t, 120*time.Second, httpServer.IdleTimeout)
 	assert.Zero(t, httpServer.WriteTimeout,
 		"a write timeout would cut off SSE replies and the 210-300 second abilities mid-answer")
+}
+
+func TestTheAssembledConnectorServesJsonAndGzipOverTheWireWithinBudget(t *testing.T) {
+	connectorStandIn := assembledConnector(t)
+	rawClient := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+	toolsListRequestBody := `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`
+
+	sendMcpPost := func(acceptEncoding string) *http.Response {
+		request, requestError := http.NewRequest(
+			http.MethodPost, connectorStandIn.URL+"/mcp", strings.NewReader(toolsListRequestBody))
+		require.NoError(t, requestError)
+		request.Header.Set("Authorization", "Bearer live")
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Accept", "application/json, text/event-stream")
+		if acceptEncoding != "" {
+			request.Header.Set("Accept-Encoding", acceptEncoding)
+		}
+
+		response, doError := rawClient.Do(request)
+		require.NoError(t, doError)
+		t.Cleanup(func() { _ = response.Body.Close() })
+
+		return response
+	}
+
+	t.Run("gzipped JSON tools/list within 35 KiB wire budget", func(t *testing.T) {
+		response := sendMcpPost("gzip")
+		wireBytes, readError := io.ReadAll(response.Body)
+		require.NoError(t, readError)
+
+		assert.Equal(t, http.StatusOK, response.StatusCode)
+		assert.True(t, strings.HasPrefix(response.Header.Get("Content-Type"), "application/json"))
+		assert.Equal(t, "gzip", response.Header.Get("Content-Encoding"))
+		assert.Contains(t, response.Header.Values("Vary"), "Accept-Encoding")
+		assert.LessOrEqualf(t, len(wireBytes), 35*1024,
+			"gzipped tools/list wire size exceeded 35 KiB (%d bytes)", len(wireBytes))
+
+		gzipReader, openError := gzip.NewReader(strings.NewReader(string(wireBytes)))
+		require.NoError(t, openError)
+		t.Cleanup(func() { _ = gzipReader.Close() })
+
+		decodedBytes, decompressError := io.ReadAll(gzipReader)
+		require.NoError(t, decompressError)
+		assert.True(t, json.Valid(decodedBytes))
+		assert.Contains(t, string(decodedBytes), "trading_get_backtest_run")
+	})
+
+	t.Run("uncompressed fallback when client rejects gzip", func(t *testing.T) {
+		response := sendMcpPost("gzip;q=0")
+		wireBytes, readError := io.ReadAll(response.Body)
+		require.NoError(t, readError)
+
+		assert.Equal(t, http.StatusOK, response.StatusCode)
+		assert.True(t, strings.HasPrefix(response.Header.Get("Content-Type"), "application/json"))
+		assert.Empty(t, response.Header.Get("Content-Encoding"))
+		assert.Contains(t, response.Header.Values("Vary"), "Accept-Encoding")
+		assert.True(t, json.Valid(wireBytes))
+		assert.LessOrEqualf(t, len(wireBytes), 140*1024,
+			"raw tools/list wire size exceeded 140 KiB (%d bytes)", len(wireBytes))
+		assert.Contains(t, string(wireBytes), "trading_get_backtest_run")
+	})
 }

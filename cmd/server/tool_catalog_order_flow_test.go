@@ -11,6 +11,17 @@ import (
 
 // Each kind is pinned next to what it is, so swapping two definitions fails rather than passes.
 func TestEveryParameterBoxNamesTheFourKindsTheSameWay(t *testing.T) {
+	instructions := serverInstructions(t)
+	for _, phrase := range []string{
+		"lookbackCount（大於零整數，系統取最大值決定回看根數）",
+		"number（任意數字）",
+		"boolean（0 否、非零是）",
+		"orderFlowPriceStep（訂單流價位寬度，大於零、最細 0.00000001，只限 contractKCandle 且至多一個）",
+		"Footprint.PriceStep",
+	} {
+		assert.Contains(t, instructions, phrase)
+	}
+
 	for _, abilityName := range []string{
 		"trading_create_strategy_script", "trading_update_strategy_script",
 		"trading_calculate_indicator", "trading_calculate_contract_indicator",
@@ -20,12 +31,11 @@ func TestEveryParameterBoxNamesTheFourKindsTheSameWay(t *testing.T) {
 		require.True(t, hasBox, abilityName)
 
 		for _, phrase := range []string{
-			"lookbackCount（大於零的整數，這條線要回看幾根",
-			"number（任何數字，原樣交給算式）",
-			"boolean（是非，0 為否、非零為是）",
-			"orderFlowPriceStep（**訂單流價位寬度**：大於零、可以有小數、最細 0.00000001",
-			"**只給吃合約行情（contractKCandle）的算式、一支至多一個**，吃 K 線的宣告會被拒絕",
-			"訂單流價位寬度的值就在每一格的 Footprint.PriceStep，也可以用 indicator.Number(\"名字\") 讀",
+			"lookbackCount",
+			"number",
+			"boolean",
+			"orderFlowPriceStep（訂單流價位寬度，>0 最細 0.00000001，**只限 contractKCandle 至多一個**）",
+			"Footprint.PriceStep",
 		} {
 			assert.Contains(t, box.Description, phrase, abilityName)
 		}
@@ -45,7 +55,7 @@ func TestOnlyARunsParameterBoxTalksAboutThisTimesValues(t *testing.T) {
 
 		if takesValues {
 			assert.Contains(t, box.Description,
-				"這一次的 parameterValues 同樣照這些規則檢查——例如把 orderFlowPriceStep 調成 0 會整次被拒絕", abilityName)
+				"本次 parameterValues 同照上述規則檢查（如 orderFlowPriceStep 調成 0 整次拒絕）", abilityName)
 		} else {
 			assert.NotContains(t, box.Description, "parameterValues", abilityName)
 		}
@@ -67,32 +77,34 @@ func TestTheContractScriptNoteNamesTheFootprint(t *testing.T) {
 	assert.NotContains(t, contractKCandleScriptNote, "每次現拿")
 }
 
-// The limit travels with every ability where it bites, said the same way.
 func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
+	canonical := abilityNamed(t, "trading_backtest_contract_strategy_script").Description
+	for _, phrase := range []string{
+		"一次至多拿 31 個世界標準時間日曆日的訂單流",
+		"**回看根數與重演的暖機都算在內**",
+		"跨過午夜就多算一天",
+		"重演在**送出時**就照整段判",
+		"用了訂單流的那一支要的是「它自己的回看根數 × 彙總刻度」那麼長，被停下時要改的是那一支",
+		"它宣告了回看根數就以最大的那個當暖機、**一個都沒宣告時先讀預設的 200 根**",
+		"宣告一個小的 lookbackCount 就會取代那 200 根",
+		"暖機是**每個信號來源的回看根數換成重演步調（最細的那個刻度）的根數後取最大**",
+		"讀取起點還會往前對齊到最粗那一種的格子起點",
+		"**機器人沒有暖機，而且每個信號來源各算各的**",
+		"縮短區間、減少回看根數（重演時沒宣告的就宣告一個小的）、換細一點的彙總刻度，或放寬 orderFlowPriceStep",
+		"**要的超過上述任何一個上限，那個監聽標的會被停下**",
+		"原因 orderFlowRefused，其他標的照常；只盯一個標的或全部標的都停擺時整台停擺",
+	} {
+		assert.Contains(t, canonical, phrase)
+	}
+
 	for _, abilityName := range []string{
 		"trading_create_strategy_script", "trading_calculate_contract_indicator",
-		"trading_backtest_contract_strategy_script", "trading_backtest_contract_trading_strategy",
+		"trading_backtest_contract_trading_strategy",
 		"trading_create_strategy_bot", "trading_update_strategy_bot",
 	} {
 		description := abilityNamed(t, abilityName).Description
-
-		for _, phrase := range []string{
-			"一次至多拿 31 個世界標準時間日曆日的訂單流",
-			"**回看根數與重演的暖機都算在內**",
-			"跨過午夜就多算一天",
-			"重演在**送出時**就照整段判",
-			"用了訂單流的那一支要的是「它自己的回看根數 × 彙總刻度」那麼長；被停下時要改的是那一支，不是別的來源",
-			"它宣告了回看根數就以最大的那個當暖機；**一個都沒宣告時先讀預設的 200 根**",
-			"宣告一個小的 lookbackCount（例如算式真正需要的根數）就會取代那 200 根",
-			"暖機是**每個信號來源的回看根數換成重演步調（最細的那個刻度）的根數後取最大**",
-			"讀取起點還會往前對齊到最粗那一種的格子起點",
-			"**機器人沒有暖機，而且每個信號來源各算各的**",
-			"縮短區間、減少回看根數（重演時沒宣告的就宣告一個小的）、換細一點的彙總刻度；價位太多就放寬 orderFlowPriceStep",
-			"**要的超過上述任何一個上限，那個監聽標的會被停下**",
-			"（標的停擺，原因 orderFlowRefused，其他標的照常；只盯一個標的或全部標的都停擺時整台停擺）",
-		} {
-			assert.Contains(t, description, phrase, abilityName)
-		}
+		assert.Contains(t, description, "31", abilityName)
+		assert.Contains(t, description, "trading_backtest_contract_strategy_script", abilityName)
 	}
 }
 

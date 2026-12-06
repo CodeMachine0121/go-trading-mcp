@@ -155,3 +155,23 @@ func TestABacktestRunWithoutAResultIsHandedOnUntouched(t *testing.T) {
 		assert.Equal(t, content, domains.NewReplayResultDomain(content).ToCondensedContent())
 	}
 }
+
+func TestNestedReplayResultCondensationPreservesExactDecimalsAndReturnsUntouchedWhenShort(t *testing.T) {
+	shortNested := `{"id":40,"status":"succeeded","result":` +
+		aReplayResultWith(50, 20, `,"inSample":`+aReplayResultWith(30, 10, "")+`,"validation":`+aReplayResultWith(40, 15, "")) + `}`
+	assert.Equal(t, shortNested, domains.NewReplayResultDomain(shortNested).ToCondensedContent())
+
+	longNested := `{"id":41,"status":"succeeded","result":` +
+		aReplayResultWith(500, 200, `,"inSample":`+aReplayResultWith(400, 150, "")+`,"validation":`+aReplayResultWith(300, 120, "")) + `}`
+	detail := condensedDetailOf(t, longNested)
+	require.NotNil(t, detail.Result)
+	assert.Len(t, detail.Result.EquityCurve, 200)
+	assert.Len(t, detail.Result.ClosedTrades, 100)
+	require.NotNil(t, detail.Result.InSample)
+	assert.Len(t, detail.Result.InSample.EquityCurve, 200)
+	assert.Len(t, detail.Result.InSample.ClosedTrades, 100)
+	require.NotNil(t, detail.Result.Validation)
+	assert.Len(t, detail.Result.Validation.EquityCurve, 200)
+	assert.Len(t, detail.Result.Validation.ClosedTrades, 100)
+	assert.Equal(t, `{"finalEquity":"10123.456789012345678901","profitFactor":2.5}`, string(detail.Result.Validation.Summary))
+}
