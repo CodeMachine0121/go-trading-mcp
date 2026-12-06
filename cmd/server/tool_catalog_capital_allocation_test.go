@@ -66,27 +66,26 @@ func TestWritingAStrategyBotSaysHowToGiveCapitalAllocations(t *testing.T) {
 }
 
 func TestWritingAStrategyBotSaysTheCapitalIsTheBotsTotalSplitAcrossItsSymbols(t *testing.T) {
-	for _, abilityName := range bothStrategyBotWrites {
-		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
-
-			for _, phrase := range []string{
-				"capital 是整台機器人的總金額，每個監聽標的只用它分到的那一份",
-				"分到的資金＝capital × 那個標的的分配比例 ÷ 100",
-				"BTCUSDT 分到 600、ETHUSDT 分到 400", "所有標的同時開滿也不超過總金額",
-				"**合約機器人的總金額是保證金，不是名目**", "保證金最多 50、名目 250",
-				"沒用到的份額**不借給**別的標的",
-				"**不給 capitalAllocations 就是平均分配**", "無條件捨去到小數點後兩位",
-				"3 個各 33.33%（總金額 1000 時各分到 333.3，0.01% 沒動用）", "7 個各 14.28%",
-				"每個只分到 25、押不下 50", "這個標的分到的資金不足", "必要時調大總金額或改倉位大小",
-				"每一個監聽標的都會真的在使用者的幣安帳戶上開倉平倉**，用的就是它分到的那一份",
-			} {
-				assert.Contains(t, description, phrase)
-			}
-			assert.NotContains(t, description, "各自照整份算")
-			assert.NotContains(t, description, "N 倍")
-		})
+	create := abilityNamed(t, "trading_create_strategy_bot").Description
+	for _, phrase := range []string{
+		"capital 為總金額（合約為保證金、非名目）",
+		"分到的資金＝capital × 分配比例 ÷ 100",
+		"沒用到的份額**不借給**別的標的",
+		"不給 capitalAllocations 即平均分配", "無條件捨去至兩位小數",
+		"3 標的各 33.33%", "7 標的各 14.28%",
+		"這個標的分到的資金不足", "調大總金額或改倉位大小",
+		"每一個監聽標的都會真的在使用者的幣安帳戶上開倉平倉**",
+	} {
+		assert.Contains(t, create, phrase)
 	}
+	assert.NotContains(t, create, "各自照整份算")
+	assert.NotContains(t, create, "N 倍")
+
+	update := abilityNamed(t, "trading_update_strategy_bot").Description
+	assert.Contains(t, update, "資金分配")
+	assert.Contains(t, update, "trading_create_strategy_bot")
+	assert.NotContains(t, update, "各自照整份算")
+	assert.NotContains(t, update, "N 倍")
 }
 
 func TestRewritingAStrategyBotSaysWhenTheAllocationIsKeptOrSplitAgain(t *testing.T) {
@@ -104,18 +103,24 @@ func TestRewritingAStrategyBotSaysWhenTheAllocationIsKeptOrSplitAgain(t *testing
 }
 
 func TestEveryAbilityAnsweringWithABotSaysHowToReadEachSymbolsAllocation(t *testing.T) {
+	canonical := abilityNamed(t, "trading_get_strategy_bot").Description
+	for _, phrase := range []string{
+		"**allocationPercentage 分配比例**",
+		"分到的資金＝positionPlan 的 capital × allocationPercentage ÷ 100",
+		"回覆裡沒有這個數字，要自己算", "少於 100 的部分是沒動用的錢",
+		"「資金分配 33.33%：總金額 1000 中的 333.3」", "100% 時訊息不多這一行",
+	} {
+		assert.Contains(t, canonical, phrase)
+	}
+
 	for _, abilityName := range everyAbilityThatAnswersWithAStrategyBot {
+		if abilityName == "trading_get_strategy_bot" {
+			continue
+		}
 		t.Run(abilityName, func(t *testing.T) {
 			description := abilityNamed(t, abilityName).Description
-
-			for _, phrase := range []string{
-				"**allocationPercentage 分配比例**",
-				"分到的資金＝positionPlan 的 capital × allocationPercentage ÷ 100",
-				"回覆裡沒有這個數字，要自己算", "少於 100 的部分是沒動用的錢",
-				"「資金分配 33.33%：總金額 1000 中的 333.3」", "100% 時訊息不多這一行",
-			} {
-				assert.Contains(t, description, phrase)
-			}
+			assert.Contains(t, description, "watchedSymbols")
+			assert.Contains(t, description, "trading_get_strategy_bot")
 		})
 	}
 }

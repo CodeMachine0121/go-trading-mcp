@@ -27,12 +27,8 @@ func binanceTradingKeyApiTools() []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
 		domains.NewApiToolDomain(
 			"trading_get_binance_trading_key_status",
-			"查看你有沒有設定**幣安交易金鑰**，以及它的**可交易市場**。"+
-				"回覆三樣：configured（有沒有設定）、tradableMarkets（spot 現貨、contract 合約，或兩者）、configuredAt（設定時刻，世界標準時間）。"+
-				"\n\n**回覆不含任何一段金鑰內容**，連 API Key 的結尾也沒有——要認出是哪一組，請使用者到網頁設定頁看。"+
-				"\n\n**configured 為 false 時只說「尚未設定」**，並指引使用者到網頁的設定頁自己設定；"+
-				"這時 tradableMarkets 是空的，configuredAt 是一個沒有意義的零時刻，不要把它說成日期。"+
-				"\n\n可交易市場是存入當下幣安說的；使用者之後在幣安那邊改了權限，要在網頁上重存一次才會更新。"+
+			"查幣安交易金鑰狀態：configured、tradableMarkets（spot 現貨／contract 合約）、configuredAt（UTC）。"+
+				"**回覆不含任何一段金鑰內容**（連 API Key 的結尾也沒有）；**configured 為 false 時只說「尚未設定」**並指引到網頁的設定頁設定（configuredAt 為零時刻，不要把它說成日期）。"+
 				binanceAutoOrderWebOnlyNote,
 			vo.RequestVerbRead, "/users/me/binance-trading-key/status",
 		),
