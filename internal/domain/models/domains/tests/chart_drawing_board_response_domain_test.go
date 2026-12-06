@@ -77,6 +77,26 @@ func TestChartDrawingBoardSamplesOversizedBrushAndLeavesOtherDrawingsUntouched(t
 	assert.Equal(t, 150, *decoded.Drawings[2].AnchorTotalCount)
 }
 
+func TestChartDrawingBoardSamplesBrushAtLimitPlusOneKeepingBothEnds(t *testing.T) {
+	raw := `{"market":"spot","symbol":"BTCUSDT","revision":2,"drawings":[` + aBrushDrawingWith(9, 21) + `]}`
+
+	condensed := domains.NewChartDrawingBoardResponseDomain(raw).ToCondensedContent()
+
+	decoded := struct {
+		Drawings []struct {
+			Anchors          []json.RawMessage `json:"anchors"`
+			AnchorTotalCount *int              `json:"anchorTotalCount"`
+		} `json:"drawings"`
+	}{}
+	require.NoError(t, json.Unmarshal([]byte(condensed), &decoded))
+	require.Len(t, decoded.Drawings, 1)
+	require.Len(t, decoded.Drawings[0].Anchors, 20)
+	assert.JSONEq(t, `{"openTime":"t0","price":"60000.000000"}`, string(decoded.Drawings[0].Anchors[0]))
+	assert.JSONEq(t, `{"openTime":"t20","price":"60000.000020"}`, string(decoded.Drawings[0].Anchors[19]))
+	require.NotNil(t, decoded.Drawings[0].AnchorTotalCount)
+	assert.Equal(t, 21, *decoded.Drawings[0].AnchorTotalCount)
+}
+
 func TestChartDrawingBoardHandsBackUntouchedWhenNoBrushExceedsLimitOrUnrecognized(t *testing.T) {
 	testCases := []struct {
 		name    string

@@ -23,29 +23,33 @@ func aBotRunsArrayWith(count int) string {
 }
 
 func TestStrategyBotRunsCondensesArraysLongerThanFifty(t *testing.T) {
-	raw := aBotRunsArrayWith(75)
+	for _, totalCount := range []int{51, 75} {
+		t.Run(fmt.Sprintf("%d runs", totalCount), func(t *testing.T) {
+			raw := aBotRunsArrayWith(totalCount)
 
-	condensed := domains.NewStrategyBotRunsResponseDomain(raw).ToCondensedContent()
+			condensed := domains.NewStrategyBotRunsResponseDomain(raw).ToCondensedContent()
 
-	assert.Contains(t, condensed, `"note":"<run> & 0"`, "must not HTML-escape raw entries")
-	assert.Contains(t, condensed, `"suggestedStake":"100.123456789012345678"`)
+			assert.Contains(t, condensed, `"note":"<run> & 0"`, "must not HTML-escape raw entries")
+			assert.Contains(t, condensed, `"suggestedStake":"100.123456789012345678"`)
 
-	decoded := struct {
-		Runs          []json.RawMessage `json:"runs"`
-		TotalCount    int               `json:"totalCount"`
-		ReturnedCount int               `json:"returnedCount"`
-		Truncated     bool              `json:"truncated"`
-		Hint          string            `json:"hint"`
-	}{}
-	require.NoError(t, json.Unmarshal([]byte(condensed), &decoded))
+			decoded := struct {
+				Runs          []json.RawMessage `json:"runs"`
+				TotalCount    int               `json:"totalCount"`
+				ReturnedCount int               `json:"returnedCount"`
+				Truncated     bool              `json:"truncated"`
+				Hint          string            `json:"hint"`
+			}{}
+			require.NoError(t, json.Unmarshal([]byte(condensed), &decoded))
 
-	require.Len(t, decoded.Runs, 50)
-	assert.Equal(t, 75, decoded.TotalCount)
-	assert.Equal(t, 50, decoded.ReturnedCount)
-	assert.True(t, decoded.Truncated)
-	assert.Equal(t, "僅回傳最新 50 筆執行紀錄；查看特定標的請帶 symbol 參數篩選", decoded.Hint)
-	assert.Contains(t, string(decoded.Runs[0]), `"runNumber":75`)
-	assert.Contains(t, string(decoded.Runs[49]), `"runNumber":26`)
+			require.Len(t, decoded.Runs, 50)
+			assert.Equal(t, totalCount, decoded.TotalCount)
+			assert.Equal(t, 50, decoded.ReturnedCount)
+			assert.True(t, decoded.Truncated)
+			assert.Equal(t, "僅回傳最新 50 筆執行紀錄；查看特定標的請帶 symbol 參數篩選", decoded.Hint)
+			assert.Contains(t, string(decoded.Runs[0]), fmt.Sprintf(`"runNumber":%d`, totalCount))
+			assert.Contains(t, string(decoded.Runs[49]), fmt.Sprintf(`"runNumber":%d`, totalCount-49))
+		})
+	}
 }
 
 func TestStrategyBotRunsHandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *testing.T) {

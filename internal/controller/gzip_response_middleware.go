@@ -66,6 +66,9 @@ func (writer *gzipResponseWriter) Write(data []byte) (int, error) {
 }
 
 func (writer *gzipResponseWriter) Flush() {
+	if !writer.headerWritten {
+		writer.WriteHeader(http.StatusOK)
+	}
 	if writer.gzipWriter != nil {
 		_ = writer.gzipWriter.Flush()
 	}
@@ -131,7 +134,7 @@ func CompressGzip(next http.Handler) http.Handler {
 					quality = parsedQuality
 				}
 
-				if validQuality && quality > 0 {
+				if validQuality && quality > 0 && quality <= 1 {
 					acceptsGzip = true
 				} else {
 					acceptsGzip = false

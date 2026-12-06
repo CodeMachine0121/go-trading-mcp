@@ -23,40 +23,46 @@ func aKCandleSeriesWith(count int) string {
 }
 
 func TestKCandleSeriesKeepsLatestTwoHundredContiguousCandles(t *testing.T) {
-	raw := aKCandleSeriesWith(320)
+	for _, totalCount := range []int{201, 320} {
+		t.Run(fmt.Sprintf("%d candles", totalCount), func(t *testing.T) {
+			raw := aKCandleSeriesWith(totalCount)
 
-	condensed := domains.NewKCandleSeriesResponseDomain(raw).ToCondensedContent()
+			condensed := domains.NewKCandleSeriesResponseDomain(raw).ToCondensedContent()
 
-	assert.Contains(t, condensed, `"note":"<K線> & 合約"`, "must not HTML-escape")
-	assert.Contains(t, condensed, `"open":"100.123456789012345678"`)
-	assert.Contains(t, condensed, `"indexClose":null`)
+			assert.Contains(t, condensed, `"note":"<K線> & 合約"`, "must not HTML-escape")
+			assert.Contains(t, condensed, `"open":"100.123456789012345678"`)
+			assert.Contains(t, condensed, `"indexClose":null`)
 
-	decoded := struct {
-		Symbol               string            `json:"symbol"`
-		Interval             string            `json:"interval"`
-		KCandles             []json.RawMessage `json:"kCandles"`
-		KCandleTotalCount    int               `json:"kCandleTotalCount"`
-		KCandleReturnedCount int               `json:"kCandleReturnedCount"`
-		KCandlesTruncated    bool              `json:"kCandlesTruncated"`
-		Hint                 string            `json:"hint"`
-	}{}
-	require.NoError(t, json.Unmarshal([]byte(condensed), &decoded))
+			decoded := struct {
+				Symbol               string            `json:"symbol"`
+				Interval             string            `json:"interval"`
+				KCandles             []json.RawMessage `json:"kCandles"`
+				KCandleTotalCount    int               `json:"kCandleTotalCount"`
+				KCandleReturnedCount int               `json:"kCandleReturnedCount"`
+				KCandlesTruncated    bool              `json:"kCandlesTruncated"`
+				Hint                 string            `json:"hint"`
+			}{}
+			require.NoError(t, json.Unmarshal([]byte(condensed), &decoded))
 
-	assert.Equal(t, "BTCUSDT", decoded.Symbol)
-	assert.Equal(t, "1h", decoded.Interval)
-	require.Len(t, decoded.KCandles, 200)
-	assert.Equal(t, 320, decoded.KCandleTotalCount)
-	assert.Equal(t, 200, decoded.KCandleReturnedCount)
-	assert.True(t, decoded.KCandlesTruncated)
-	assert.Equal(t,
-		"K 線序列超過 200 根，僅保留最新 200 根；需要更早區間請縮小 startTime／endTime 或改用較粗的 interval",
-		decoded.Hint)
-	assert.JSONEq(t,
-		`{"openTime":"t120","open":"100.123456789012345678","close":"120","markClose":"120.5","indexClose":null,"premiumIndexClose":null}`,
-		string(decoded.KCandles[0]))
-	assert.JSONEq(t,
-		`{"openTime":"t319","open":"100.123456789012345678","close":"319","markClose":"319.5","indexClose":null,"premiumIndexClose":null}`,
-		string(decoded.KCandles[199]))
+			assert.Equal(t, "BTCUSDT", decoded.Symbol)
+			assert.Equal(t, "1h", decoded.Interval)
+			require.Len(t, decoded.KCandles, 200)
+			assert.Equal(t, totalCount, decoded.KCandleTotalCount)
+			assert.Equal(t, 200, decoded.KCandleReturnedCount)
+			assert.True(t, decoded.KCandlesTruncated)
+			assert.Equal(t,
+				"K 線序列超過 200 根，僅保留最新 200 根；需要更早區間請縮小 startTime／endTime 或改用較粗的 interval",
+				decoded.Hint)
+			firstKept := totalCount - 200
+			lastKept := totalCount - 1
+			assert.JSONEq(t,
+				fmt.Sprintf(`{"openTime":"t%d","open":"100.123456789012345678","close":"%d","markClose":"%d.5","indexClose":null,"premiumIndexClose":null}`, firstKept, firstKept, firstKept),
+				string(decoded.KCandles[0]))
+			assert.JSONEq(t,
+				fmt.Sprintf(`{"openTime":"t%d","open":"100.123456789012345678","close":"%d","markClose":"%d.5","indexClose":null,"premiumIndexClose":null}`, lastKept, lastKept, lastKept),
+				string(decoded.KCandles[199]))
+		})
+	}
 }
 
 func TestKCandleSeriesHandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *testing.T) {

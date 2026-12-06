@@ -223,3 +223,51 @@ func TestCompressGzipDoesNotDuplicateVaryAcceptEncoding(t *testing.T) {
 
 	assert.Equal(t, []string{"Origin, Accept-Encoding"}, recorder.Header().Values("Vary"))
 }
+
+func TestCompressGzipFlushBeforeWriteCommitsHeadersAndCompressesCleanly(t *testing.T) {
+	payload := `{"status":"flushed-first"}`
+	recorder := httptest.NewRecorder()
+	handler := controller.CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		flusher, implementsFlusher := writer.(http.Flusher)
+		require.True(t, implementsFlusher)
+		flusher.Flush()
+		_, _ = writer.Write([]byte(payload))
+	}))
+
+	request := httptest.NewRequest(http.MethodPost, "/mcp", nil)
+	request.Header.Set("Accept-Encoding", "gzip")
+	handler.ServeHTTP(recorder, request)
+
+	result := recorder.Result()
+	t.Cleanup(func() { _ = result.Body.Close() })
+
+	assert.Equal(t, http.StatusOK, result.StatusCode)
+	assert.Equal(t, "gzip", result.Header.Get("Content-Encoding"))
+	assert.Contains(t, result.Header.Values("Vary"), "Accept-Encoding")
+	assert.True(t, recorder.Flushed)
+
+	gzipReader, openError := gzip.NewReader(recorder.Body)
+	require.NoError(t, openError)
+	t.Cleanup(func() { _ = gzipReader.Close() })
+
+	decompressed, readError := io.ReadAll(gzipReader)
+	require.NoError(t, readError)
+	assert.Equal(t, payload, string(decompressed))
+}
+
+func TestCompressGzipFlushBeforeWriteSkipsEventStream(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	handler := controller.CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "text/event-stream")
+		writer.(http.Flusher).Flush()
+		_, _ = writer.Write([]byte("data: event\n\n"))
+	}))
+
+	request := httptest.NewRequest(http.MethodPost, "/mcp", nil)
+	request.Header.Set("Accept-Encoding", "gzip")
+	handler.ServeHTTP(recorder, request)
+
+	assert.Empty(t, recorder.Header().Get("Content-Encoding"))
+	assert.Equal(t, "data: event\n\n", recorder.Body.String())
+}
