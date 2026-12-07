@@ -131,8 +131,16 @@ func TestSwitchingAStrategyScriptsUsageSaysWhenItIsRefusedAndWhatItKeeps(t *test
 	}
 }
 
-// Every ability answering with a script, and every one setting its usage, says how to read it.
 func TestEveryAbilityAboutAScriptsUsageSaysWhereEachUsageGoes(t *testing.T) {
+	instructions := serverInstructions(t)
+	for _, phrase := range []string{
+		"只有 calculation 能當交易策略信號來源、標的篩選腳本或直接回測指名",
+		"網頁圖表指標選單只列這種", "單純算指標兩種皆可",
+		"升級前既有腳本含市集副本一律為此", "「圖表上找不到我寫的指標」",
+	} {
+		assert.Contains(t, instructions, phrase)
+	}
+
 	for _, abilityName := range []string{
 		"trading_create_strategy_script", "trading_list_strategy_scripts",
 		"trading_get_strategy_script", "trading_switch_strategy_script_usage",
@@ -141,9 +149,7 @@ func TestEveryAbilityAboutAScriptsUsageSaysWhereEachUsageGoes(t *testing.T) {
 			description := abilityNamed(t, abilityName).Description
 
 			for _, phrase := range []string{
-				"**只有計算用的才能當交易策略的信號來源、標的篩選設定的腳本、直接回測指名的腳本**",
-				"網頁圖表的指標選單**只列圖表用的**", "單純算一次指標兩種都可以",
-				"**升級前就有的每一支（含市集副本）一律是計算用**", "「圖表上找不到我寫的指標」",
+				"chart（圖表用", "calculation（計算用", "系統說明",
 			} {
 				assert.Contains(t, description, phrase)
 			}

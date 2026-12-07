@@ -106,22 +106,29 @@ func TestRewritingAStrategyBotSaysTheListIsCompleteAndWhyARemovalIsRefused(t *te
 }
 
 func TestEveryAbilityAnsweringWithABotSaysHowToReadEachWatchedSymbol(t *testing.T) {
+	canonical := abilityNamed(t, "trading_get_strategy_bot").Description
+	for _, phrase := range []string{
+		"watchedSymbols", "lastSentSignal 上一次送出的信號（沒送過就沒有）", "conflicting", "autoOrderPosition",
+		"機器人本身**不再**有單一的 symbol",
+		"**整台停擺**", "**標的停擺**", "**其他標的照常、機器人仍在跑**",
+		"**兩種停擺看它寫在哪裡分，不看它的值**", "也可能是 scriptFailed 或 orderFlowRefused",
+		"scriptFailed", "orderFlowRefused",
+		"只盯一個標的時，它停擺就是整台停擺",
+		"**停止再啟動**會清掉每個標的的停擺、上一次送出的信號與衝突記號，機器人持倉不動",
+		"每一個標的都跑（含停擺中的），跑出結論的標的就不再停擺",
+	} {
+		assert.Contains(t, canonical, phrase)
+	}
+
 	for _, abilityName := range everyAbilityThatAnswersWithAStrategyBot {
+		if abilityName == "trading_get_strategy_bot" {
+			continue
+		}
 		t.Run(abilityName, func(t *testing.T) {
 			description := abilityNamed(t, abilityName).Description
-
-			for _, phrase := range []string{
-				"watchedSymbols", "lastSentSignal 上一次送出的信號（沒送過就沒有）", "conflicting", "autoOrderPosition",
-				"機器人本身**不再**有單一的 symbol",
-				"**整台停擺**", "**標的停擺**", "**其他標的照常、機器人仍在跑**",
-				"**兩種停擺看它寫在哪裡分，不看它的值**", "也可能是 scriptFailed 或 orderFlowRefused",
-				"scriptFailed", "orderFlowRefused",
-				"只盯一個標的時，它停擺就是整台停擺",
-				"**停止再啟動**會清掉每個標的的停擺、上一次送出的信號與衝突記號，機器人持倉不動",
-				"每一個標的都跑（含停擺中的），跑出結論的標的就不再停擺",
-			} {
-				assert.Contains(t, description, phrase)
-			}
+			assert.Contains(t, description, "watchedSymbols")
+			assert.Contains(t, description, "停擺")
+			assert.Contains(t, description, "trading_get_strategy_bot")
 		})
 	}
 }
@@ -163,14 +170,13 @@ func TestReadingABotsRoundsSaysEachRecordNamesItsSymbol(t *testing.T) {
 }
 
 func TestASkippedContractRoundIsOnlyThatSymbols(t *testing.T) {
-	for _, abilityName := range []string{"trading_list_strategy_bot_runs", "trading_run_strategy_bot_now"} {
-		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
+	canonical := abilityNamed(t, "trading_list_strategy_bot_runs").Description
+	assert.Contains(t, canonical, "**只有那個標的**那一輪會直接跳過")
+	assert.Contains(t, canonical, "其他標的照常")
 
-			assert.Contains(t, description, "**只有那個標的**那一輪會直接跳過")
-			assert.Contains(t, description, "其他標的照常")
-		})
-	}
+	runNow := abilityNamed(t, "trading_run_strategy_bot_now").Description
+	assert.Contains(t, runNow, "跳過記 hold")
+	assert.Contains(t, runNow, "trading_list_strategy_bot_runs")
 }
 
 func TestRemovingAContractFromTheWatchlistBlindsOnlyThatWatchedSymbol(t *testing.T) {

@@ -126,18 +126,25 @@ func TestOnlyLookingAtABacktestRunCondensesWhatItHandsOn(t *testing.T) {
 }
 
 func TestEveryReplayTeachesShortTermReplaying(t *testing.T) {
-	for _, abilityName := range replayAbilityNames {
-		description := apiToolNamed(t, abilityName).ToDefinitionDto().Description
+	canonical := apiToolNamed(t, "trading_backtest_strategy_script").ToDefinitionDto().Description
+	for _, taught := range []string{
+		"fillTiming 用 nextOpen",
+		"只拿 inSample 調參數，只拿 validation 判斷這支策略好不好",
+		"profitFactor", "expectancy", "averageHoldingSeconds", "maximumConsecutiveLossCount", "costToGrossProfitRatio",
+		"一筆都沒虧時是 null", "價差本身沒賺時是 null",
+		"不要數交易明細",
+	} {
+		assert.Contains(t, canonical, taught)
+	}
 
-		for _, taught := range []string{
-			"fillTiming 用 nextOpen",
-			"只拿 inSample 調參數，只拿 validation 判斷這支策略好不好",
-			"profitFactor", "expectancy", "averageHoldingSeconds", "maximumConsecutiveLossCount", "costToGrossProfitRatio",
-			"一筆都沒虧時是 null", "價差本身沒賺時是 null",
-			"不要數交易明細",
-		} {
-			assert.Contains(t, description, taught, abilityName)
+	for _, abilityName := range replayAbilityNames {
+		if abilityName == "trading_backtest_strategy_script" {
+			continue
 		}
+		description := apiToolNamed(t, abilityName).ToDefinitionDto().Description
+		assert.Contains(t, description, "fillTiming=nextOpen", abilityName)
+		assert.Contains(t, description, "validationStartTime", abilityName)
+		assert.Contains(t, description, "trading_backtest_strategy_script", abilityName)
 	}
 }
 

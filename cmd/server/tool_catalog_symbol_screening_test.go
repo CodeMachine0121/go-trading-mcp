@@ -25,11 +25,16 @@ var symbolScreeningAbilityNames = []string{
 }
 
 func TestEveryScreeningAbilitySaysOnlyAdministratorsMayUseItAndNotToRetry(t *testing.T) {
+	instructions := serverInstructions(t)
+	for _, taught := range []string{"標的篩選", "只有管理員能用", "這是管理員功能", "不要重試", "營運者在系統外開通"} {
+		assert.Contains(t, instructions, taught)
+	}
+
 	for _, abilityName := range symbolScreeningAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
 			description := abilityNamed(t, abilityName).Description
 
-			for _, taught := range []string{"只有管理員能用", "這是管理員功能", "不要重試", "營運者在系統外開通"} {
+			for _, taught := range []string{"只有管理員能用", "這是管理員功能", "不要重試", "系統說明"} {
 				assert.Contains(t, description, taught)
 			}
 		})

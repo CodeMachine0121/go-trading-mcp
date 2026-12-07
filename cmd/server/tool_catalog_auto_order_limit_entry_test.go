@@ -77,27 +77,26 @@ func TestRewritingAStrategyBotSaysTheEntrySlippageToleranceIsKeptWhenNotGiven(t 
 }
 
 func TestReadingABotsRoundsSaysHowEachAutoOrderEntryWent(t *testing.T) {
-	for _, abilityName := range []string{"trading_list_strategy_bot_runs", "trading_run_strategy_bot_now"} {
-		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
-
-			for _, phrase := range []string{
-				"autoOrder（下單結果）",
-				"pending 等待下單", "filled 全部完成", "partiallyDone 部分完成",
-				"unfilled **沒有成交**（進場單送出了卻一點都沒成交、已撤單，沒有開倉也沒有平倉——不是失敗）",
-				"notPlaced 沒有下單", "abandoned 送出前就放棄",
-				"referencePrice 參考價", "entryLimitPrice 進場限價",
-				"entrySlippageTolerancePercentage 當時用的容忍度",
-				"requestedQuantity 要求數量", "entryExecutedQuantity 已成交數量",
-				"entrySlippagePercentage 相對參考價的滑價百分比——**正數表示對使用者不利**",
-				"working 等待成交（最多等一個觸發間隔）", "partiallyFilled 部分成交（其餘已撤單",
-				"unfilled 沒有成交（已撤單）",
-				"這個功能上線前的紀錄也沒有",
-			} {
-				assert.Contains(t, description, phrase)
-			}
-		})
+	canonical := abilityNamed(t, "trading_list_strategy_bot_runs").Description
+	for _, phrase := range []string{
+		"autoOrder（下單結果）",
+		"pending 等待下單", "filled 全部完成", "partiallyDone 部分完成",
+		"unfilled **沒有成交**（進場單送出了卻一點都沒成交、已撤單，沒有開倉也沒有平倉——不是失敗）",
+		"notPlaced 沒有下單", "abandoned 送出前就放棄",
+		"referencePrice 參考價", "entryLimitPrice 進場限價",
+		"entrySlippageTolerancePercentage 當時用的容忍度",
+		"requestedQuantity 要求數量", "entryExecutedQuantity 已成交數量",
+		"entrySlippagePercentage 相對參考價的滑價百分比——**正數表示對使用者不利**",
+		"working 等待成交（最多等一個觸發間隔）", "partiallyFilled 部分成交（其餘已撤單",
+		"unfilled 沒有成交（已撤單）",
+		"這個功能上線前的紀錄也沒有",
+	} {
+		assert.Contains(t, canonical, phrase)
 	}
+
+	runNow := abilityNamed(t, "trading_run_strategy_bot_now").Description
+	assert.Contains(t, runNow, "trading_list_strategy_bot_runs")
+	assert.Contains(t, runNow, "autoOrder")
 }
 
 func TestDeletingABotSaysWhatToDoWhileItsEntryOrderStillRests(t *testing.T) {

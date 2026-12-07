@@ -15,6 +15,17 @@ var everyAbilityThatWritesOrReadsATradingStrategy = []string{
 // A trading strategy only says buy, sell or hold; every ability touching one says where
 // the direction went, so an assistant asked for "only long" sets it on a bot or a replay.
 func TestEveryTradingStrategyAbilitySaysTheDirectionMovedToBotsAndReplays(t *testing.T) {
+	canonical := abilityNamed(t, "trading_create_trading_strategy").Description
+	for _, phrase := range []string{
+		"**交易策略沒有交易方向**", "讀回來也沒有交易模式",
+		"**建立或修改時送 tradingMode 會整份被拒絕**",
+		"tradingDirections", "trading_backtest_contract_trading_strategy 的 tradingMode",
+		"**同一份交易策略可以同時養一台做多的機器人和一台做空的機器人**",
+		"使用者說「這份策略只做多」時，把方向設在機器人或回測上",
+	} {
+		assert.Contains(t, canonical, phrase)
+	}
+
 	for _, abilityName := range everyAbilityThatWritesOrReadsATradingStrategy {
 		t.Run(abilityName, func(t *testing.T) {
 			description := abilityNamed(t, abilityName).Description
@@ -22,11 +33,12 @@ func TestEveryTradingStrategyAbilitySaysTheDirectionMovedToBotsAndReplays(t *tes
 			for _, phrase := range []string{
 				"**交易策略沒有交易方向**", "讀回來也沒有交易模式",
 				"**建立或修改時送 tradingMode 會整份被拒絕**",
-				"tradingDirections", "trading_backtest_contract_trading_strategy 的 tradingMode",
-				"**同一份交易策略可以同時養一台做多的機器人和一台做空的機器人**",
-				"使用者說「這份策略只做多」時，把方向設在機器人或回測上",
+				"tradingDirections", "tradingMode",
 			} {
 				assert.Contains(t, description, phrase)
+			}
+			if abilityName != "trading_create_trading_strategy" {
+				assert.Contains(t, description, "trading_create_trading_strategy")
 			}
 			assert.NotContains(t, description, "記著自己的交易模式")
 			assert.NotContains(t, description, "另外帶著它的交易模式")
@@ -112,44 +124,42 @@ func TestWritingAStrategyBotDeclaresItsDirectionAndNotifications(t *testing.T) {
 
 // The direction decides what buy and sell mean, and three things refuse a change of it.
 func TestWritingAStrategyBotSaysWhatItsDirectionMeansAndWhenItCannotChange(t *testing.T) {
-	for _, abilityName := range bothStrategyBotWrites {
-		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
+	create := abilityNamed(t, "trading_create_strategy_bot").Description
+	for _, phrase := range []string{
+		"只有做多 → 買入＝做多、賣出＝平多", "只有做空 → 賣出＝做空、買入＝平空", "兩個都選 → 多空反手",
+		"同一個賣出結論在做多那台是平多、在做空那台是做空",
+		"tradingDirectionAutoOrderOn", "網頁上那台機器人的詳細頁", "**不要重送同一份**",
+		"watchedSymbolHoldsPosition／watchedSymbolAutoOrderOutstanding",
+		"**交易方向沒變時不受這兩道限制**",
+	} {
+		assert.Contains(t, create, phrase)
+	}
 
-			for _, phrase := range []string{
-				"只有做多 → 買入＝做多、賣出＝平多", "只有做空 → 賣出＝做空、買入＝平空", "兩個都選 → 多空反手",
-				"同一個賣出結論在做多那台是平多、在做空那台是做空",
-				"reason 為 tradingDirectionAutoOrderOn 是**這台機器人的自動下單開著**",
-				"watchedSymbolHoldsPosition／watchedSymbolAutoOrderOutstanding",
-				"照原話說出是哪個標的，要先讓它空手或等它做完",
-				"**交易方向沒變時不受這兩道限制**",
-				"**自動下單開著的合約機器人，這個外掛改不了它的交易方向**",
-				"網頁上那台機器人的詳細頁", "**不要重送同一份**",
-			} {
-				assert.Contains(t, description, phrase)
-			}
-		})
+	update := abilityNamed(t, "trading_update_strategy_bot").Description
+	for _, phrase := range []string{
+		"**自動下單開著的合約機器人，這個外掛改不了它的交易方向**",
+		"tradingDirectionAutoOrderOn", "網頁上那台機器人的詳細頁", "**不要重送同一份**",
+		"watchedSymbolHoldsPosition", "watchedSymbolAutoOrderOutstanding",
+		"trading_create_strategy_bot",
+	} {
+		assert.Contains(t, update, phrase)
 	}
 }
 
-// Silencing a conclusion only silences its message: the signal, the duplicate guard and
-// the auto order all still act on it.
 func TestWritingAStrategyBotSaysANotificationOnlySilencesTheMessage(t *testing.T) {
-	for _, abilityName := range bothStrategyBotWrites {
-		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
-
-			for _, phrase := range []string{
-				"**結論通知只管寄不寄那一則輪次訊息**", "照樣擋掉之後重複的結論", "**開著自動下單時照樣下單**",
-				"寄一則「回到持有」，接下來連續的持有不再寄", "衝突不算持有、也不打斷連續的持有",
-				"剛啟動的第一個結論是持有也會寄", "「回到持有」那一則**沒有建議部位、不觸發自動下單**",
-				"三個都關也可以：機器人照跑", "已啟動、已停止這類機器人自己的動靜照寄",
-				"改通知與改其他設定一樣，機器人須已停止",
-			} {
-				assert.Contains(t, description, phrase)
-			}
-		})
+	create := abilityNamed(t, "trading_create_strategy_bot").Description
+	for _, phrase := range []string{
+		"**結論通知只管寄不寄那一則輪次訊息**", "照樣擋掉之後重複的結論", "**開著自動下單時照樣下單**",
+		"「回到持有」", "連續持有不再寄", "衝突不算持有",
+		"**沒有建議部位、不觸發自動下單**",
+		"三關照跑", "改通知須已停止",
+	} {
+		assert.Contains(t, create, phrase)
 	}
+
+	update := abilityNamed(t, "trading_update_strategy_bot").Description
+	assert.Contains(t, update, "結論通知")
+	assert.Contains(t, update, "trading_create_strategy_bot")
 }
 
 func TestCreatingAContractBotSaysItReadsItsOwnDirection(t *testing.T) {
@@ -171,17 +181,24 @@ func TestRewritingAStrategyBotSaysTheDirectionAndNotificationsAreKept(t *testing
 }
 
 func TestEveryAbilityAnsweringWithABotSaysHowToReadItsDirectionAndNotifications(t *testing.T) {
+	canonical := abilityNamed(t, "trading_get_strategy_bot").Description
+	for _, phrase := range []string{
+		"**合約機器人帶著 tradingDirections（交易方向）**", `["long"] 只做多`, `["short"] 只做空`,
+		`["long","short"] 多空反手`, "現貨機器人沒有這一格",
+		"**每一台機器人都帶著 notifications**（buy 買入通知、sell 賣出通知、hold 持有通知",
+	} {
+		assert.Contains(t, canonical, phrase)
+	}
+
 	for _, abilityName := range everyAbilityThatAnswersWithAStrategyBot {
+		if abilityName == "trading_get_strategy_bot" {
+			continue
+		}
 		t.Run(abilityName, func(t *testing.T) {
 			description := abilityNamed(t, abilityName).Description
-
-			for _, phrase := range []string{
-				"**合約機器人帶著 tradingDirections（交易方向）**", `["long"] 只做多`, `["short"] 只做空`,
-				`["long","short"] 多空反手`, "現貨機器人沒有這一格",
-				"**每一台機器人都帶著 notifications**（buy 買入通知、sell 賣出通知、hold 持有通知",
-			} {
-				assert.Contains(t, description, phrase)
-			}
+			assert.Contains(t, description, "tradingDirections")
+			assert.Contains(t, description, "notifications")
+			assert.Contains(t, description, "trading_get_strategy_bot")
 		})
 	}
 }

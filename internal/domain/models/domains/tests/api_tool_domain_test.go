@@ -169,3 +169,59 @@ func TestAnOrdinaryAbilityNeitherWaitsLongerNorCondenses(t *testing.T) {
 	relayed := ordinary.Relayed(vo.TradingServiceResponseVo{Outcome: vo.TradingServiceSucceeded, Content: longContent})
 	assert.Equal(t, longContent, relayed.Content)
 }
+
+func TestEveryCondensationKindCondensesOnlyWhenSucceeded(t *testing.T) {
+	testCases := []struct {
+		name               string
+		tool               domains.ApiToolDomain
+		largePayload       string
+		expectedMarkerJson string
+	}{
+		{
+			name:               "replay result",
+			tool:               domains.NewApiToolDomain("replay", "重演", vo.RequestVerbRead, "/r").CondensingReplayResults(),
+			largePayload:       aReplayResultWith(300, 0, ""),
+			expectedMarkerJson: `"equityCurvePointTotalCount":300`,
+		},
+		{
+			name:               "strategy script list",
+			tool:               domains.NewApiToolDomain("scripts", "清單", vo.RequestVerbRead, "/s").CondensingStrategyScriptList(),
+			largePayload:       `{"mine":[{"id":1,"script":"package main"}],"adopted":[]}`,
+			expectedMarkerJson: `"scriptOmitted":true`,
+		},
+		{
+			name:               "strategy bot runs",
+			tool:               domains.NewApiToolDomain("runs", "紀錄", vo.RequestVerbRead, "/b").CondensingStrategyBotRuns(),
+			largePayload:       aBotRunsArrayWith(55),
+			expectedMarkerJson: `"totalCount":55`,
+		},
+		{
+			name:               "k candle series",
+			tool:               domains.NewApiToolDomain("series", "序列", vo.RequestVerbRead, "/k").CondensingKCandleSeries(),
+			largePayload:       aKCandleSeriesWith(250),
+			expectedMarkerJson: `"kCandleTotalCount":250`,
+		},
+		{
+			name:               "chart drawing board",
+			tool:               domains.NewApiToolDomain("board", "繪圖板", vo.RequestVerbRead, "/d").CondensingChartDrawingBoard(),
+			largePayload:       `{"market":"spot","symbol":"BTCUSDT","revision":1,"drawings":[` + aBrushDrawingWith(1, 30) + `]}`,
+			expectedMarkerJson: `"anchorTotalCount":30`,
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			succeeded := testCase.tool.Relayed(vo.TradingServiceResponseVo{
+				Outcome: vo.TradingServiceSucceeded, Content: testCase.largePayload})
+			assert.Contains(t, succeeded.Content, testCase.expectedMarkerJson)
+
+			refused := testCase.tool.Relayed(vo.TradingServiceResponseVo{
+				Outcome: vo.TradingServiceRefused, Content: testCase.largePayload})
+			assert.Equal(t, testCase.largePayload, refused.Content)
+
+			unrecognized := testCase.tool.Relayed(vo.TradingServiceResponseVo{
+				Outcome: vo.TradingServiceIdentityNotRecognized, Content: testCase.largePayload})
+			assert.Equal(t, testCase.largePayload, unrecognized.Content)
+		})
+	}
+}

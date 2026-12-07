@@ -71,7 +71,7 @@ flowchart TD
 
 ## 6. Extensibility & Handoff Notes
 
-- **Next likely:** 其他會變大的回覆（例如長段 K 線）也要精簡。**Where:** 另一個像 `ReplayResultDomain` 的模型加一個修飾；服務不改。
+- **Next likely:** 其他會變大的回覆（例如長段 K 線）也要精簡。**Where:** 另一個像 `ReplayResultDomain` 的模型加一個修飾；服務不改。（2026-12-06 已依此演進路徑落地：以 `vo.ResponseCondensationKind` 統一擴充策略腳本清單、機器人執行紀錄、現貨／合約 K 線序列與繪圖板奇異筆精簡，並將 `ReplayResultDomain` 內部遞迴改為直接操作 `[]byte` 以消除重複拷貝，詳見 `2026-09-17-trading-assistant-connector/ARCH.md` §10。）
 - **Do not hardcode:** 等待時間讀設定；兩百點、一百筆是精簡模型的常數，改只改一處。
 - **Known debt:** 被精簡掉的點與交易助理拿不回來——要時請它縮短期間。
 

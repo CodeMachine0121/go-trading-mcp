@@ -40,9 +40,9 @@ type ApiToolDomain struct {
 	// responseWaitLimit is how long to wait for an answer when this ability waits
 	// longer than the connector's usual. Zero for every ordinary one.
 	responseWaitLimit time.Duration
-	// condensesReplayResults says this ability answers with a replay result, which is
-	// condensed before an assistant reads it.
-	condensesReplayResults bool
+	// condensationKind says which large-response condensation rule applies when this
+	// ability succeeds. ResponseCondensationNone hands the answer on untouched.
+	condensationKind vo.ResponseCondensationKind
 }
 
 // NewApiToolDomain declares one ability.
@@ -88,23 +88,66 @@ func (apiToolDomain ApiToolDomain) Waiting(responseWaitLimit time.Duration) ApiT
 // CondensingReplayResults marks this ability as answering with a replay result, so
 // that a long one is condensed before an assistant reads it (see ReplayResultDomain).
 func (apiToolDomain ApiToolDomain) CondensingReplayResults() ApiToolDomain {
-	apiToolDomain.condensesReplayResults = true
+	apiToolDomain.condensationKind = vo.ResponseCondensationReplayResult
+
+	return apiToolDomain
+}
+
+// CondensingStrategyScriptList marks this ability as answering with a strategy-script
+// list whose inline source code is omitted before an assistant reads it.
+func (apiToolDomain ApiToolDomain) CondensingStrategyScriptList() ApiToolDomain {
+	apiToolDomain.condensationKind = vo.ResponseCondensationStrategyScriptList
+
+	return apiToolDomain
+}
+
+// CondensingStrategyBotRuns marks this ability as answering with a strategy-bot run
+// list that is capped to the newest runs when long.
+func (apiToolDomain ApiToolDomain) CondensingStrategyBotRuns() ApiToolDomain {
+	apiToolDomain.condensationKind = vo.ResponseCondensationStrategyBotRuns
+
+	return apiToolDomain
+}
+
+// CondensingKCandleSeries marks this ability as answering with a K-candle series that
+// keeps only the latest contiguous candles when long.
+func (apiToolDomain ApiToolDomain) CondensingKCandleSeries() ApiToolDomain {
+	apiToolDomain.condensationKind = vo.ResponseCondensationKCandleSeries
+
+	return apiToolDomain
+}
+
+// CondensingChartDrawingBoard marks this ability as answering with a chart drawing
+// board whose dense brush strokes are sampled down before an assistant reads it.
+func (apiToolDomain ApiToolDomain) CondensingChartDrawingBoard() ApiToolDomain {
+	apiToolDomain.condensationKind = vo.ResponseCondensationChartDrawingBoard
 
 	return apiToolDomain
 }
 
 // Relayed is the trading service's answer as this ability hands it on. Only a
-// successful answer from an ability that answers with replay results is condensed; a
+// successful answer from an ability with a declared condensation kind is condensed; a
 // refusal is the trading service's own sentence and always reaches the assistant
 // exactly as it was said.
 func (apiToolDomain ApiToolDomain) Relayed(
 	response vo.TradingServiceResponseVo,
 ) vo.TradingServiceResponseVo {
-	if !apiToolDomain.condensesReplayResults || response.Outcome != vo.TradingServiceSucceeded {
+	if response.Outcome != vo.TradingServiceSucceeded {
 		return response
 	}
 
-	response.Content = NewReplayResultDomain(response.Content).ToCondensedContent()
+	switch apiToolDomain.condensationKind {
+	case vo.ResponseCondensationReplayResult:
+		response.Content = NewReplayResultDomain(response.Content).ToCondensedContent()
+	case vo.ResponseCondensationStrategyScriptList:
+		response.Content = NewStrategyScriptListResponseDomain(response.Content).ToCondensedContent()
+	case vo.ResponseCondensationStrategyBotRuns:
+		response.Content = NewStrategyBotRunsResponseDomain(response.Content).ToCondensedContent()
+	case vo.ResponseCondensationKCandleSeries:
+		response.Content = NewKCandleSeriesResponseDomain(response.Content).ToCondensedContent()
+	case vo.ResponseCondensationChartDrawingBoard:
+		response.Content = NewChartDrawingBoardResponseDomain(response.Content).ToCondensedContent()
+	}
 
 	return response
 }

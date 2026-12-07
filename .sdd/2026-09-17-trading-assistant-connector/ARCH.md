@@ -228,3 +228,28 @@ sequenceDiagram
 5. **MCP HTTP 伺服器強化與取消傳遞**（`cmd/server/main.go`、`cmd/server/dependencies.go`）：
    - `http.Server` 設定 `ReadHeaderTimeout: 10s`、`IdleTimeout: 120s`，**刻意不設定全域 `WriteTimeout`**，避免切斷 Streamable HTTP SSE 與長耗時能力（210s–300s）。
    - `mcp.StreamableHTTPOptions` 啟用 `PropagateRequestCancellation: true`（與 `Stateless: true` 並存），使支援新版協定的用戶端斷線時立即取消進行中的後端代理請求。
+
+---
+
+## 10. Payload Slimming, Transport Compression & Response Condensation Update (2026-12-06)
+
+為解決 `tools/list` 未壓縮高達 ~245 KiB、單發 MCP 回應以 `text/event-stream` 無壓縮傳輸，以及多項清單／序列／繪圖板回應無上限灌入 LLM Context 的效能問題，在不違反 Clean / Onion 分層與宣告式能力清單原則下新增以下設計：
+
+1. **能力清單去重與體積預算**（`cmd/server/tool_catalog*.go`、`cmd/server/dependencies.go`）：
+   - **跨工具通則進 `ServerOptions.Instructions`**：除既有帳號授權、三類錯誤區分、幣安自動下單網頁限定與助手繪圖限制外，精簡納入策略腳本用途（`usage`）與旋鈕參數種類（`parameters`）、標的篩選僅限管理員、交易日誌口述實際價／預設時間／同代號先問通則，以及大回應精簡慣例。
+   - **同族群主檔＋短指向**：大型共用說明（策略機器人回傳欄位、機器人寫入與部位規則、機器人執行紀錄與自動下單細節、合約行情算式結構、訂單流 31 日／暖機上限、重演共通與合約帳戶規則）各自集中於該族群的代表能力（如 `trading_get_strategy_bot`、`trading_create_strategy_bot`、`trading_list_strategy_bot_runs`、`trading_create_strategy_script`、`trading_backtest_strategy_script`、`trading_backtest_contract_strategy_script`），其餘兄弟能力僅保留自身差異、關鍵拒收警語與一行指向，**不遺失任何領域規則與防呆警語**。
+   - **體積守門測試**（`cmd/server/tool_catalog_test.go`）：釘住 `tools/list` 序列化 JSON 總大小（≤ 140 KiB）與單一工具大小上限（≤ 8 KiB），防止未來新增能力時再度回膨。
+2. **`JSONResponse: true` 與 HTTP Gzip 壓縮中介層**（`cmd/server/dependencies.go`、`internal/controller/gzip_response_middleware.go`）：
+   - `mcp.StreamableHTTPOptions` 啟用 `JSONResponse: true`（與 `Stateless: true`、`PropagateRequestCancellation: true` 並存），使單發 MCP 請求依規範回傳 `application/json`，讓反向代理與中介層可正常壓縮且消除 SSE 封裝負擔。
+   - 新增 `controller.CompressGzip(handler http.Handler) http.Handler`，掛在 `connectorAuthorizationController.Guard(controller.CompressGzip(mcpHandler))`：
+     - 依請求 `Accept-Encoding` 正確解析 `gzip`（排除 `gzip;q=0`），一律補上 `Vary: Accept-Encoding`。
+     - 延遲至 `WriteHeader`／首次 `Write` 判定：遇到 `Content-Type: text/event-stream`、已有 `Content-Encoding`、`HEAD` 請求或無內文狀態碼（`1xx`、`204`、`304`）一律略過壓縮、直通寫出。
+     - 啟用壓縮時移除 `Content-Length`、設 `Content-Encoding: gzip`，以 `sync.Pool` 重用 `*gzip.Writer` 減少每次請求的 deflate 配置，並實作 `http.Flusher` 與 `Unwrap() http.ResponseWriter`。
+3. **重演精簡零多餘拷貝與多能力大型回應精簡**（`internal/domain/models/vo/response_condensation_kind_vo.go`、`internal/domain/models/domains/`）：
+   - **`ReplayResultDomain` 最佳化**：改以內部遞迴 `condense(raw []byte) ([]byte, bool)` 直接在 `[]byte` 上處理 `inSample`／`validation`／`result` 與預估容量 `bytes.Buffer.Grow`，消除多層 `[]byte`↔`string` 拷貝與全字串比對；公開簽章與輸出格式不變。
+   - **統一精簡宣告機制**：新增值物件 `vo.ResponseCondensationKind` 取代單一布林旗標，`ApiToolDomain` 保留 `CondensingReplayResults()` 並擴充 `CondensingStrategyScriptList()`、`CondensingStrategyBotRuns()`、`CondensingKCandleSeries()`、`CondensingChartDrawingBoard()`；`ApiToolDomain.Relayed` 依舊僅對 `TradingServiceSucceeded` 執行對應精簡，`ApiToolService`／`Application`／`Controller`／`Proxy` 維持單一路徑不動。
+   - **四個新增精簡 Domain Model**（皆使用 `json.RawMessage` 保留精確小數、`SetEscapeHTML(false)`、遇非預期格式或未超限一律原封回傳）：
+     - `StrategyScriptListResponseDomain`（`trading_list_strategy_scripts`）：針對 `{"mine":[...],"adopted":[...]}` 中非空的 `script` 欄位予以刪除，於該筆補上 `scriptOmitted: true` 與 `scriptByteLength`，並於頂層補上 `scriptSourceHint` 指向 `trading_get_strategy_script`。（`trading_browse_marketplace` 後端 `PublishedStrategyScriptDto` 本身不含 `script` 欄位，不需額外裁切。）
+     - `StrategyBotRunsResponseDomain`（`trading_list_strategy_bot_runs`）：輸入為由新到舊的 JSON 陣列；筆數超過 `50` 時取前 50 筆包成 `{"runs":[...],"totalCount":N,"returnedCount":50,"truncated":true,"hint":...}` 提示帶 `symbol` 篩選；≤ 50 筆原封回傳。
+     - `KCandleSeriesResponseDomain`（`trading_get_k_candle_series`、`trading_get_contract_k_candle_series`）：針對 `{"symbol":...,"interval":...,"kCandles":[...]}`（由早到晚）；超過 `200` 根時保留最新連續 200 根（完整保留每根 OHLCV 與合約 `mark*`/`index*`/`premiumIndex*` 原值與 `null`），補上 `kCandleTotalCount`、`kCandleReturnedCount`、`kCandlesTruncated: true` 與 `hint`；≤ 200 根原封回傳。
+     - `ChartDrawingBoardResponseDomain`（`trading_get_chart_drawings`）：針對 `{"market":...,"symbol":...,"revision":...,"drawings":[...]}` 中 `kind == "brush"` 且 `anchors` 超過 `20` 個的繪圖，等距取樣至 20 個（頭尾必留、不解讀小數）並於該繪圖補上 `anchorTotalCount`；非奇異筆繪圖與所有繪圖中繼資料完全不動。

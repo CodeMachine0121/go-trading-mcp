@@ -23,15 +23,27 @@ var everyAbilityThatAnswersWithAStrategyBot = []string{
 }
 
 func TestEveryAbilityThatAnswersWithAStrategyBotSaysAutoOrderReallyTrades(t *testing.T) {
+	canonical := abilityNamed(t, "trading_get_strategy_bot").Description
+	for _, phrase := range []string{
+		"autoOrderEnabled",
+		"會真的在使用者的幣安帳戶上開倉與平倉",
+		"平倉立刻以市場價成交",
+		"不要猜它是開還是關",
+		"autoOrderEntrySlippageTolerancePercentage",
+	} {
+		assert.Contains(t, canonical, phrase)
+	}
+
 	for _, abilityName := range everyAbilityThatAnswersWithAStrategyBot {
+		if abilityName == "trading_get_strategy_bot" {
+			continue
+		}
 		t.Run(abilityName, func(t *testing.T) {
 			description := abilityNamed(t, abilityName).Description
 
 			assert.Contains(t, description, "autoOrderEnabled")
-			assert.Contains(t, description, "會真的在使用者的幣安帳戶上開倉與平倉")
-			assert.Contains(t, description, "平倉立刻以市場價成交")
-			assert.Contains(t, description, "不要猜它是開還是關")
 			assert.Contains(t, description, "autoOrderEntrySlippageTolerancePercentage")
+			assert.Contains(t, description, "trading_get_strategy_bot")
 		})
 	}
 }
@@ -104,17 +116,19 @@ func TestWritingAStrategyBotNeverForwardsAutoOrder(t *testing.T) {
 }
 
 func TestWritingAStrategyBotSaysAutoOrderIsSwitchedOnlyOnTheWeb(t *testing.T) {
-	for _, abilityName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
-		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
+	instructions := serverInstructions(t)
+	assert.Contains(t, instructions, "這個外掛都做不到")
+	assert.Contains(t, instructions, "機器人的詳細頁")
+	assert.Contains(t, instructions, "絕不要請使用者把 API Key 或 Secret Key 貼進對話")
+	assert.Contains(t, instructions, "不要複述、不要轉送")
 
-			assert.Contains(t, description, "這個外掛都做不到")
-			assert.Contains(t, description, "機器人的詳細頁")
-			assert.Contains(t, description, "絕不要請使用者把 API Key 或 Secret Key 貼進對話")
-			assert.Contains(t, description, "不要複述、不要轉送")
-		})
-	}
+	create := abilityNamed(t, "trading_create_strategy_bot").Description
+	assert.Contains(t, create, "新建的機器人自動下單一律是關的")
+	assert.Contains(t, create, "開關與金鑰僅限網頁")
+	assert.Contains(t, create, "絕不要請使用者把 API Key 或 Secret Key 貼進對話")
 
-	assert.Contains(t, abilityNamed(t, "trading_create_strategy_bot").Description, "新建的機器人自動下單一律是關的")
-	assert.Contains(t, abilityNamed(t, "trading_update_strategy_bot").Description, "改完維持原本的開或關")
+	update := abilityNamed(t, "trading_update_strategy_bot").Description
+	assert.Contains(t, update, "改完維持原本的開或關")
+	assert.Contains(t, update, "網頁上那台機器人的詳細頁")
+	assert.Contains(t, update, "自動下單／金鑰網頁限定規則詳見 trading_create_strategy_bot 與系統說明")
 }

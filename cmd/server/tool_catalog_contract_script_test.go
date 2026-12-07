@@ -159,13 +159,16 @@ func TestTheContractScriptNoteSaysWhereItCanGo(t *testing.T) {
 // word for word, not a paraphrase of it: two wordings of one shape get a script that
 // fits only one of them.
 func TestTheContractScriptShapeIsTaughtOnceInBothPlaces(t *testing.T) {
+	assert.Contains(t, abilityNamed(t, "trading_create_strategy_script").Description, contractKCandleScriptNote)
+
 	for _, abilityName := range []string{
-		"trading_create_strategy_script",
 		"trading_update_strategy_script",
 		"trading_calculate_contract_indicator",
 	} {
 		t.Run(abilityName, func(t *testing.T) {
-			assert.Contains(t, abilityNamed(t, abilityName).Description, contractKCandleScriptNote)
+			description := abilityNamed(t, abilityName).Description
+			assert.Contains(t, description, "func Calculate(data []indicator.ContractKCandle)")
+			assert.Contains(t, description, "trading_create_strategy_script")
 		})
 	}
 }

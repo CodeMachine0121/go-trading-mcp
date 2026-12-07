@@ -1,7 +1,11 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
+	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +13,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -537,18 +542,14 @@ func TestTheCostRatesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 // profit as the price move will call a round trip that earned less than its fees a
 // winning trade — exactly the misreading this whole change exists to remove.
 func TestBothReplaysSayHowToReadACostedReportCard(t *testing.T) {
-	for _, abilityName := range []string{
-		"trading_backtest_strategy_script",
-		"trading_backtest_trading_strategy",
-	} {
-		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
+	canonical := abilityNamed(t, "trading_backtest_strategy_script").Description
+	for _, phrase := range []string{"totalTransactionCost", "被手續費吃掉", "淨額", "勝率"} {
+		assert.Contains(t, canonical, phrase)
+	}
 
-			assert.Contains(t, description, "totalTransactionCost")
-			assert.Contains(t, description, "被手續費吃掉")
-			assert.Contains(t, description, "淨額")
-			assert.Contains(t, description, "勝率")
-		})
+	sibling := abilityNamed(t, "trading_backtest_trading_strategy").Description
+	for _, phrase := range []string{"totalTransactionCost", "淨額", "勝率", "trading_backtest_strategy_script"} {
+		assert.Contains(t, sibling, phrase)
 	}
 }
 
@@ -670,26 +671,18 @@ func TestBothReplaysSayTheyOnlyEverTradeSpot(t *testing.T) {
 		t.Run(abilityName, func(t *testing.T) {
 			description := abilityNamed(t, abilityName).Description
 
-			// What it does.
-			assert.Contains(t, description, "這兩件只重演現貨")
+			assert.Contains(t, description, "只重演現貨")
 			assert.Contains(t, description, "空手時聽到賣出什麼都不做")
-			// What it does not.
-			assert.Contains(t, description, "沒有交易模式可以指定，也開不了槓桿")
-			// And where to send somebody who asks for it anyway — no longer "this
-			// service cannot", which from today would turn a person away wrongly.
+			assert.Contains(t, description, "沒有交易模式可以指定")
 			assert.Contains(t, description, "改用合約重演")
 			assert.Contains(t, description, "trading_backtest_contract_strategy_script")
 			assert.Contains(t, description, "trading_backtest_contract_trading_strategy")
 			assert.NotContains(t, description, "這個服務目前不做")
 			assert.NotContains(t, description, "這個服務目前只重演現貨")
-
-			// The *same* paragraph, not a second one that happens to mention the
-			// same things. Asserting the sentences alone would let a copy drift a
-			// sentence at a time while this stayed green, and then the two replays
-			// would describe one service two ways.
-			assert.Contains(t, description, spotOnlyReplayNote)
 		})
 	}
+	assert.Contains(t, abilityNamed(t, "trading_backtest_strategy_script").Description, spotOnlyReplayNote)
+	assert.Contains(t, abilityNamed(t, "trading_backtest_trading_strategy").Description, "trading_backtest_strategy_script")
 }
 
 // The report card no longer carries a count of positions taken off because the money
@@ -746,4 +739,155 @@ func TestChangingThePasswordWarnsThatThisConnectorMustBeReconnected(t *testing.T
 	assert.Contains(t, description, "包含這個外掛的授權")
 	assert.Contains(t, description, "/mcp 選單重新連線")
 	assert.NotContains(t, description, "仍然有效")
+}
+
+func serverInstructions(t *testing.T) string {
+	t.Helper()
+
+	server := buildMcpServer(ApplicationConfig{
+		LiveUpdateWaitLimit:              10 * time.Second,
+		TradingServiceLongRequestTimeout: 210 * time.Second,
+		TradingServiceReplayTimeout:      300 * time.Second,
+	}, nil)
+
+	serverTransport, clientTransport := mcp.NewInMemoryTransports()
+	serverSession, connectServerError := server.Connect(context.Background(), serverTransport, nil)
+	require.NoError(t, connectServerError)
+	t.Cleanup(func() { _ = serverSession.Close() })
+
+	clientSession, connectClientError := mcp.NewClient(
+		&mcp.Implementation{Name: "instructions-check", Version: "test"}, nil).
+		Connect(context.Background(), clientTransport, nil)
+	require.NoError(t, connectClientError)
+	t.Cleanup(func() { _ = clientSession.Close() })
+
+	return clientSession.InitializeResult().Instructions
+}
+
+func TestTheCatalogStaysWithinPayloadSizeBudgets(t *testing.T) {
+	const (
+		maxRawToolsListBytes  = 140 * 1024
+		maxSingleToolBytes    = 8 * 1024
+		maxGzipToolsListBytes = 35 * 1024
+	)
+
+	server := buildMcpServer(ApplicationConfig{
+		LiveUpdateWaitLimit:              10 * time.Second,
+		TradingServiceLongRequestTimeout: 210 * time.Second,
+		TradingServiceReplayTimeout:      300 * time.Second,
+	}, nil)
+
+	serverTransport, clientTransport := mcp.NewInMemoryTransports()
+	serverSession, connectServerError := server.Connect(context.Background(), serverTransport, nil)
+	require.NoError(t, connectServerError)
+	t.Cleanup(func() { _ = serverSession.Close() })
+
+	clientSession, connectClientError := mcp.NewClient(
+		&mcp.Implementation{Name: "budget-check", Version: "test"}, nil).
+		Connect(context.Background(), clientTransport, nil)
+	require.NoError(t, connectClientError)
+	t.Cleanup(func() { _ = clientSession.Close() })
+
+	listed, listError := clientSession.ListTools(context.Background(), nil)
+	require.NoError(t, listError)
+
+	encodedList, marshalError := json.Marshal(listed)
+	require.NoError(t, marshalError)
+
+	gzipped := bytes.Buffer{}
+	gzipWriter := gzip.NewWriter(&gzipped)
+	_, writeError := gzipWriter.Write(encodedList)
+	require.NoError(t, writeError)
+	require.NoError(t, gzipWriter.Close())
+
+	maxToolSize := 0
+	largestToolName := ""
+	for _, tool := range listed.Tools {
+		encodedTool, toolMarshalError := json.Marshal(tool)
+		require.NoError(t, toolMarshalError)
+		if len(encodedTool) > maxToolSize {
+			maxToolSize = len(encodedTool)
+			largestToolName = tool.Name
+		}
+		assert.LessOrEqualf(t, len(encodedTool), maxSingleToolBytes,
+			"單一能力超過 8 KiB 上限：%s (%d bytes)", tool.Name, len(encodedTool))
+	}
+
+	t.Logf("tools/list raw=%d bytes (%.1f KiB), gzip=%d bytes (%.1f KiB), maxTool=%s (%d bytes / %.1f KiB)",
+		len(encodedList), float64(len(encodedList))/1024,
+		gzipped.Len(), float64(gzipped.Len())/1024,
+		largestToolName, maxToolSize, float64(maxToolSize)/1024)
+
+	assert.LessOrEqualf(t, len(encodedList), maxRawToolsListBytes,
+		"tools/list 未壓縮 JSON 超過 140 KiB 上限 (%d bytes)", len(encodedList))
+	assert.LessOrEqualf(t, gzipped.Len(), maxGzipToolsListBytes,
+		"tools/list gzip 壓縮後超過 35 KiB 上限 (%d bytes)", gzipped.Len())
+}
+
+func TestOnlyTheSixDesignatedAbilitiesCondenseTheirOwnShapesAndNeverRefusals(t *testing.T) {
+	equityPoints := make([]string, 0, 250)
+	for index := range 250 {
+		equityPoints = append(equityPoints, fmt.Sprintf(`{"equity":"%d"}`, index))
+	}
+	replayPayload := `{"summary":{},"equityCurve":[` + strings.Join(equityPoints, ",") + `]}`
+
+	scriptListPayload := `{"mine":[{"id":1,"name":"MA","script":"package main"}],"adopted":[]}`
+
+	botRuns := make([]string, 0, 60)
+	for index := range 60 {
+		botRuns = append(botRuns, fmt.Sprintf(`{"runNumber":%d}`, 60-index))
+	}
+	botRunsPayload := `[` + strings.Join(botRuns, ",") + `]`
+
+	candles := make([]string, 0, 250)
+	for index := range 250 {
+		candles = append(candles, fmt.Sprintf(`{"openTime":"t%d","close":"%d"}`, index, index))
+	}
+	kCandleSeriesPayload := `{"symbol":"BTCUSDT","interval":"1h","kCandles":[` + strings.Join(candles, ",") + `]}`
+
+	brushAnchors := make([]string, 0, 30)
+	for index := range 30 {
+		brushAnchors = append(brushAnchors, fmt.Sprintf(`{"openTime":"t%d","price":"%d"}`, index, index))
+	}
+	drawingBoardPayload := `{"market":"spot","symbol":"BTCUSDT","revision":1,"drawings":[{"id":1,"kind":"brush","anchors":[` + strings.Join(brushAnchors, ",") + `]}]}`
+
+	expectedCondensers := map[string]struct {
+		payload string
+		marker  string
+	}{
+		"trading_get_backtest_run":             {payload: replayPayload, marker: `"equityCurvePointTotalCount":250`},
+		"trading_list_strategy_scripts":        {payload: scriptListPayload, marker: `"scriptOmitted":true`},
+		"trading_list_strategy_bot_runs":       {payload: botRunsPayload, marker: `"totalCount":60`},
+		"trading_get_k_candle_series":          {payload: kCandleSeriesPayload, marker: `"kCandleTotalCount":250`},
+		"trading_get_contract_k_candle_series": {payload: kCandleSeriesPayload, marker: `"kCandleTotalCount":250`},
+		"trading_get_chart_drawings":           {payload: drawingBoardPayload, marker: `"anchorTotalCount":30`},
+	}
+
+	allPayloads := []string{
+		replayPayload, scriptListPayload, botRunsPayload, kCandleSeriesPayload, drawingBoardPayload,
+	}
+
+	foundDesignated := 0
+	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
+		designated, isDesignated := expectedCondensers[apiTool.Name()]
+		if isDesignated {
+			foundDesignated++
+			succeeded := apiTool.Relayed(vo.TradingServiceResponseVo{
+				Outcome: vo.TradingServiceSucceeded, Content: designated.payload})
+			assert.Contains(t, succeeded.Content, designated.marker, apiTool.Name())
+
+			refused := apiTool.Relayed(vo.TradingServiceResponseVo{
+				Outcome: vo.TradingServiceRefused, Content: designated.payload})
+			assert.Equal(t, designated.payload, refused.Content, "拒絕回覆絕不可精簡：%s", apiTool.Name())
+			continue
+		}
+
+		for _, payload := range allPayloads {
+			relayed := apiTool.Relayed(vo.TradingServiceResponseVo{
+				Outcome: vo.TradingServiceSucceeded, Content: payload})
+			assert.Equal(t, payload, relayed.Content, "未宣告精簡的能力應原封回傳：%s", apiTool.Name())
+		}
+	}
+
+	assert.Equal(t, len(expectedCondensers), foundDesignated)
 }
