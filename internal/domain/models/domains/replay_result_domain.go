@@ -31,7 +31,8 @@ const (
 // It is read as raw JSON fields rather than decoded into figures, which is what lets
 // the report card's exact decimals pass through untouched.
 //
-// A backtest run's detail carries its replay result under "result" and is condensed in place.
+// A backtest run's detail carries its replay result under "result" and is condensed in place;
+// a parameter sweep's matrix there is laid out as tables by ParameterSweepResultDomain.
 type ReplayResultDomain struct {
 	content string
 }
@@ -108,6 +109,16 @@ func (replayResultDomain ReplayResultDomain) condense(raw []byte) ([]byte, bool)
 		part, hasPart := fields[partName]
 		if !hasPart {
 			continue
+		}
+
+		// A finished parameter sweep carries a matrix where a report would be.
+		if partName == "result" {
+			if condensedMatrix, isMatrix := NewParameterSweepResultDomain(part).ToCondensedContent(); isMatrix {
+				fields[partName] = json.RawMessage(condensedMatrix)
+				isShortened = true
+
+				continue
+			}
 		}
 
 		condensedPart, partShortened := replayResultDomain.condense(part)
