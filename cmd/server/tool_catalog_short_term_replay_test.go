@@ -153,3 +153,77 @@ func TestTheSpotScriptReplayNoLongerSaysItHasNoEquityCurve(t *testing.T) {
 
 	assert.NotContains(t, description, "沒有資金曲線")
 }
+
+func TestTheSpotScriptReplayTeachesRiskAdjustedReturns(t *testing.T) {
+	canonical := apiToolNamed(t, "trading_backtest_strategy_script").ToDefinitionDto().Description
+
+	for _, taught := range []string{
+		"sharpeRatio", "sortinoRatio", "calmarRatio",
+		"日終權益的每日報酬", "台股一年 252 天、加密貨幣 365 天", "無風險利率 0",
+		"null 是不適用、不是 0", "說「不適用」、不要說 0", "每日報酬少於兩個時三格都是 null",
+		"期間很短時年化數字不可靠",
+		"比較策略請用 validation 的這三格",
+	} {
+		assert.Contains(t, canonical, taught)
+	}
+}
+
+func TestTheOtherReplaysPointBackToTheRiskAdjustedReturnRules(t *testing.T) {
+	for _, abilityName := range replayAbilityNames {
+		if abilityName == "trading_backtest_strategy_script" {
+			continue
+		}
+		description := apiToolNamed(t, abilityName).ToDefinitionDto().Description
+		for _, named := range []string{"sharpeRatio", "sortinoRatio", "calmarRatio", "讀法見 trading_backtest_strategy_script"} {
+			assert.Contains(t, description, named, abilityName)
+		}
+	}
+}
+
+func TestLookingAtABacktestRunSaysTheRatiosCameFromTheFullCurve(t *testing.T) {
+	description := apiToolNamed(t, "trading_get_backtest_run").ToDefinitionDto().Description
+
+	assert.Contains(t, description, "sharpeRatio／sortinoRatio／calmarRatio 是交易服務用**完整、未精簡的資金曲線**算的")
+	assert.Contains(t, description, "**不要用精簡後的 equityCurve 自己估**")
+}
+
+func TestCondensingABacktestRunLeavesTheRiskAdjustedReturnsAlone(t *testing.T) {
+	equityPoints := make([]string, 0, 50000)
+	for pointIndex := range 50000 {
+		equityPoints = append(equityPoints, fmt.Sprintf(`{"equity":"%d"}`, pointIndex))
+	}
+	testCases := []struct {
+		name            string
+		summary         string
+		expectedSummary map[string]any
+	}{
+		{
+			name:    "a report with the ratios",
+			summary: `{"sharpeRatio":1.2345678,"sortinoRatio":null,"calmarRatio":-0.5}`,
+			expectedSummary: map[string]any{
+				"sharpeRatio": 1.2345678, "sortinoRatio": nil, "calmarRatio": -0.5,
+			},
+		},
+		{
+			name:            "a report stored before the ratios existed",
+			summary:         `{"totalReturnRate":0.1}`,
+			expectedSummary: map[string]any{"totalReturnRate": 0.1},
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			result := `{"summary":` + testCase.summary + `,"equityCurve":[` + strings.Join(equityPoints, ",") + `]}`
+			relayed := apiToolNamed(t, "trading_get_backtest_run").Relayed(
+				vo.TradingServiceResponseVo{Outcome: vo.TradingServiceSucceeded, Content: result}).Content
+
+			condensed := struct {
+				Summary     map[string]any    `json:"summary"`
+				EquityCurve []json.RawMessage `json:"equityCurve"`
+			}{}
+			require.NoError(t, json.Unmarshal([]byte(relayed), &condensed))
+			assert.Len(t, condensed.EquityCurve, 200)
+			assert.Equal(t, testCase.expectedSummary, condensed.Summary)
+		})
+	}
+}
