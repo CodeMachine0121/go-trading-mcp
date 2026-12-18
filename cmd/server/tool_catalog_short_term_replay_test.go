@@ -227,3 +227,40 @@ func TestCondensingABacktestRunLeavesTheRiskAdjustedReturnsAlone(t *testing.T) {
 		})
 	}
 }
+
+func TestTheSpotScriptReplayTeachesTheBuyAndHoldBenchmark(t *testing.T) {
+	canonical := apiToolNamed(t, "trading_backtest_strategy_script").ToDefinitionDto().Description
+
+	for _, taught := range []string{
+		"buyAndHoldTotalReturnRate", "buyAndHoldMaximumDrawdown", "excessReturn",
+		"第一個成交時刻**全押做多、抱到最後**的總報酬率與最大回撤",
+		"付同樣的進場成本與滑點", "不跟倉位大小模式與交易模式",
+		"**合約為一倍做多、不計資金費率、不會強平**",
+		"excessReturn＝totalReturnRate−buyAndHoldTotalReturnRate", "以百分點表示", "-0.05 即落後 5 個百分點",
+		"**判斷策略好不好先看 excessReturn（尤其 validation）**", "與兩邊的最大回撤一起讀",
+		"**看不到這三格＝當時還沒算、不是 0**", "要比較就重跑",
+	} {
+		assert.Contains(t, canonical, taught)
+	}
+}
+
+func TestTheOtherReplaysPointBackToTheBuyAndHoldBenchmarkRules(t *testing.T) {
+	for _, abilityName := range replayAbilityNames {
+		if abilityName == "trading_backtest_strategy_script" {
+			continue
+		}
+		description := apiToolNamed(t, abilityName).ToDefinitionDto().Description
+		assert.Contains(t, description, "excessReturn 讀法見 trading_backtest_strategy_script", abilityName)
+	}
+}
+
+func TestLookingAtABacktestRunSaysAMissingBenchmarkWasNeverComputed(t *testing.T) {
+	description := apiToolNamed(t, "trading_get_backtest_run").ToDefinitionDto().Description
+
+	for _, said := range []string{
+		"buyAndHoldTotalReturnRate／buyAndHoldMaximumDrawdown／excessReturn 也原樣",
+		"**舊成績單沒有這三格＝當時還沒算、不是 0**", "要比較就重跑",
+	} {
+		assert.Contains(t, description, said)
+	}
+}
