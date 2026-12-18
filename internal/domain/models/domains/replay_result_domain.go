@@ -32,7 +32,9 @@ const (
 // the report card's exact decimals pass through untouched.
 //
 // A backtest run's detail carries its replay result under "result" and is condensed in place;
-// a parameter sweep's matrix there is laid out as tables by ParameterSweepResultDomain.
+// a walk-forward validation's windows there are laid out as a short table by
+// WalkForwardValidationResultDomain, and a parameter sweep's matrix as tables by
+// ParameterSweepResultDomain.
 type ReplayResultDomain struct {
 	content string
 }
@@ -111,8 +113,14 @@ func (replayResultDomain ReplayResultDomain) condense(raw []byte) ([]byte, bool)
 			continue
 		}
 
-		// A finished parameter sweep carries a matrix where a report would be.
+		// A finished walk-forward validation carries its windows, and a finished parameter sweep a matrix, where a report would be.
 		if partName == "result" {
+			if condensedWindows, isWalkForward := NewWalkForwardValidationResultDomain(part).ToCondensedContent(); isWalkForward {
+				fields[partName] = json.RawMessage(condensedWindows)
+				isShortened = true
+
+				continue
+			}
 			if condensedMatrix, isMatrix := NewParameterSweepResultDomain(part).ToCondensedContent(); isMatrix {
 				fields[partName] = json.RawMessage(condensedMatrix)
 				isShortened = true
