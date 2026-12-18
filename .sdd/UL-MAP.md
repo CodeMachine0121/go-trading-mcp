@@ -67,6 +67,13 @@
 | 夏普比率 | *(交易服務的詞)* `sharpeRatio` | — | 每日報酬平均 ÷ 每日報酬的起伏，年化；越高越好，負值是虧錢 | Confirmed |
 | 索提諾比率 | *(交易服務的詞)* `sortinoRatio` | — | 同夏普，但只把下跌的日子當風險；一天都沒跌時不適用 | Confirmed |
 | 卡瑪比率 | *(交易服務的詞)* `calmarRatio` | — | 年化報酬率 ÷ 最大回撤；沒有回撤時不適用 | Confirmed |
+| 滾動驗證 | `walkForwardValidation` | 滾動驗證 | 交易服務的詞：把期間切成好幾個**窗格**，每格在**調參段**上依**掃描軸**掃描、依**選優指標**挑一格，再拿去跑緊接在後的**驗證段**；一次是一筆回測輪次。四件重演能力多一個選填物件參數，**一定要同時給掃描軸**、不能再給驗證起點；使用者沒說兩段長度時助理先問 | Confirmed |
+| 窗格 | *(交易服務的詞)* | 窗格 | 一組「調參段＋緊接在後的驗證段」，長度以整數天給；每次往後滾一個驗證段長度，尾巴不足一段捨棄；最多 24 個 | Confirmed |
+| 選優指標 | `selectionMetric` | 選優指標 | 三選一：總報酬率（預設）、最大回撤（越低越好）、勝率 | Confirmed |
+| 驗證段合計報酬率 | `combinedValidationReturnRate` | 驗證段合計報酬率 | 各窗格驗證段報酬率依序連乘；交易服務算好、外掛原樣轉交，`null` 寫成「無法計算」 | Confirmed |
+| 滾動驗證效率 | `walkForwardEfficiency` | 滾動驗證效率 | 驗證段年化平均 ÷ 挑中格調參段年化平均；交易服務算好、外掛原樣轉交，`null` 寫成「無法計算」。助理回覆時**先講它與合計報酬率** | Confirmed |
+| 沒有可選的旋鈕值 | `noSelectableValues` | 沒有可選的旋鈕值 | 那個窗格調參段上每一格都重演失敗或開倉 0 次，沒有驗證段結果、不計入總結；精簡表上該列的 `remark` 寫這句 | Confirmed |
+| 精簡滾動驗證結果 | `WalkForwardValidationResultDomain` | — | 看一筆完成的滾動驗證時：每窗格一列（驗證段起訖、挑中的旋鈕值、調參段選優數字、驗證段報酬率、最大回撤、開倉次數、`remark`），之後是兩個總結數字；不帶任何交易明細與權益曲線；數字原樣照抄。看不懂的原封轉交 | Confirmed |
 | 長耗時等待時間 | `TRADING_SERVICE_LONG_REQUEST_TIMEOUT_SECONDS` | — | 外掛替長耗時同步能力（現貨與合約指標計算、機器人立刻跑一輪、加入觀察／合約追蹤名單、手動補齊歷史）等交易服務回覆的時間，預設兩百一十秒，刻意長於交易服務的腳本／訂單流下載（180 秒）與機器人單輪（120 秒）上限，讓交易服務先自行回應 | Confirmed |
 | 重演等待時間 | `TRADING_SERVICE_REPLAY_TIMEOUT_SECONDS` | — | 外掛替兩件實盤 vs 回測能力（合約、現貨，多標的循序重演）與兩件可順便等的輪次查詢（`trading_get_backtest_run`、`trading_get_symbol_screening_run`）等交易服務回覆的時間，預設三百秒，刻意長於多標的循序重演與順便等上限；四件重演能力改成送出就回之後**不再用它**；其餘一般能力用預設請求等待時間（30 秒） | Confirmed |
 | 精簡重演結果 | `ReplayResultDomain` | — | **看一筆回測輪次**帶回完成的成績單交給助理前：資金曲線最多兩百點（平均取樣、頭尾必留）、交易明細只留最近一百筆並說出總數；分段的兩張各自照做；成績單數字一個不動。看不懂的回覆原封轉交 | Confirmed |
@@ -162,3 +169,4 @@
 | 移除監聽標的被拒 | `watchedSymbolHoldsPosition`／`watchedSymbolAutoOrderOutstanding` | 那個標的還有機器人持倉／還有沒做完的自動下單 | 修改機器人時把這樣的標的拿掉，整次修改被拒、什麼都不改；要先讓它空手或等自動下單做完 |
 | 改交易方向被拒 | `tradingDirectionAutoOrderOn`／`watchedSymbolHoldsPosition`／`watchedSymbolAutoOrderOutstanding` | 自動下單開著／某個標的還有機器人持倉／還有沒做完的自動下單 | 修改機器人換了交易方向時；第一種要使用者到網頁關掉自動下單，外掛做不到 |
 | 切換用途被拒 | `strategyScriptUsageInUse` | 這支腳本正被交易策略或篩選設定用著 | 切成圖表用時；訊息說出是哪幾份 |
+| 選優指標 | `totalReturnRate`／`maximumDrawdown`／`winRate` | 總報酬率／最大回撤／勝率 | 滾動驗證挑格子所依的數字；沒給即 `totalReturnRate` |
