@@ -1,0 +1,68 @@
+package main
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const aTwoAxisSweep = `{"axes":[{"field":"strategyScriptParameter","strategyScriptParameterName":"均線週期","from":"10","to":"30","step":"10"},` +
+	`{"field":"stopLossPercentage","values":["1","2"]}]}`
+
+func TestEveryReplayCanSendAParameterSweep(t *testing.T) {
+	for _, abilityName := range replayAbilityNames {
+		t.Run(abilityName, func(t *testing.T) {
+			box, isDeclared := boxNamed(abilityNamed(t, abilityName), "parameterSweep")
+			require.True(t, isDeclared)
+			assert.False(t, box.IsRequired)
+			assert.Equal(t, string(vo.ToolParameterKindObject), box.Kind)
+			assert.Contains(t, box.Description, "trading_get_backtest_run")
+			assert.Contains(t, box.Description, "100 格")
+
+			swept, sweptError := apiToolNamed(t, abilityName).BuildRequest(
+				replayArgumentsWith(map[string]json.RawMessage{"parameterSweep": json.RawMessage(aTwoAxisSweep)}))
+			single, singleError := apiToolNamed(t, abilityName).BuildRequest(replayArgumentsWith(nil))
+
+			require.NoError(t, sweptError)
+			require.NoError(t, singleError)
+			sent := map[string]json.RawMessage{}
+			require.NoError(t, json.Unmarshal(swept.Body, &sent))
+			assert.JSONEq(t, aTwoAxisSweep, string(sent["parameterSweep"]))
+			assert.NotContains(t, string(single.Body), "parameterSweep")
+		})
+	}
+}
+
+func TestLookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest(t *testing.T) {
+	description := apiToolNamed(t, "trading_get_backtest_run").ToDefinitionDto().Description
+
+	for _, taught := range []string{
+		"只交矩陣，不挑最佳一組、不標高原",
+		"只拿調參段挑參數、只拿驗證段判斷好壞",
+		"矩陣沒有交易明細**，要看完整成績單就用那組值單獨回測",
+		"格數上限預設 100（兩軸取值個數相乘），送出前先算格數",
+		"failedCells", "每種數字一張表",
+		"stopLossPercentage", "takeProfitPercentage", "entryCostPercentage", "exitCostPercentage",
+		"strategyScriptParameter", "signalSourceLabel", "leverage 與 slippagePercentage 只限合約",
+	} {
+		assert.Contains(t, description, taught)
+	}
+
+	listing := apiToolNamed(t, "trading_list_backtest_runs").ToDefinitionDto().Description
+	assert.Contains(t, listing, "參數掃描那一列帶 parameterSweep")
+}
+
+func TestARefusedSweepReachesTheAssistantInTheTradingServicesOwnWords(t *testing.T) {
+	refusal := `{"message":"parameter sweep invalid: 一次參數掃描最多 100 格，這次是 110 格"}`
+
+	for _, abilityName := range replayAbilityNames {
+		relayed := apiToolNamed(t, abilityName).Relayed(vo.TradingServiceResponseVo{
+			Outcome: vo.TradingServiceRefused, Content: refusal,
+		})
+
+		assert.Equal(t, refusal, relayed.Content, abilityName)
+	}
+}

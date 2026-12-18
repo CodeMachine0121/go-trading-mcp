@@ -201,6 +201,9 @@ const shortTermReplayNote = "\n\n**短線與樣本外**：研發短線策略時 
 	"**null 是不適用、不是 0**，向使用者要說「不適用」、不要說 0：每日報酬少於兩個時三格都是 null；沒有起伏時夏普 null、一天都沒跌時索提諾 null、沒有回撤時卡瑪 null。" +
 	"**期間很短時年化數字不可靠**；**比較策略請用 validation 的這三格**。"
 
+// parameterSweepNote is kept short because it rides on all four replays; the rules live once on trading_get_backtest_run.
+const parameterSweepNote = "參數掃描（選填，最多兩軸、預設上限 100 格，整次一筆輪次）：形狀、可掃欄位、規則與矩陣讀法見 trading_get_backtest_run"
+
 // backgroundReplayNote lives canonically on trading_backtest_strategy_script.
 const backgroundReplayNote = "\n\n**它不等算完**：合法即立刻回回測輪次（id、status），**把輪次編號說給使用者**並用 trading_get_backtest_run 查詢。" +
 	"status 為 queued 時**會自動開始，不要重送**；被拒「你同時最多 N 筆」時等待或用 trading_cancel_backtest_run 取消一筆。" +
@@ -221,6 +224,13 @@ func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain 
 				"\n\n**成績單（result）交到你手上之前會先精簡**：資金曲線超過兩百點時平均取兩百點（頭尾都在），並多一個 equityCurvePointTotalCount 說原本幾點；"+
 				"交易明細超過一百筆時只列最近一百筆，並多一個 closedTradeTotalCount 說總共幾筆；inSample 與 validation 各自照做。**成績單的每一個數字都沒有動**——筆數、勝率請讀成績單，不要數交易明細。"+
 				"sharpeRatio／sortinoRatio／calmarRatio 是交易服務用**完整、未精簡的資金曲線**算的——**不要用精簡後的 equityCurve 自己估**；舊的成績單沒有這三格時就是不適用，不要自己補算。"+
+				"\n\n**參數掃描**（四件回測能力的 parameterSweep）：在一份要求上變動一到兩個參數，所有組合各重演一遍。形狀 {\"axes\":[{\"field\":\"strategyScriptParameter\",\"strategyScriptParameterName\":\"emaPeriod\",\"from\":\"10\",\"to\":\"30\",\"step\":\"10\"},{\"field\":\"stopLossPercentage\",\"values\":[\"1\",\"2\"]}]}；每軸 field 為 stopLossPercentage、takeProfitPercentage、entryCostPercentage、exitCostPercentage、"+
+				"strategyScriptParameter（腳本已宣告的參數，給 strategyScriptParameterName；交易策略另給 signalSourceLabel 指明信號來源），leverage 與 slippagePercentage 只限合約；本金、期間、標的、刻度不能掃。"+
+				"取值擇一：from／to／step（不超過 to）或 values 列出（不得重複）；**最多兩軸**、兩軸不能同一參數。**格數上限預設 100（兩軸取值個數相乘），送出前先算格數**；任何一個值不合法或超過上限即整次拒絕、不留輪次，拒絕句照原話轉告。"+
+				"整次就是一筆輪次（只佔每人上限一個名額），格子一格接一格跑，比單次久很多。"+
+				"\n\n**矩陣怎麼讀**：完成的參數掃描 result 是精簡矩陣——axes（兩軸取值）、cellCount、segments 裡**每種數字一張表**（列＝第一軸取值、欄＝第二軸取值；只有一軸時就一列），null 是失敗格（參數值與原因見 failedCells）；"+
+				"有驗證起點時只有 inSample 與 validation 兩組表——**只拿調參段挑參數、只拿驗證段判斷好壞**，否則是 whole。數字與交易服務給的一位不差。"+
+				"系統**只交矩陣，不挑最佳一組、不標高原**：請描述哪一片附近的數字都還好、哪裡只有單一格突出，不要替系統宣稱最佳；**矩陣沒有交易明細**，要看完整成績單就用那組值單獨回測。"+
 				"\n\n不是自己的輪次回 404。",
 			vo.RequestVerbRead, "/backtest-runs/{id}",
 			pathParameter("id", "四件重演能力回的那個輪次 id"),
@@ -231,6 +241,7 @@ func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain 
 			"trading_list_backtest_runs",
 			"列出使用者自己的回測輪次，新到舊，回覆帶 totalCount。**回覆時說出總數。**"+
 				"每一筆帶 status、要跑什麼（kind、symbol、interval、startTime、endTime、subjectName）、submittedAt，以及完成後才有的 totalReturnRate、maximumDrawdown、tradeCount；失敗的帶 failureReason。"+
+				"參數掃描那一列帶 parameterSweep（掃了哪些軸、共幾格），**沒有** totalReturnRate、maximumDrawdown、tradeCount 三個數字。"+
 				"\n\n使用者問「昨天那幾次回測」「上次跑的結果」時用這一件找，**不要憑記憶重跑**。要看完整成績單再拿 id 用 trading_get_backtest_run。"+
 				"\n\n可以只看某一種 status、只看某一支策略腳本（strategyScriptId）或某一份交易策略（tradingStrategyId）的；limit 不給即預設 20、最多 200。",
 			vo.RequestVerbRead, "/backtest-runs",
