@@ -208,6 +208,9 @@ const shortTermReplayNote = "\n\n**短線與樣本外**：研發短線策略時 
 // parameterSweepNote is kept short because it rides on all four replays; the rules live once on trading_get_backtest_run.
 const parameterSweepNote = "參數掃描（至多兩軸、100 格）見 trading_get_backtest_run"
 
+// walkForwardValidationNote is kept shorter still, for the same reason: the rules live once on trading_get_backtest_run.
+const walkForwardValidationNote = "滾動驗證見 trading_get_backtest_run"
+
 // backgroundReplayNote lives canonically on trading_backtest_strategy_script.
 const backgroundReplayNote = "\n\n**它不等算完**：合法即立刻回回測輪次（id、status），**把輪次編號說給使用者**並用 trading_get_backtest_run 查詢。" +
 	"status 為 queued 時**會自動開始，不要重送**；被拒「你同時最多 N 筆」時等待或用 trading_cancel_backtest_run 取消一筆。" +
@@ -236,6 +239,9 @@ func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain 
 				"有驗證起點時只有 inSample 與 validation 兩組表——**只拿調參段挑參數、只拿驗證段判斷好壞**，否則是 whole。"+
 				"系統**只交矩陣，不挑最佳一組、不標高原**：請描述哪一片附近的數字都還好、哪裡只有單一格突出；**矩陣沒有交易明細**，要看完整成績單就用那組值單獨回測。"+
 				"買進持有對照 buyAndHoldTotalReturnRate／buyAndHoldMaximumDrawdown／excessReturn 也原樣；**舊成績單沒有這三格＝當時還沒算、不是 0**，要比較就重跑。"+
+				"\n\n**滾動驗證**（walkForwardValidation，須搭 parameterSweep、不可給 validationStartTime）：{\"tuningStretchDays\":180,\"validationStretchDays\":30,\"selectionMetric\":\"totalReturnRate\"}（或 maximumDrawdown、winRate）。"+
+				"每窗格在調參段挑一格、再跑緊接的驗證段；最多 24 窗格、窗格數 × 格數不超過掃描上限；**沒說兩段長度就先問**。"+
+				"完成時 result 每窗格一列，**回覆先講** walkForwardEfficiency 與 combinedValidationReturnRate，「無法計算」照實說。"+
 				"\n\n不是自己的輪次回 404。",
 			vo.RequestVerbRead, "/backtest-runs/{id}",
 			pathParameter("id", "四件重演能力回的那個輪次 id"),
@@ -247,6 +253,7 @@ func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain 
 			"列出使用者自己的回測輪次，新到舊，回覆帶 totalCount。**回覆時說出總數。**"+
 				"每一筆帶 status、要跑什麼（kind、symbol、interval、startTime、endTime、subjectName）、submittedAt，以及完成後才有的 totalReturnRate、maximumDrawdown、tradeCount；失敗的帶 failureReason。"+
 				"參數掃描那一列帶 parameterSweep（掃了哪些軸、共幾格），**沒有** totalReturnRate、maximumDrawdown、tradeCount 三個數字。"+
+				"滾動驗證列另帶 walkForwardValidation（窗格數與效率），先看它。"+
 				"\n\n使用者問「昨天那幾次回測」「上次跑的結果」時用這一件找，**不要憑記憶重跑**。要看完整成績單再拿 id 用 trading_get_backtest_run。"+
 				"\n\n可以只看某一種 status、只看某一支策略腳本（strategyScriptId）或某一份交易策略（tradingStrategyId）的；limit 不給即預設 20、最多 200。",
 			vo.RequestVerbRead, "/backtest-runs",
@@ -308,14 +315,14 @@ func backtestApiTools() []domains.ApiToolDomain {
 func contractBacktestParameters() []vo.ToolParameterVo {
 	return append(backtestParameters(),
 		bodyParameter("tradingMode", vo.ToolParameterKindString,
-			"交易規則：longShort（預設，多空反手）、longOnly（只做多）、shortOnly（只做空）；其他值（含 spot）拒絕", false),
+			"longShort（預設，多空反手）、longOnly（只做多）、shortOnly（只做空）；其他值（含 spot）拒絕", false),
 		bodyParameter("leverage", vo.ToolParameterKindString,
-			"槓桿倍數（字串精確小數，名目＝保證金×倍數；不給或 0 即 1 倍，做空 1 倍仍可能強平）；<1 或超標的最高槓桿拒絕；開倉超該級上限記 blockedOpeningCount", false),
+			"槓桿倍數（字串精確小數；不給或 0 即 1 倍，做空 1 倍仍可能強平）；<1 或超標的最高槓桿拒絕；開倉超該級上限記 blockedOpeningCount", false),
 	)
 }
 
 // contractAccountReplayNote lives canonically on trading_backtest_contract_strategy_script.
-const contractAccountReplayNote = "\n\n**逐倉合約帳戶重演規則**：每注押保證金、承擔名目（保證金×槓桿），最多賠光單注保證金；**交易成本在這裡照名目收**（五倍槓桿手續費為保證金五倍）。" +
+const contractAccountReplayNote = "\n\n**逐倉合約帳戶重演規則**：每注押保證金、承擔名目（保證金×槓桿），最多賠光單注保證金；**交易成本在這裡照名目收**。" +
 	"**強制平倉看標記價格**，維持保證金依開倉名目分級（無分級退回交易規格最小級；成績單 maintenanceMarginBasis 註明來源與時間）。" +
 	"**資金費率一律計入**（正費率多付空收，直接進出保證金，**強平價會往進場價靠近**；當格收盤開倉不付當格結算）。" +
 	"單格順序：資金費率 → 止損與強平（**離進場價近的先到**，同格雙碰算不利側）→ 止盈 → 收盤信號；數量與價位依交易規格取整，不足最小量／名目擋下。" +

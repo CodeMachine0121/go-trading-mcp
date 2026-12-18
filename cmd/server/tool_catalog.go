@@ -124,6 +124,7 @@ func backtestParameters() []vo.ToolParameterVo {
 			"每次成交不利滑點百分點（0.05 即 0.05%，買貴賣便宜；信號／止損／止盈皆算、合約的強平不算）。"+
 				"**不給就是完全不計**，成績偏樂觀且偏差與交易次數成正比；負值或 >100 拒絕（正好 100 可以）", false),
 		bodyParameter("parameterSweep", vo.ToolParameterKindObject, parameterSweepNote, false),
+		bodyParameter("walkForwardValidation", vo.ToolParameterKindObject, walkForwardValidationNote, false),
 	}
 }
 
