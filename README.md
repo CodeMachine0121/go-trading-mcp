@@ -290,7 +290,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
 ### 合約重演與合約交易策略
 
 - **`trading_backtest_contract_strategy_script`**（`POST /contract-backtests`）在**逐倉合約帳戶**上重演一支吃合約行情的策略腳本；
-  條件是現貨重演那一份，加 `leverage`（留白即一倍）、`slippagePercentage`（留白即不計）與 `tradingMode`
+  條件是現貨重演那一份（含 `slippagePercentage`，留白即不計），加 `leverage`（留白即一倍）與 `tradingMode`
   （`longShort`／`longOnly`／`shortOnly`，留白即多空反手）。
 - **`trading_backtest_contract_trading_strategy`**（`POST /trading-strategies/{id}/contract-backtests`）重演一份合約交易策略；
   條件與合約腳本重演同一份，**`tradingMode` 也由這一次說**（交易策略不再帶交易模式，留白即多空反手）。

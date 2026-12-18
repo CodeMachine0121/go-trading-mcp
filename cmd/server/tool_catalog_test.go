@@ -891,3 +891,63 @@ func TestOnlyTheSixDesignatedAbilitiesCondenseTheirOwnShapesAndNeverRefusals(t *
 
 	assert.Equal(t, len(expectedCondensers), foundDesignated)
 }
+
+// Both spot replays offer slippage, optional, as a string — the same box a contract replay has.
+func TestBothSpotReplaysOfferSlippageWithoutDemandingIt(t *testing.T) {
+	for _, abilityName := range []string{
+		"trading_backtest_strategy_script",
+		"trading_backtest_trading_strategy",
+	} {
+		t.Run(abilityName, func(t *testing.T) {
+			box, isDeclared := boxNamed(abilityNamed(t, abilityName), "slippagePercentage")
+
+			require.True(t, isDeclared)
+			assert.False(t, box.IsRequired)
+			assert.Equal(t, string(vo.ToolParameterKindString), box.Kind)
+		})
+	}
+}
+
+// Like a missing cost rate, a missing slippage comes back as a better report card, so the
+// description has to say so, and say which fills move and what is refused.
+func TestTheSlippageBoxSaysWhatCannotBeDiscoveredBySending(t *testing.T) {
+	box, isDeclared := boxNamed(abilityNamed(t, "trading_backtest_strategy_script"), "slippagePercentage")
+	require.True(t, isDeclared)
+
+	for _, phrase := range []string{
+		"不給就是完全不計", "與交易次數成正比",
+		"信號／止損／止盈皆算", "強平不算",
+		"負值或 >100 拒絕", "正好 100 可以",
+	} {
+		assert.Contains(t, box.Description, phrase)
+	}
+}
+
+// What the assistant gives is sent as it is; what it leaves blank is not sent at all.
+func TestTheSpotReplaysForwardSlippageOnlyWhenGiven(t *testing.T) {
+	for abilityName, path := range map[string]string{
+		"trading_backtest_strategy_script":  "/backtests",
+		"trading_backtest_trading_strategy": "/trading-strategies/11/backtests",
+	} {
+		t.Run(abilityName, func(t *testing.T) {
+			arguments := map[string]json.RawMessage{
+				"id":             json.RawMessage(`11`),
+				"symbol":         json.RawMessage(`"BTCUSDT"`),
+				"startTime":      json.RawMessage(`"2026-09-01T00:00:00Z"`),
+				"endTime":        json.RawMessage(`"2026-09-10T00:00:00Z"`),
+				"initialCapital": json.RawMessage(`"10000"`),
+			}
+
+			blank, buildError := apiToolNamed(t, abilityName).BuildRequest(domains.NewToolArgumentsDomain(arguments))
+			require.NoError(t, buildError)
+			assert.Equal(t, path, blank.Path)
+			assert.NotContains(t, string(blank.Body), "slippagePercentage")
+			assert.Contains(t, string(blank.Body), `"initialCapital":"10000"`)
+
+			arguments["slippagePercentage"] = json.RawMessage(`"0.05"`)
+			given, buildError := apiToolNamed(t, abilityName).BuildRequest(domains.NewToolArgumentsDomain(arguments))
+			require.NoError(t, buildError)
+			assert.Contains(t, string(given.Body), `"slippagePercentage":"0.05"`)
+		})
+	}
+}

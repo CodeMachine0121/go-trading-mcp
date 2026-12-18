@@ -158,7 +158,7 @@ func TestBothContractReplaysShareOneListExtendingTheSpotOne(t *testing.T) {
 		assert.Equal(t, spotBox, contractBox)
 	}
 
-	for _, contractOnlyBox := range []string{"leverage", "slippagePercentage"} {
+	for _, contractOnlyBox := range []string{"leverage", "tradingMode"} {
 		box, isDeclared := boxNamed(strategyReplay, contractOnlyBox)
 		require.Truef(t, isDeclared, "合約重演要有這一格：%s", contractOnlyBox)
 		assert.NotEmpty(t, box.Description)
@@ -188,15 +188,38 @@ func TestBothContractReplaysSayHowTheContractAccountIsReplayed(t *testing.T) {
 	}
 }
 
-// The spot replays still take none of the contract boxes.
+// The spot replays still take no leverage; slippage is shared with them, so it is no longer a contract box.
 func TestTheSpotReplaysTakeNoneOfTheContractBoxes(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
 	} {
 		t.Run(abilityName, func(t *testing.T) {
-			_, isDeclared := boxNamed(abilityNamed(t, abilityName), "slippagePercentage")
+			_, isDeclared := boxNamed(abilityNamed(t, abilityName), "leverage")
 			assert.False(t, isDeclared)
+		})
+	}
+}
+
+// Slippage is one box, declared once and shared word for word by every replay, spot and contract.
+func TestEveryReplayDeclaresTheSameSingleSlippageBox(t *testing.T) {
+	spotBox, isDeclared := boxNamed(abilityNamed(t, "trading_backtest_strategy_script"), "slippagePercentage")
+	require.True(t, isDeclared)
+
+	for _, abilityName := range []string{
+		"trading_backtest_trading_strategy",
+		"trading_backtest_contract_strategy_script",
+		"trading_backtest_contract_trading_strategy",
+	} {
+		t.Run(abilityName, func(t *testing.T) {
+			declaredCount := 0
+			for _, parameter := range abilityNamed(t, abilityName).Parameters {
+				if parameter.Name == "slippagePercentage" {
+					declaredCount++
+					assert.Equal(t, spotBox, parameter)
+				}
+			}
+			assert.Equal(t, 1, declaredCount)
 		})
 	}
 }
