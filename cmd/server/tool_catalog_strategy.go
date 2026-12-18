@@ -208,7 +208,7 @@ const backgroundReplayNote = "\n\n**它不等算完**：合法即立刻回回測
 
 const sharedReplayPointerNote = "\n\n**非同步輪次與成績單通則**：它不等算完（立刻回 id／status，把輪次編號說給使用者、queued 會自動開始不要重送、用 trading_get_backtest_run 看結果）；" +
 	"填成本時成績單帶 totalTransactionCost 且 profit／勝率皆為淨額；短線請用 fillTiming=nextOpen 與 validationStartTime 樣本外，每一格只看得到它自己的回看根數（與機器人每一輪讀的一樣），詳細規則與五項短線指標見 trading_backtest_strategy_script；" +
-	"成績單也含風險調整後報酬 sharpeRatio／sortinoRatio／calmarRatio（null 是不適用、不是 0），讀法見 trading_backtest_strategy_script。"
+	"sharpeRatio／sortinoRatio／calmarRatio（null 是不適用、不是 0）讀法見 trading_backtest_strategy_script。"
 
 func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
