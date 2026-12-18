@@ -120,6 +120,9 @@ func backtestParameters() []vo.ToolParameterVo {
 		bodyParameter("exitCostPercentage", vo.ToolParameterKindString,
 			"平倉手續費與稅，佔成交金額的百分之幾（規則同 entryCostPercentage）。**不給時沿用 entryCostPercentage**（與止損止盈留白即不模擬**不一樣**）。"+
 				"常見參考（須向使用者確認）：台股買 **0.0855**、賣 **0.3855**（含 0.3% 證交稅）；幣安吃單各 **0.1**", false),
+		bodyParameter("slippagePercentage", vo.ToolParameterKindString,
+			"每次成交不利滑點百分點（0.05 即 0.05%，買貴賣便宜；信號／止損／止盈皆算、合約的強平不算）。"+
+				"**不給就是完全不計**，成績偏樂觀且偏差與交易次數成正比；負值或 >100 拒絕（正好 100 可以）", false),
 	}
 }
 

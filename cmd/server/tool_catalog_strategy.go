@@ -289,8 +289,6 @@ func contractBacktestParameters() []vo.ToolParameterVo {
 			"交易規則：longShort（預設，多空反手）、longOnly（只做多）、shortOnly（只做空）；其他值（含 spot）拒絕", false),
 		bodyParameter("leverage", vo.ToolParameterKindString,
 			"槓桿倍數（字串精確小數，名目＝保證金×倍數；不給或 0 即 1 倍，做空 1 倍仍可能強平）；<1 或超標的最高槓桿拒絕；開倉超該級上限記 blockedOpeningCount", false),
-		bodyParameter("slippagePercentage", vo.ToolParameterKindString,
-			"每次成交不利滑點百分點（0.05 即 0.05%，信號／止損／止盈皆算、強平不算；不給不計；負值或 >100 拒絕）", false),
 	)
 }
 
