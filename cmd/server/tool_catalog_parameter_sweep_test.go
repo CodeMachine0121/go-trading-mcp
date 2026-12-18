@@ -32,6 +32,11 @@ func TestEveryReplayCanSendAParameterSweep(t *testing.T) {
 			require.NoError(t, json.Unmarshal(swept.Body, &sent))
 			assert.JSONEq(t, aTwoAxisSweep, string(sent["parameterSweep"]))
 			assert.NotContains(t, string(single.Body), "parameterSweep")
+			// Without a sweep the body carries exactly what the arguments gave, as before.
+			sentSingle := map[string]json.RawMessage{}
+			require.NoError(t, json.Unmarshal(single.Body, &sentSingle))
+			delete(sent, "parameterSweep")
+			assert.Equal(t, sent, sentSingle)
 		})
 	}
 }
@@ -64,5 +69,18 @@ func TestARefusedSweepReachesTheAssistantInTheTradingServicesOwnWords(t *testing
 		})
 
 		assert.Equal(t, refusal, relayed.Content, abilityName)
+	}
+}
+
+func TestAnAcceptedSweepRunReachesTheAssistantAsTheTradingServiceAnswered(t *testing.T) {
+	accepted := `{"id":40,"kind":"spotScript","status":"queued","parameterSweep":{"axes":[{"label":"均線週期","values":["10","20","30"]},` +
+		`{"label":"回測止損距離","values":["1","2"]}],"cellCount":6}}`
+
+	for _, abilityName := range replayAbilityNames {
+		relayed := apiToolNamed(t, abilityName).Relayed(vo.TradingServiceResponseVo{
+			Outcome: vo.TradingServiceSucceeded, Content: accepted,
+		})
+
+		assert.Equal(t, accepted, relayed.Content, abilityName)
 	}
 }
