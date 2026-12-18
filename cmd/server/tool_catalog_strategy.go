@@ -199,7 +199,11 @@ const shortTermReplayNote = "\n\n**短線與樣本外**：研發短線策略時 
 	"\n\n**風險調整後報酬**：成績單含 sharpeRatio（夏普比率）、sortinoRatio（索提諾比率，只把下跌的日子當風險）、calmarRatio（卡瑪比率＝年化報酬率÷最大回撤），" +
 	"以**日終權益的每日報酬**計算，**台股一年 252 天、加密貨幣 365 天**年化（合約一律 365），**無風險利率 0**；越高越好，負值是虧錢。" +
 	"**null 是不適用、不是 0**，向使用者要說「不適用」、不要說 0：每日報酬少於兩個時三格都是 null；沒有起伏時夏普 null、一天都沒跌時索提諾 null、沒有回撤時卡瑪 null。" +
-	"**期間很短時年化數字不可靠**；**比較策略請用 validation 的這三格**。"
+	"**期間很短時年化數字不可靠**；**比較策略請用 validation 的這三格**。" +
+	"\n\n**買進持有對照**：buyAndHoldTotalReturnRate、buyAndHoldMaximumDrawdown 是同標的同期間在第一個成交時刻**全押做多、抱到最後**的總報酬率與最大回撤" +
+	"（付同樣的進場成本與滑點、出場成本不預扣；不跟倉位大小模式與交易模式；**合約為一倍做多、不計資金費率、不會強平**）。" +
+	"excessReturn＝totalReturnRate−buyAndHoldTotalReturnRate，以百分點表示、與總報酬率同為比例（-0.05 即落後 5 個百分點）。" +
+	"**判斷策略好不好先看 excessReturn（尤其 validation）**，並與兩邊的最大回撤一起讀。**看不到這三格＝當時還沒算、不是 0**，要比較就重跑。"
 
 // parameterSweepNote is kept short because it rides on all four replays; the rules live once on trading_get_backtest_run.
 const parameterSweepNote = "參數掃描（至多兩軸、100 格）見 trading_get_backtest_run"
@@ -211,7 +215,7 @@ const backgroundReplayNote = "\n\n**它不等算完**：合法即立刻回回測
 
 const sharedReplayPointerNote = "\n\n**非同步輪次與成績單通則**：它不等算完（立刻回 id／status，把輪次編號說給使用者、queued 會自動開始不要重送、用 trading_get_backtest_run 看結果）；" +
 	"填成本時成績單帶 totalTransactionCost 且 profit／勝率皆為淨額；短線請用 fillTiming=nextOpen 與 validationStartTime 樣本外，每一格只看得到它自己的回看根數（與機器人每一輪讀的一樣），詳細規則與五項短線指標見 trading_backtest_strategy_script；" +
-	"sharpeRatio／sortinoRatio／calmarRatio（null 是不適用、不是 0）讀法見 trading_backtest_strategy_script。"
+	"sharpeRatio／sortinoRatio／calmarRatio（null 是不適用、不是 0）、excessReturn 讀法見 trading_backtest_strategy_script。"
 
 func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
@@ -231,6 +235,7 @@ func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain 
 				"\n\n**矩陣怎麼讀**：完成的參數掃描 result 是精簡矩陣——axes（兩軸取值）、cellCount、segments 裡**每種數字一張表**（列＝第一軸取值、欄＝第二軸取值；只有一軸時就一列），null 是失敗格（參數值與原因見 failedCells）；"+
 				"有驗證起點時只有 inSample 與 validation 兩組表——**只拿調參段挑參數、只拿驗證段判斷好壞**，否則是 whole。數字與交易服務給的一位不差。"+
 				"系統**只交矩陣，不挑最佳一組、不標高原**：請描述哪一片附近的數字都還好、哪裡只有單一格突出，不要替系統宣稱最佳；**矩陣沒有交易明細**，要看完整成績單就用那組值單獨回測。"+
+				"買進持有對照 buyAndHoldTotalReturnRate／buyAndHoldMaximumDrawdown／excessReturn 也原樣（讀法見 trading_backtest_strategy_script）；**舊成績單沒有這三格＝當時還沒算、不是 0**，要比較就重跑。"+
 				"\n\n不是自己的輪次回 404。",
 			vo.RequestVerbRead, "/backtest-runs/{id}",
 			pathParameter("id", "四件重演能力回的那個輪次 id"),

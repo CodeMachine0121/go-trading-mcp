@@ -175,3 +175,53 @@ func TestNestedReplayResultCondensationPreservesExactDecimalsAndReturnsUntouched
 	assert.Len(t, detail.Result.Validation.ClosedTrades, 100)
 	assert.Equal(t, `{"finalEquity":"10123.456789012345678901","profitFactor":2.5}`, string(detail.Result.Validation.Summary))
 }
+
+func TestCondensingLeavesEveryPartsBuyAndHoldBenchmarkAlone(t *testing.T) {
+	benchmarked := func(totalReturnRate string, excessReturn string) string {
+		return `{"symbol":"BTCUSDT","summary":{"totalReturnRate":0.15,"buyAndHoldTotalReturnRate":` + totalReturnRate +
+			`,"buyAndHoldMaximumDrawdown":0.125,"excessReturn":` + excessReturn + `},"equityCurve":[` +
+			strings.TrimSuffix(strings.Repeat(`{"equity":"1"},`, 300), ",") + `]`
+	}
+	testCases := []struct {
+		name             string
+		content          string
+		expectedSummary  string
+		expectedSegments []string
+	}{
+		{
+			name: "a split replay hands on the whole's, tuning part's and validation part's three figures exactly",
+			content: benchmarked("0.2", "-0.05") +
+				`,"inSample":` + benchmarked("0.1", "0.0333333333333333") + `}` +
+				`,"validation":` + benchmarked("-0.25", "0.4") + `}}`,
+			expectedSummary: `{"totalReturnRate":0.15,"buyAndHoldTotalReturnRate":0.2,"buyAndHoldMaximumDrawdown":0.125,"excessReturn":-0.05}`,
+			expectedSegments: []string{
+				`{"totalReturnRate":0.15,"buyAndHoldTotalReturnRate":0.1,"buyAndHoldMaximumDrawdown":0.125,"excessReturn":0.0333333333333333}`,
+				`{"totalReturnRate":0.15,"buyAndHoldTotalReturnRate":-0.25,"buyAndHoldMaximumDrawdown":0.125,"excessReturn":0.4}`,
+			},
+		},
+		{
+			name:            "a report card stored before the benchmark is not given one",
+			content:         aReplayResultWith(300, 0, ""),
+			expectedSummary: `{"finalEquity":"10123.456789012345678901","profitFactor":2.5}`,
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			condensed := condensedOf(t, testCase.content)
+
+			assert.Len(t, condensed.EquityCurve, 200)
+			assert.Equal(t, testCase.expectedSummary, string(condensed.Summary))
+			if len(testCase.expectedSegments) == 0 {
+				assert.NotContains(t, string(condensed.Summary), "buyAndHold")
+				assert.NotContains(t, string(condensed.Summary), "excessReturn")
+
+				return
+			}
+			require.NotNil(t, condensed.InSample)
+			require.NotNil(t, condensed.Validation)
+			assert.Equal(t, testCase.expectedSegments[0], string(condensed.InSample.Summary))
+			assert.Equal(t, testCase.expectedSegments[1], string(condensed.Validation.Summary))
+		})
+	}
+}
