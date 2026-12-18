@@ -202,7 +202,7 @@ const shortTermReplayNote = "\n\n**短線與樣本外**：研發短線策略時 
 	"**期間很短時年化數字不可靠**；**比較策略請用 validation 的這三格**。"
 
 // parameterSweepNote is kept short because it rides on all four replays; the rules live once on trading_get_backtest_run.
-const parameterSweepNote = "參數掃描（選填，最多兩軸、預設上限 100 格，整次一筆輪次）：形狀、可掃欄位、規則與矩陣讀法見 trading_get_backtest_run"
+const parameterSweepNote = "參數掃描（至多兩軸、100 格）見 trading_get_backtest_run"
 
 // backgroundReplayNote lives canonically on trading_backtest_strategy_script.
 const backgroundReplayNote = "\n\n**它不等算完**：合法即立刻回回測輪次（id、status），**把輪次編號說給使用者**並用 trading_get_backtest_run 查詢。" +
@@ -315,15 +315,15 @@ const contractAccountReplayNote = "\n\n**逐倉合約帳戶重演規則**：每�
 	"**資金費率一律計入**（正費率多付空收，直接進出保證金，**強平價會往進場價靠近**；當格收盤開倉不付當格結算）。" +
 	"單格順序：資金費率 → 止損與強平（**離進場價近的先到**，同格雙碰算不利側）→ 止盈 → 收盤信號；數量與價位依交易規格取整，不足最小量／名目擋下。" +
 	"成績單必看：liquidationExitCount、totalFundingFee（負為淨收入）、longTradeCount／longWinRate、shortTradeCount／shortWinRate、blockedOpeningCount。" +
-	"會被拒絕：還沒有交易規格（先加入合約追蹤名單）、槓桿無效、滑點無效、另帶 maintenanceMarginRate、湊不出兩格。**多空反手一旦進場就一直在場內**（僅止損／止盈／強平回到空手）。"
+	"會被拒絕：還沒有交易規格（先加入合約追蹤名單）、另帶 maintenanceMarginRate、湊不出兩格。**多空反手一旦進場就一直在場內**（僅止損／止盈／強平回到空手）。"
 
-const contractTradingModeNote = "\n\n**交易模式（tradingMode）由這一次說**：longShort（不給即是，多空反手）、longOnly（只做多）、shortOnly（只做空）；成績單記著這一次用的交易模式；**沒有 spot 這一種**。"
+const contractTradingModeNote = "\n\n**交易模式（tradingMode）由這一次說**：longShort（不給即是，多空反手）等三種；成績單記著這一次用的交易模式；**沒有 spot 這一種**。"
 
 func contractBacktestApiTools() []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
 		domains.NewApiToolDomain(
 			"trading_backtest_contract_strategy_script",
-			"拿**一支吃合約行情的策略腳本**在**合約帳戶**上重演永續合約行情（strategyScriptId 與 script 二擇一；吃 K 線的會被拒絕，那一支要用 trading_backtest_strategy_script；算式收 []indicator.ContractKCandle、回 indicator.Signal）。"+
+			"拿**一支吃合約行情的策略腳本**在**合約帳戶**上重演永續合約行情（吃 K 線的會被拒絕，那一支要用 trading_backtest_strategy_script；算式收 []indicator.ContractKCandle、回 indicator.Signal）。"+
 				contractTradingModeNote+
 				contractAccountReplayNote+
 				orderFlowReachNote+
