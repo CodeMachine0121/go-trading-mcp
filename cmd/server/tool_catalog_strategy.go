@@ -195,7 +195,11 @@ const multiIntervalReplayNote = "\n\n**信號來源可以各用不同的彙總�
 const shortTermReplayNote = "\n\n**短線與樣本外**：研發短線策略時 **fillTiming 用 nextOpen**（close 必然偏樂觀；nextOpen 最後一根不成交）。" +
 	"給 validationStartTime 切分調參段（inSample）與驗證段（validation），各自空手重演；**只拿 inSample 調參數，只拿 validation 判斷這支策略好不好**。" +
 	"成績單含五項短線指標：profitFactor（一筆都沒虧時是 null）、expectancy、averageHoldingSeconds、maximumConsecutiveLossCount、costToGrossProfitRatio（價差本身沒賺時是 null；不含合約資金費用）；期末未平倉不計入。" +
-	"**筆數、勝率請讀成績單，不要數交易明細**（成績單已精簡，見 trading_get_backtest_run）。"
+	"**筆數、勝率請讀成績單，不要數交易明細**（成績單已精簡，見 trading_get_backtest_run）。" +
+	"\n\n**風險調整後報酬**：成績單含 sharpeRatio（夏普比率）、sortinoRatio（索提諾比率，只把下跌的日子當風險）、calmarRatio（卡瑪比率＝年化報酬率÷最大回撤），" +
+	"以**日終權益的每日報酬**計算，**台股一年 252 天、加密貨幣 365 天**年化（合約一律 365），**無風險利率 0**；越高越好，負值是虧錢。" +
+	"**null 是不適用、不是 0**，向使用者要說「不適用」、不要說 0：每日報酬少於兩個時三格都是 null；沒有起伏時夏普 null、一天都沒跌時索提諾 null、沒有回撤時卡瑪 null。" +
+	"**期間很短時年化數字不可靠**；**比較策略請用 validation 的這三格**。"
 
 // backgroundReplayNote lives canonically on trading_backtest_strategy_script.
 const backgroundReplayNote = "\n\n**它不等算完**：合法即立刻回回測輪次（id、status），**把輪次編號說給使用者**並用 trading_get_backtest_run 查詢。" +
@@ -203,7 +207,8 @@ const backgroundReplayNote = "\n\n**它不等算完**：合法即立刻回回測
 	"超過背景時間上限（預設 30 分鐘）會 failed（原因「超過時間上限」），請縮短期間或換粗刻度。"
 
 const sharedReplayPointerNote = "\n\n**非同步輪次與成績單通則**：它不等算完（立刻回 id／status，把輪次編號說給使用者、queued 會自動開始不要重送、用 trading_get_backtest_run 看結果）；" +
-	"填成本時成績單帶 totalTransactionCost 且 profit／勝率皆為淨額；短線請用 fillTiming=nextOpen 與 validationStartTime 樣本外，每一格只看得到它自己的回看根數（與機器人每一輪讀的一樣），詳細規則與五項短線指標見 trading_backtest_strategy_script。"
+	"填成本時成績單帶 totalTransactionCost 且 profit／勝率皆為淨額；短線請用 fillTiming=nextOpen 與 validationStartTime 樣本外，每一格只看得到它自己的回看根數（與機器人每一輪讀的一樣），詳細規則與五項短線指標見 trading_backtest_strategy_script；" +
+	"成績單也含風險調整後報酬 sharpeRatio／sortinoRatio／calmarRatio（null 是不適用、不是 0），讀法見 trading_backtest_strategy_script。"
 
 func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
@@ -215,6 +220,7 @@ func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain 
 				"\n\n**failureReason 照原話說**：「超過時間上限」是回測太長、「被重新啟動打斷」是交易服務換了一台，兩者都不是腳本壞了，不要猜成腳本有錯；腳本真的出錯時寫的是那一句錯誤。"+
 				"\n\n**成績單（result）交到你手上之前會先精簡**：資金曲線超過兩百點時平均取兩百點（頭尾都在），並多一個 equityCurvePointTotalCount 說原本幾點；"+
 				"交易明細超過一百筆時只列最近一百筆，並多一個 closedTradeTotalCount 說總共幾筆；inSample 與 validation 各自照做。**成績單的每一個數字都沒有動**——筆數、勝率請讀成績單，不要數交易明細。"+
+				"sharpeRatio／sortinoRatio／calmarRatio 是交易服務用**完整、未精簡的資金曲線**算的——**不要用精簡後的 equityCurve 自己估**；舊的成績單沒有這三格時就是不適用，不要自己補算。"+
 				"\n\n不是自己的輪次回 404。",
 			vo.RequestVerbRead, "/backtest-runs/{id}",
 			pathParameter("id", "四件重演能力回的那個輪次 id"),
