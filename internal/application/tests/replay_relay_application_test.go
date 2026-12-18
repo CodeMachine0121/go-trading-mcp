@@ -2,6 +2,7 @@ package application_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -58,4 +59,41 @@ func TestARefusedReplayReachesTheAssistantInTheTradingServicesWords(t *testing.T
 
 	assert.Equal(t, dto.ToolOutcomeRefusedByTradingService, resultDto.Outcome)
 	assert.Equal(t, `{"message":"驗證起點必須落在期間之內","field":"validationStartTime"}`, resultDto.Content)
+}
+
+// A slippage the trading service refuses reaches the assistant in its own words: the
+// connector forwards the number untouched and never judges it on its own.
+func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing.T) {
+	const refusal = `{"message":"backtest validation failed: 滑點不得為負——負的滑點等於每一筆都成交得比市價好","field":"slippage"}`
+
+	for _, spotReplay := range []domains.ApiToolDomain{
+		domains.NewApiToolDomain("trading_backtest_strategy_script", "重演", vo.RequestVerbSubmit, "/backtests",
+			vo.NewToolParameterVo("slippagePercentage", vo.ToolParameterKindString, "滑點", false, vo.ToolParameterInBody)),
+		domains.NewApiToolDomain("trading_backtest_trading_strategy", "重演", vo.RequestVerbSubmit, "/trading-strategies/{id}/backtests",
+			vo.NewToolParameterVo("id", vo.ToolParameterKindInteger, "哪一份", true, vo.ToolParameterInPath),
+			vo.NewToolParameterVo("slippagePercentage", vo.ToolParameterKindString, "滑點", false, vo.ToolParameterInBody)),
+	} {
+		t.Run(spotReplay.Name(), func(t *testing.T) {
+			connector := newConnector(t, spotReplay)
+			connector.tradingService.EXPECT().
+				Send(gomock.Any(), gomock.Any(), "james-token").
+				DoAndReturn(func(_ context.Context, request vo.TradingServiceRequestVo, _ string) (vo.TradingServiceResponseVo, error) {
+					assert.Contains(t, string(request.Body), `"slippagePercentage":"-1"`)
+
+					return refusedWith(refusal), nil
+				})
+
+			resultDto := connector.apiTools.CallApiTool(context.Background(), dto.ToolCallDto{
+				ToolName: spotReplay.Name(),
+				Arguments: map[string]json.RawMessage{
+					"id":                 json.RawMessage(`11`),
+					"slippagePercentage": json.RawMessage(`"-1"`),
+				},
+				AccessToken: jamesAccessToken,
+			})
+
+			assert.Equal(t, dto.ToolOutcomeRefusedByTradingService, resultDto.Outcome)
+			assert.Equal(t, refusal, resultDto.Content)
+		})
+	}
 }
