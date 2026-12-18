@@ -354,6 +354,18 @@ curl localhost:8090/health   # {"status":"Healthy"}
 **只重排、不認數字**：表的種類取自格子成績單裡實際出現的純量欄位，成績單多一個數字就多一張表；數字以原始 JSON 片段複製，一位不動；巢狀欄位（例如維持保證金依據）不進表。
 看不懂的矩陣與還沒完成的輪次原封轉交；一般回測的精簡不變。說明要助理只陳述矩陣、不替系統宣稱最佳或標高原。
 
+#### 滾動驗證
+
+四件重演能力都再多一個選填的 `walkForwardValidation`（物件，原樣轉達，形狀 `{tuningStretchDays, validationStretchDays, selectionMetric}`），**一定要和 `parameterSweep` 一起送**：
+交易服務把期間切成前後相接的窗格，每個窗格在調參段上掃描、依選優指標（`totalReturnRate` 預設、`maximumDrawdown`、`winRate`）挑一格，再拿那一格跑緊接在後的驗證段，**整次算一筆回測輪次**。
+窗格上限、試算上限與所有拒絕都由交易服務判，拒絕原話轉給助理；外掛不做本地預檢。參數上的說明只是一句指向 `trading_get_backtest_run`，寫法與讀法集中寫在那裡
+（合約腳本重演離 8 KiB 只剩幾十 bytes、整份目錄 gzip 也逼近 35 KiB，所以那裡只寫要點）。
+
+完成的滾動驗證在 `trading_get_backtest_run` 的 `result` 帶 `windows`，交給助理前由 `WalkForwardValidationResultDomain` **重排成每窗格一列的短表，兩個總結數字在後**：
+`{selectionMetric, axes: [<軸名>], windowCount, windows: [{validationStartTime, validationEndTime, chosenValues, tuningSelectionFigure, validationTotalReturnRate, validationMaximumDrawdown, validationPositionOpenCount, remark?}], walkForwardEfficiency, combinedValidationReturnRate}`。
+**只重排、不算數字**：挑哪一格、合計與效率都是交易服務算好的，數字以原始 JSON 片段複製；`null` 的總結數字寫成「無法計算」；沒挑到旋鈕值的窗格 `remark` 寫「沒有可選的旋鈕值」，驗證段重演失敗的窗格寫那句原話。
+不帶調參段成績單、整張驗證段成績單、交易明細與權益曲線。列表那一列另帶交易服務的 `walkForwardValidation`（窗格數、效率、合計報酬率），原樣轉交；說明要助理先看它、回覆先講兩個總結數字。
+
 ## 可以開好幾份
 
 外掛**不在任何一份上保留連線狀態**（MCP 的 Streamable HTTP 以無狀態模式運作）：每一次呼叫自帶外掛授權，落在哪一份都一樣，
