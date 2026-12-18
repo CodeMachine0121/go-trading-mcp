@@ -42,7 +42,7 @@ func (parameterSweepResultDomain ParameterSweepResultDomain) ToCondensedContent(
 		return "", false
 	}
 
-	axisValueCounts := []int{}
+	axisValueCounts, valuesByAxis := []int{}, [][]json.RawMessage{}
 	for _, axis := range matrix.Axes {
 		axisValues := struct {
 			Values []json.RawMessage `json:"values"`
@@ -51,6 +51,7 @@ func (parameterSweepResultDomain ParameterSweepResultDomain) ToCondensedContent(
 			return "", false
 		}
 		axisValueCounts = append(axisValueCounts, len(axisValues.Values))
+		valuesByAxis = append(valuesByAxis, axisValues.Values)
 	}
 	// One axis is one row across; two are the first axis down and the second across.
 	rowCount, columnCount := 1, axisValueCounts[0]
@@ -59,6 +60,24 @@ func (parameterSweepResultDomain ParameterSweepResultDomain) ToCondensedContent(
 	}
 	if len(matrix.Cells) != rowCount*columnCount {
 		return "", false
+	}
+	// Cells are placed by position, so each must carry the values its position stands for;
+	// a matrix in any other order is passed on untouched rather than laid out wrongly.
+	for cellIndex, cell := range matrix.Cells {
+		if len(cell.Values) != len(valuesByAxis) {
+			return "", false
+		}
+		expectedValues := []json.RawMessage{valuesByAxis[0][cellIndex%len(valuesByAxis[0])]}
+		if len(valuesByAxis) == 2 {
+			expectedValues = []json.RawMessage{
+				valuesByAxis[0][cellIndex/columnCount], valuesByAxis[1][cellIndex%columnCount],
+			}
+		}
+		for valueIndex, value := range cell.Values {
+			if !bytes.Equal(bytes.TrimSpace(value), bytes.TrimSpace(expectedValues[valueIndex])) {
+				return "", false
+			}
+		}
 	}
 
 	isPresent := func(raw json.RawMessage) bool {

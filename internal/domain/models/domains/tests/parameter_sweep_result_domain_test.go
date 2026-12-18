@@ -180,6 +180,10 @@ func TestAnythingButAReadableMatrixIsNotLaidOut(t *testing.T) {
 			[]string{`{"label":"a","values":["1"]}`, `{"label":"b","values":["1"]}`, `{"label":"c","values":["1"]}`},
 			[]string{aSweepCell(`"1","1","1"`, aSweepSummary("a"))})},
 		{name: "an axis with no values", content: aSweepMatrix([]string{`{"label":"x","values":[]}`}, []string{})},
+		{name: "cells out of order", content: aSweepMatrix([]string{stopLossAxis},
+			[]string{aSweepCell(`"2"`, aSweepSummary("a")), aSweepCell(`"1"`, aSweepSummary("b"))})},
+		{name: "a cell missing a value", content: aSweepMatrix([]string{emaPeriodAxis, stopLossAxis},
+			append([]string{aSweepCell(`"10"`, aSweepSummary("a"))}, twoAxisCells(aSweepSummary)[1:]...))},
 		{name: "fewer cells than the axes make", content: aSweepMatrix([]string{emaPeriodAxis, stopLossAxis},
 			[]string{aSweepCell(`"10","1"`, aSweepSummary("a"))})},
 	}
@@ -220,4 +224,31 @@ func TestABacktestRunDetailWithoutAMatrixIsPassedOnAsBefore(t *testing.T) {
 			assert.Equal(t, testCase.detail, domains.NewReplayResultDomain(testCase.detail).ToCondensedContent())
 		})
 	}
+}
+
+func TestAHundredCellSplitContractSweepComesBackAsOneSmallerAnswer(t *testing.T) {
+	values := []string{}
+	for value := range 10 {
+		values = append(values, fmt.Sprintf(`"%d"`, value+1))
+	}
+	axis := `{"label":"x","field":"stopLossPercentage","values":[` + strings.Join(values, ",") + `]}`
+	contractSummary := `{"totalReturnRate":0.12,"maximumDrawdown":0.05,"winRate":0.5,"finalEquity":"11200",` +
+		`"liquidationExitCount":0,"totalFundingFee":"-3.5","maintenanceMarginBasis":{"kind":"ladder","confirmedAt":"2026-01-01T00:00:00Z"}}`
+	cells := []string{}
+	for _, first := range values {
+		for _, second := range values {
+			cells = append(cells, `{"values":[`+first+`,`+second+`],"summary":`+contractSummary+
+				`,"inSampleSummary":`+contractSummary+`,"validationSummary":`+contractSummary+`,"failureReason":""}`)
+		}
+	}
+	matrix := aSweepMatrix([]string{axis, strings.Replace(axis, "stopLossPercentage", "leverage", 1)}, cells)
+
+	content, isMatrix := domains.NewParameterSweepResultDomain([]byte(matrix)).ToCondensedContent()
+
+	require.True(t, isMatrix)
+	assert.Less(t, len(content), len(matrix))
+	condensed := condensedMatrixOf(t, matrix)
+	assert.Equal(t, 100, condensed.CellCount)
+	assert.Len(t, tableOf(t, condensed, "validation", "totalFundingFee"), 10)
+	assert.Len(t, tableOf(t, condensed, "inSample", "liquidationExitCount")[9], 10)
 }
