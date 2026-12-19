@@ -11,8 +11,8 @@ func strategyScriptApiTools() []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
 		domains.NewApiToolDomain(
 			"trading_create_strategy_script",
-			"建立一支屬於你的策略腳本：名字、算式、產出形狀與旋鈕。刻度、根數與截止時間屬每次執行，不記在腳本上；"+
-				"**marketDataKind 建立即定、之後不得更換**；**usage** 畫在圖上看的建立成 chart、組策略／篩選／回測用 calculation（不給即是），之後要改用 trading_switch_strategy_script_usage。"+
+			"建立一支屬於你的策略腳本。刻度、根數與截止時間屬每次執行，不記在腳本上；"+
+				"**marketDataKind 建立即定、之後不得更換**；**usage** 畫在圖上看的建立成 chart、組策略／篩選／回測用 calculation，之後要改用 trading_switch_strategy_script_usage。"+
 				strategyScriptUsageNote+
 				contractKCandleScriptNote,
 			vo.RequestVerbSubmit, "/strategy-scripts",
@@ -52,7 +52,7 @@ func strategyScriptApiTools() []domains.ApiToolDomain {
 		),
 		domains.NewApiToolDomain(
 			"trading_publish_strategy_script",
-			"把一支你自己寫的策略腳本上架到市集，讓別人看得到、加入得了。從市集加入的副本不能再上架。",
+			"把一支你自己寫的策略腳本上架到市集。從市集加入的副本不能再上架。",
 			vo.RequestVerbSubmit, "/strategy-scripts/{id}/publication",
 			pathParameter("id", "要上架哪一支"),
 		),
@@ -70,7 +70,7 @@ func strategyScriptApiTools() []domains.ApiToolDomain {
 		),
 		domains.NewApiToolDomain(
 			"trading_adopt_strategy_script",
-			"加入市集上的一支策略腳本：交易服務**複製一份給你**，出現在 adopted 清單，可用於計算、回測、組策略與機器人。"+
+			"加入市集上的一支策略腳本：交易服務**複製一份給你**，出現在 adopted 清單。"+
 				"副本看不到算式、改不動、不能再上架，作者後續改寫／下架／刪除都**不會影響它**；已有同名的策略腳本（包括再加入同一支）時會被拒絕；不要了用 trading_delete_strategy_script 刪。"+
 				"**副本帶著加入當下那一支的用途（usage）**，之後作者切換用途不影響副本，可用 trading_switch_strategy_script_usage 切換。",
 			vo.RequestVerbSubmit, "/marketplace/strategy-scripts/{id}/adoption",
@@ -193,11 +193,11 @@ const multiIntervalReplayNote = "\n\n**信號來源可以各用不同的彙總�
 
 // shortTermReplayNote lives canonically on trading_backtest_strategy_script.
 const shortTermReplayNote = "\n\n**短線與樣本外**：研發短線策略時 **fillTiming 用 nextOpen**（close 必然偏樂觀；nextOpen 最後一根不成交）。" +
-	"給 validationStartTime 切分調參段（inSample）與驗證段（validation），各自空手重演；**只拿 inSample 調參數，只拿 validation 判斷這支策略好不好**。" +
+	"給 validationStartTime 分出 inSample 與 validation 兩段；**只拿 inSample 調參數，只拿 validation 判斷這支策略好不好**。" +
 	"成績單含五項短線指標：profitFactor（一筆都沒虧時是 null）、expectancy、averageHoldingSeconds、maximumConsecutiveLossCount、costToGrossProfitRatio（價差本身沒賺時是 null；不含合約資金費用）；期末未平倉不計入。" +
 	"**筆數、勝率請讀成績單，不要數交易明細**（成績單已精簡，見 trading_get_backtest_run）。" +
 	"\n\n**風險調整後報酬**：成績單含 sharpeRatio（夏普比率）、sortinoRatio（索提諾比率，只把下跌的日子當風險）、calmarRatio（卡瑪比率＝年化報酬率÷最大回撤），" +
-	"以**日終權益的每日報酬**計算，**台股一年 252 天、加密貨幣 365 天**年化（合約一律 365），**無風險利率 0**；越高越好，負值是虧錢。" +
+	"以**日終權益的每日報酬**計算，**台股一年 252 天、加密貨幣 365 天**年化（合約一律 365），**無風險利率 0**。" +
 	"**null 是不適用、不是 0**，向使用者要說「不適用」、不要說 0：每日報酬少於兩個時三格都是 null；沒有起伏時夏普 null、一天都沒跌時索提諾 null、沒有回撤時卡瑪 null。" +
 	"**期間很短時年化數字不可靠**；**比較策略請用 validation 的這三格**。" +
 	"\n\n**買進持有對照**：buyAndHoldTotalReturnRate、buyAndHoldMaximumDrawdown 是同標的同期間在第一個成交時刻**全押做多、抱到最後**的總報酬率與最大回撤" +
@@ -226,7 +226,7 @@ func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain 
 			"trading_get_backtest_run",
 			"看一筆回測輪次走到哪：status 五選一——queued（排隊中，前面還有在跑的，會自動開始）、running（進行中，progressPercent 說走到幾成）、"+
 				"succeeded（完成，result 是成績單）、failed（failureReason 說為什麼）、cancelled（已取消）。回覆也帶要跑什麼：kind、symbol、interval、startTime、endTime、subjectName。"+
-				"\n\n**可以順便等一下**：給 waitSeconds（最多 60），輪次在那之前結束就立刻回，沒結束就回當時的狀態與進度——不必每隔幾秒戳一次。"+
+				"\n\n**可以順便等一下**：給 waitSeconds（最多 60），不必每隔幾秒戳一次。"+
 				"\n\n**failureReason 照原話說**：「超過時間上限」是回測太長、「被重新啟動打斷」是交易服務換了一台，兩者都不是腳本壞了，不要猜成腳本有錯；腳本真的出錯時寫的是那一句錯誤。"+
 				"\n\n**成績單（result）交到你手上之前會先精簡**：資金曲線超過兩百點時平均取兩百點（頭尾都在），並多一個 equityCurvePointTotalCount 說原本幾點；"+
 				"交易明細超過一百筆時只列最近一百筆，並多一個 closedTradeTotalCount 說總共幾筆；inSample 與 validation 各自照做。**成績單的每一個數字都沒有動**——筆數、勝率請讀成績單，不要數交易明細。"+
@@ -254,8 +254,7 @@ func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain 
 				"每一筆帶 status、要跑什麼（kind、symbol、interval、startTime、endTime、subjectName）、submittedAt，以及完成後才有的 totalReturnRate、maximumDrawdown、tradeCount；失敗的帶 failureReason。"+
 				"參數掃描那一列帶 parameterSweep（掃了哪些軸、共幾格），**沒有** totalReturnRate、maximumDrawdown、tradeCount 三個數字。"+
 				"滾動驗證列另帶 walkForwardValidation（窗格數與效率），先看它。"+
-				"\n\n使用者問「昨天那幾次回測」「上次跑的結果」時用這一件找，**不要憑記憶重跑**。要看完整成績單再拿 id 用 trading_get_backtest_run。"+
-				"\n\n可以只看某一種 status、只看某一支策略腳本（strategyScriptId）或某一份交易策略（tradingStrategyId）的；limit 不給即預設 20、最多 200。",
+				"\n\n使用者問起過去的回測時用這一件找，**不要憑記憶重跑**。要看完整成績單再拿 id 用 trading_get_backtest_run。limit 預設 20、最多 200。",
 			vo.RequestVerbRead, "/backtest-runs",
 			queryParameter("status", vo.ToolParameterKindString,
 				"只看這一種狀態：queued／running／succeeded／failed／cancelled。不給即全部", false),
@@ -277,7 +276,7 @@ func backtestApiTools() []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
 		domains.NewApiToolDomain(
 			"trading_backtest_strategy_script",
-			"拿**一支策略腳本**重演一段已經發生過的現貨行情（strategyScriptId 與 script 二擇一；一律以 signal 執行，無須 resultType）。"+
+			"拿**一支策略腳本**重演一段已經發生過的現貨行情（一律以 signal 執行，無須 resultType）。"+
 				"\n\n讀成績單務必看交易筆數（避免幾乎沒交易被誤認很穩）與 **stopLossExitCount**（每一筆交易自己也帶著 exitReason）。"+
 				costedReportCardNote+
 				spotOnlyReplayNote+
@@ -335,7 +334,7 @@ func contractBacktestApiTools() []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
 		domains.NewApiToolDomain(
 			"trading_backtest_contract_strategy_script",
-			"拿**一支吃合約行情的策略腳本**在**合約帳戶**上重演永續合約行情（吃 K 線的會被拒絕，那一支要用 trading_backtest_strategy_script；算式收 []indicator.ContractKCandle、回 indicator.Signal）。"+
+			"拿**一支吃合約行情的策略腳本**在**合約帳戶**上重演永續合約行情（吃 K 線的會被拒絕，那一支要用 trading_backtest_strategy_script）。"+
 				contractTradingModeNote+
 				contractAccountReplayNote+
 				orderFlowReachNote+

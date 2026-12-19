@@ -44,7 +44,7 @@ func tradeJournalApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain
 			"記一筆使用者手動下的永續合約交易（不下單）；回覆帶編號、開倉均價、計畫風險與記下的時間。"+
 				"開倉價須為使用者說的實際價（機器人參考價不是開倉價，沒說先問）；"+
 				"**同一標的、同一方向已有持倉中會被拒絕**（改用 trading_add_contract_trade_fill 加倉）；多筆請依序一筆一筆送，中途被拒就停下。"+
-				tradeJournalAmbiguousSymbolNote+"一律歸屬目前授權使用者，沒有欄位可以指定擁有者。",
+				tradeJournalAmbiguousSymbolNote+"沒有欄位可以指定擁有者。",
 			vo.RequestVerbSubmit, "/contract-trade-records",
 			[]vo.ToolParameterVo{
 				bodyParameter("symbol", vo.ToolParameterKindString, "合約標的（如 BTCUSDT）", true),
@@ -124,7 +124,7 @@ func tradeJournalApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain
 		),
 		domains.NewApiToolDomain(
 			"trading_get_contract_trade",
-			"查看單筆合約交易（開平倉、均價、計畫、附註、檢討、損益、R 倍數、資金費用、最大不利／有利、滑點）。無法計算／估算項目照原話帶回、**不要說成 0**；別人的回找不到。",
+			"查看單筆合約交易（開平倉、損益、R 倍數、資金費用等）。無法計算／估算項目照原話帶回、**不要說成 0**；別人的回找不到。",
 			vo.RequestVerbRead, "/contract-trade-records/{id}",
 			contractTradeIdentifierParameter(),
 		),

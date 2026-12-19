@@ -67,7 +67,7 @@ const strategyBotTradingDirectionNote = "\n\n**交易方向**：只有做多 →
 const strategyBotNotificationNote = "\n\n**結論通知只管寄不寄那一則輪次訊息**：關買賣通知時照樣擋掉之後重複的結論、**開著自動下單時照樣下單**。非持有轉持有（或剛啟動首輪為持有）寄一次「回到持有」，連續持有不再寄（衝突不算持有、也不打斷連續持有；「回到持有」**沒有建議部位、不觸發自動下單**）；三關照跑（啟停動靜照寄）；改通知須已停止。"
 
 // strategyBotCapitalAllocationNote lives canonically on trading_create_strategy_bot.
-const strategyBotCapitalAllocationNote = "\n\n**資金分配**：capital 為總金額（合約為保證金、非名目），各標的分到的資金＝capital × 分配比例 ÷ 100，沒用到的份額**不借給**別的標的（總 1000、60/40 即各分 600/400，所有標的開滿不超總金額）。不給 capitalAllocations 即平均分配（無條件捨去至兩位小數，如 3 標的各 33.33%、7 標的各 14.28%）；標的越多各分越少，不足會提示「這個標的分到的資金不足」（調大總金額或改倉位大小）。合約開自動下單時**每一個監聽標的都會真的在使用者的幣安帳戶上開倉平倉**，按分得額度執行。"
+const strategyBotCapitalAllocationNote = "\n\n**資金分配**：capital 為總金額（合約為保證金、非名目），各標的分到的資金＝capital × 分配比例 ÷ 100，沒用到的份額**不借給**別的標的。不給 capitalAllocations 即平均分配（無條件捨去至兩位小數，如 3 標的各 33.33%、7 標的各 14.28%）；不足會提示「這個標的分到的資金不足」（調大總金額或改倉位大小）。合約開自動下單時**每一個監聽標的都會真的在使用者的幣安帳戶上開倉平倉**。"
 
 // contractAutoOrderResultNote lives canonically on trading_list_strategy_bot_runs.
 const contractAutoOrderResultNote = "\n\n**合約機器人排了自動下單的那一輪帶 autoOrder（下單結果）**：status 為 pending 等待下單、filled 全部完成、partiallyDone 部分完成、unfilled **沒有成交**（進場單送出了卻一點都沒成交、已撤單，沒有開倉也沒有平倉——不是失敗）、notPlaced 沒有下單、abandoned 送出前就放棄；含 reason、action、平倉／開倉價量、stopLossPrice／takeProfitPrice、protectionMissing。開倉輪另帶 referencePrice 參考價、entryLimitPrice 進場限價、entrySlippageTolerancePercentage 當時用的容忍度、requestedQuantity 要求數量、entryExecutedQuantity 已成交數量、entrySlippagePercentage 相對參考價的滑價百分比——**正數表示對使用者不利**；entryStatus 為 working 等待成交（最多等一個觸發間隔）、filled、partiallyFilled 部分成交（其餘已撤單）、unfilled 沒有成交（已撤單）。**這個功能上線前的紀錄也沒有**。"
@@ -111,7 +111,7 @@ func strategyBotApiTools(longRequestWaitLimit time.Duration) []domains.ApiToolDo
 			"改一台你自己的策略機器人。**這是整份改寫**（沒帶到的會變空）；**只有已停止的機器人改得動**：在跑的會被拒絕，先用 trading_stop_strategy_bot 停掉再改。"+
 				"\n\n**例外有五樣，不給就是保留原本的**：marketDataKind（換成另一種會被拒絕）、autoOrderEntrySlippageTolerancePercentage（進場滑價容忍度，不給不會變成 0，也不會回到 0.1）、tradingDirections（交易方向，不給不會回到多空反手）、notifications（結論通知，沒給的那幾個維持原本的）、自動下單（無此欄，改完維持原本的開或關；**自動下單開著的合約機器人，這個外掛改不了它的交易方向**，reason 為 tradingDirectionAutoOrderOn，請到網頁上那台機器人的詳細頁關閉，**不要重送同一份**）。"+
 				"合約 positionPlan 為整組改寫（沒帶 leverage 回 1 倍），**positionPlan 整組改寫的唯一例外是 capitalAllocations——不給時不會變成空的**：監聽標的與原本完全相同（順序不論）就**保留原本的分配比例**（只改名字、間隔或其他部位規劃時不必重帶）；**只要多了或少了任何一個標的，就重新平均分配**（使用者自己調過的分配會不見，加減標的前先跟使用者說清楚，或把新的分配比例一起送）。"+
-				"\n\n**symbols 是修改後的完整清單**（只改他項也要把原本的標的照抄回去，漏列即移除）；移除被拒時整次修改什麼都不改：watchedSymbolHoldsPosition（還有機器人持倉，要先讓它空手才能移除）或 watchedSymbolAutoOrderOutstanding（還有沒做完的自動下單，要等它做完才能移除），**不要重送同一份**。"+
+				"\n\n**symbols 是修改後的完整清單**（只改他項也要把原本的標的照抄回去）；移除被拒時整次修改什麼都不改：watchedSymbolHoldsPosition（還有機器人持倉，要先讓它空手才能移除）或 watchedSymbolAutoOrderOutstanding（還有沒做完的自動下單，要等它做完才能移除），**不要重送同一份**。"+
 				"\n\n合約部位計算、交易方向語意、結論通知、資金分配與自動下單／金鑰網頁限定規則詳見 trading_create_strategy_bot 與系統說明。"+
 				botOrderFlowPointerNote+
 				strategyBotReplyPointerNote,
@@ -143,7 +143,7 @@ func strategyBotApiTools(longRequestWaitLimit time.Duration) []domains.ApiToolDo
 		domains.NewApiToolDomain(
 			"trading_list_strategy_bot_runs",
 			"看策略機器人的執行紀錄。**每一筆紀錄帶著 symbol**；輪次編號（runNumber）在同一台機器人的各標的之間不重複；每個標的各記得最近 50 輪，被移除的標的過去的紀錄仍在。"+
-				"超過 50 筆時外掛僅回傳最新 50 筆並包成 {\"runs\":[...],\"totalCount\":N,\"returnedCount\":50,\"truncated\":true,\"hint\":...}；看特定標的請給 symbol。"+
+				"超過 50 筆時外掛僅回傳最新 50 筆並包成 {\"runs\":[...],\"totalCount\":N,\"returnedCount\":50,\"truncated\":true,\"hint\":...}。"+
 				contractStrategyBotRunDetailsNote+contractAutoOrderResultNote+contractStrategyBotSkippedRoundNote,
 			vo.RequestVerbRead, "/strategy-bots/{id}/runs",
 			pathParameter("id", "要看哪一台"),

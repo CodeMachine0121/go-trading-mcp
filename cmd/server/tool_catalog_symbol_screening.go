@@ -11,7 +11,7 @@ import (
 const administratorOnlyNote = "\n\n**只有管理員能用**：非管理員被拒（「這是管理員功能」）照原話轉達、不要重試（見系統說明）。"
 
 const symbolScreeningVerdictNote = "\n\n**結果讀法**：candidates 依推薦序排列（recommendationRank 1 是最值得考慮的）。status：passed（通過）、rejected（淘汰，stage 為 basicCondition 或 portability，reason 照原話說）、unfinished（無法完成，非標的不好）、cancelled、waiting／processing。" +
-	"findings 含 historyDays、averageDailyQuoteVolume、segments、returnWithoutBestSegment；有現有組合時通過標的另有 contribution（**gapReductionDays 是加入後現有組合最長空窗縮短了幾天**、inMarketShare、overlapShare）。**通過只代表經得起分段檢查，不是買賣建議**（回覆時務必帶到）。"
+	"findings 含 historyDays 等分段檢查數字；有現有組合時通過標的另有 contribution（**gapReductionDays 是加入後現有組合最長空窗縮短了幾天**、inMarketShare、overlapShare）。**通過只代表經得起分段檢查，不是買賣建議**（回覆時務必帶到）。"
 
 func symbolScreeningProfileWriteParameters() []vo.ToolParameterVo {
 	return []vo.ToolParameterVo{
@@ -81,7 +81,7 @@ func symbolScreeningApiTools(replayWaitLimit time.Duration) []domains.ApiToolDom
 		),
 		domains.NewApiToolDomain(
 			"trading_get_symbol_screening_run",
-			"看標的篩選進度與結果（queued／running／succeeded／failed／cancelled；failureReason 照原話說，超過時間上限或重啟打斷非策略壞了）。可帶 waitSeconds（最多 60）順便等；不是自己的回「找不到」。"+
+			"看標的篩選進度與結果（queued／running／succeeded／failed／cancelled；failureReason 照原話說，超過時間上限或重啟打斷非策略壞了）。不是自己的回「找不到」。"+
 				symbolScreeningVerdictNote+administratorOnlyNote,
 			vo.RequestVerbRead, "/symbol-screening-runs/{id}",
 			pathParameter("id", "標的篩選 ID"),
