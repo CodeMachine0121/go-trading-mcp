@@ -103,7 +103,7 @@ func backtestParameters() []vo.ToolParameterVo {
 		bodyParameter("fillTiming", vo.ToolParameterKindString,
 			"信號成交時點：close（預設，當根收盤價）或 nextOpen（下根開盤價；最後一根不成交；進場當根起判止損止盈）。**研發短線策略請用 nextOpen**。其他值拒絕", false),
 		bodyParameter("validationStartTime", vo.ToolParameterKindString,
-			"驗證起點（RFC3339 UTC）：切分為調參段（inSample）與驗證段（validation），各自空手重演。**只拿調參段調參數，只拿驗證段判斷好壞**。須落於期間內且兩段各至少一格；不給則只有整段", false),
+			"驗證起點（RFC3339 UTC）：切分為調參段（inSample）與驗證段（validation），各自空手重演。須落於期間內且兩段各至少一格；不給則只有整段", false),
 		bodyParameter("initialCapital", vo.ToolParameterKindString, "起始資金（字串精確小數）", true),
 		bodyParameter("positionSizingMode", vo.ToolParameterKindString,
 			"每次進場押多少的方式；押全部時不必給 positionSizingValue", false),
@@ -124,6 +124,7 @@ func backtestParameters() []vo.ToolParameterVo {
 			"每次成交不利滑點百分點（0.05 即 0.05%，買貴賣便宜；信號／止損／止盈皆算、合約的強平不算）。"+
 				"**不給就是完全不計**，成績偏樂觀且偏差與交易次數成正比；負值或 >100 拒絕（正好 100 可以）", false),
 		bodyParameter("parameterSweep", vo.ToolParameterKindObject, parameterSweepNote, false),
+		bodyParameter("walkForwardValidation", vo.ToolParameterKindObject, walkForwardValidationNote, false),
 	}
 }
 
@@ -183,7 +184,7 @@ func systemApiTools() []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
 		domains.NewApiToolDomain(
 			"trading_health",
-			"確認交易服務活著。它只檢查行程還在，不檢查任何業務功能——資料庫壞掉時它照樣回答活著。",
+			"確認交易服務活著。它只檢查行程還在，不檢查任何業務功能。",
 			vo.RequestVerbRead, "/health",
 		),
 	}

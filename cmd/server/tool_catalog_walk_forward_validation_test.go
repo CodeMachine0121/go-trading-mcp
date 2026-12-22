@@ -1,0 +1,77 @@
+package main
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const aWalkForwardValidation = `{"tuningStretchDays":180,"validationStretchDays":30,"selectionMetric":"maximumDrawdown"}`
+
+func TestEveryReplayCanSendAWalkForwardValidation(t *testing.T) {
+	for _, abilityName := range replayAbilityNames {
+		t.Run(abilityName, func(t *testing.T) {
+			box, isDeclared := boxNamed(abilityNamed(t, abilityName), "walkForwardValidation")
+			require.True(t, isDeclared)
+			assert.False(t, box.IsRequired)
+			assert.Equal(t, string(vo.ToolParameterKindObject), box.Kind)
+			assert.Contains(t, box.Description, "trading_get_backtest_run")
+
+			walking, walkingError := apiToolNamed(t, abilityName).BuildRequest(replayArgumentsWith(map[string]json.RawMessage{
+				"parameterSweep":        json.RawMessage(aTwoAxisSweep),
+				"walkForwardValidation": json.RawMessage(aWalkForwardValidation),
+			}))
+
+			require.NoError(t, walkingError)
+			sent := map[string]json.RawMessage{}
+			require.NoError(t, json.Unmarshal(walking.Body, &sent))
+			assert.JSONEq(t, aWalkForwardValidation, string(sent["walkForwardValidation"]))
+			assert.JSONEq(t, aTwoAxisSweep, string(sent["parameterSweep"]))
+		})
+	}
+}
+
+func TestLookingAtABacktestRunTeachesWalkForwardValidation(t *testing.T) {
+	description := apiToolNamed(t, "trading_get_backtest_run").ToDefinitionDto().Description
+
+	for _, taught := range []string{
+		"須搭 parameterSweep", "不可給 validationStartTime",
+		"tuningStretchDays", "validationStretchDays", "totalReturnRate", "maximumDrawdown", "winRate",
+		"最多 24 窗格", "窗格數 × 格數不超過掃描上限", "沒說兩段長度就先問",
+		"**回覆先講** walkForwardEfficiency 與 combinedValidationReturnRate", "「無法計算」照實說",
+	} {
+		assert.Contains(t, description, taught)
+	}
+
+	listing := apiToolNamed(t, "trading_list_backtest_runs").ToDefinitionDto().Description
+	assert.Contains(t, listing, "滾動驗證列另帶 walkForwardValidation")
+}
+
+func TestARefusedWalkForwardValidationReachesTheAssistantInTheTradingServicesOwnWords(t *testing.T) {
+	refusal := `{"message":"walk-forward validation invalid: 滾動驗證最多 24 個窗格，這次是 25 個"}`
+
+	for _, abilityName := range replayAbilityNames {
+		relayed := apiToolNamed(t, abilityName).Relayed(vo.TradingServiceResponseVo{
+			Outcome: vo.TradingServiceRefused, Content: refusal,
+		})
+
+		assert.Equal(t, refusal, relayed.Content, abilityName)
+	}
+}
+
+func TestAnAcceptedWalkForwardValidationRunReachesTheAssistantAsTheTradingServiceAnswered(t *testing.T) {
+	accepted := `{"id":41,"kind":"spotScript","status":"queued","parameterSweep":{"axes":[{"label":"回測止損距離","values":["1","2"]}],"cellCount":2},` +
+		`"walkForwardValidation":{"tuningStretchDays":180,"validationStretchDays":30,"selectionMetric":"totalReturnRate","windowCount":6,` +
+		`"walkForwardEfficiency":null,"combinedValidationReturnRate":null}}`
+
+	for _, abilityName := range replayAbilityNames {
+		relayed := apiToolNamed(t, abilityName).Relayed(vo.TradingServiceResponseVo{
+			Outcome: vo.TradingServiceSucceeded, Content: accepted,
+		})
+
+		assert.Equal(t, accepted, relayed.Content, abilityName)
+	}
+}

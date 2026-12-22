@@ -116,7 +116,7 @@ func spotTradeJournalApiTools(replayWaitLimit time.Duration) []domains.ApiToolDo
 		),
 		domains.NewApiToolDomain(
 			"trading_get_spot_trade",
-			"查看單筆現貨交易（買賣、計畫、附註、檢討、淨損益、報酬率、R 倍數、最大不利／有利、估算浮動損益、滑點；**現貨沒有資金費用與強平價**）。無法計算項目**不要說成 0**；別人的回找不到。",
+			"查看單筆現貨交易（買賣、淨損益、報酬率、R 倍數、估算浮動損益等；**現貨沒有資金費用與強平價**）。無法計算項目**不要說成 0**；別人的回找不到。",
 			vo.RequestVerbRead, "/spot-trade-records/{id}",
 			spotTradeIdentifierParameter(),
 		),
