@@ -79,6 +79,57 @@ func TestOnlyTheMostRecentTradesAreKeptAndTheTotalIsSaid(t *testing.T) {
 	assert.Nil(t, condensed.EquityCurvePointTotalCount)
 }
 
+// recordsNumbered is a list of that many deposits or purchases, each carrying its number and
+// an exact decimal that a decoded figure would lose.
+func recordsNumbered(count int) []string {
+	records := make([]string, 0, count)
+	for number := 1; number <= count; number++ {
+		records = append(records, fmt.Sprintf(`{"number":%d,"amount":"5000.123456789012345678901"}`, number))
+	}
+
+	return records
+}
+
+func TestOnlyTheMostRecentDepositsAndPurchasesAreKeptAndTheTotalIsSaid(t *testing.T) {
+	testCases := []struct {
+		name             string
+		depositCount     int
+		orderCount       int
+		firstKeptDeposit int
+		firstKeptOrder   int
+		addedTotals      map[string]string
+	}{
+		{name: "many purchases and few deposits", depositCount: 60, orderCount: 130,
+			firstKeptDeposit: 1, firstKeptOrder: 31, addedTotals: map[string]string{"orderTotalCount": "130"}},
+		{name: "exactly as many purchases as are kept", depositCount: 1, orderCount: 100,
+			firstKeptDeposit: 1, firstKeptOrder: 1, addedTotals: map[string]string{}},
+		{name: "many deposits", depositCount: 130, orderCount: 0,
+			firstKeptDeposit: 31, firstKeptOrder: 1, addedTotals: map[string]string{"depositTotalCount": "130"}},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			deposits, orders := recordsNumbered(testCase.depositCount), recordsNumbered(testCase.orderCount)
+			detail := struct {
+				Result map[string]json.RawMessage `json:"result"`
+			}{}
+			require.NoError(t, json.Unmarshal([]byte(domains.NewReplayResultDomain(
+				`{"id":40,"status":"succeeded","result":{"twr":0.1425,"deposits":[`+strings.Join(deposits, ",")+
+					`],"orders":[`+strings.Join(orders, ",")+`]}}`).ToCondensedContent()), &detail))
+
+			assert.Equal(t, `[`+strings.Join(deposits[testCase.firstKeptDeposit-1:], ",")+`]`, string(detail.Result["deposits"]))
+			assert.Equal(t, `[`+strings.Join(orders[testCase.firstKeptOrder-1:], ",")+`]`, string(detail.Result["orders"]))
+			addedTotals := map[string]string{}
+			for _, totalName := range []string{"depositTotalCount", "orderTotalCount", "closedTradeTotalCount"} {
+				if total, isSaid := detail.Result[totalName]; isSaid {
+					addedTotals[totalName] = string(total)
+				}
+			}
+			assert.Equal(t, testCase.addedTotals, addedTotals)
+		})
+	}
+}
+
 func TestTheInSampleAndValidationPartsAreCondensedByTheSameRules(t *testing.T) {
 	condensed := condensedOf(t, aReplayResultWith(10, 1,
 		`,"inSample":`+aReplayResultWith(50, 1, "")+`,"validation":`+aReplayResultWith(1000, 120, "")))

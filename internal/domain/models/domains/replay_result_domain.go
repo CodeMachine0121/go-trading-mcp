@@ -11,20 +11,31 @@ const (
 	// handed at most. Two hundred still draws the shape of a curve; fifty thousand
 	// fill the room the assistant has for reading the report card.
 	condensedEquityCurvePointLimit = 200
-	// condensedClosedTradeLimit is how many of the most recent trades an assistant is
-	// handed at most.
-	condensedClosedTradeLimit = 100
+	// condensedRecordLimit is how many of the most recent trades, deposits or purchases
+	// an assistant is handed at most.
+	condensedRecordLimit = 100
 )
+
+// condensedRecordLists are the lists that gain a line each time something happens in a
+// replay, oldest first, and where the result says how long each one was.
+var condensedRecordLists = []struct {
+	name           string
+	totalCountName string
+}{
+	{name: "closedTrades", totalCountName: "closedTradeTotalCount"},
+	{name: "deposits", totalCountName: "depositTotalCount"},
+	{name: "orders", totalCountName: "orderTotalCount"},
+}
 
 // ReplayResultDomain is one replay result as the trading service answered it, and the
 // one thing this connector does to it before an assistant reads it: make a long replay
 // small enough to read.
 //
-// Only the two lists that grow with the length of the replay are touched — the equity
+// Only the lists that grow with the length of the replay are touched — the equity
 // curve is sampled evenly, first and last point always kept, and only the most recent
-// trades are kept — and wherever either was shortened, the result says how long it
-// was. The in-sample and validation parts are replay results of their own and are
-// condensed by the same rules. **Nothing else is touched**: the report card is copied
+// trades, deposits and purchases are kept — and wherever one was shortened, the result
+// says how long it was. The in-sample and validation parts are replay results of their
+// own and are condensed by the same rules. **Nothing else is touched**: the report card is copied
 // through as the trading service wrote it, figure for figure, because this connector
 // explains and relays; it does not reinterpret.
 //
@@ -81,11 +92,12 @@ func (replayResultDomain ReplayResultDomain) condense(raw []byte) ([]byte, bool)
 		fields["equityCurvePointTotalCount"] = json.RawMessage(strconv.Itoa(len(equityPoints)))
 	}
 
-	closedTrades := []json.RawMessage{}
-	if json.Unmarshal(fields["closedTrades"], &closedTrades) == nil &&
-		len(closedTrades) > condensedClosedTradeLimit {
-		shortenedLists["closedTrades"] = closedTrades[len(closedTrades)-condensedClosedTradeLimit:]
-		fields["closedTradeTotalCount"] = json.RawMessage(strconv.Itoa(len(closedTrades)))
+	for _, recordList := range condensedRecordLists {
+		records := []json.RawMessage{}
+		if json.Unmarshal(fields[recordList.name], &records) == nil && len(records) > condensedRecordLimit {
+			shortenedLists[recordList.name] = records[len(records)-condensedRecordLimit:]
+			fields[recordList.totalCountName] = json.RawMessage(strconv.Itoa(len(records)))
+		}
 	}
 
 	for listName, keptElements := range shortenedLists {

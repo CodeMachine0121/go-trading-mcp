@@ -131,7 +131,8 @@ func TestBothContractReplaysOfferTheThreeTradingModes(t *testing.T) {
 }
 
 // Both contract replays read the account rules out of one list, and that list is the
-// spot one extended — word for word — with the leverage and the slippage.
+// spot one — word for word — without what only spot can do, and with the leverage and the
+// trading mode. The symbol and the starting capital are its own, because it demands them.
 func TestBothContractReplaysShareOneListExtendingTheSpotOne(t *testing.T) {
 	scriptReplay := abilityNamed(t, "trading_backtest_contract_strategy_script")
 	strategyReplay := abilityNamed(t, "trading_backtest_contract_trading_strategy")
@@ -146,8 +147,12 @@ func TestBothContractReplaysShareOneListExtendingTheSpotOne(t *testing.T) {
 		assert.Equal(t, strategyReplayBox, scriptReplayBox)
 	}
 
+	notShared := map[string]bool{"id": true, "symbol": true, "initialCapital": true}
+	for _, spotOnlyBox := range spotOnlyReplayBoxes {
+		notShared[spotOnlyBox] = true
+	}
 	for _, spotBox := range spotReplay.Parameters {
-		if spotBox.Name == "id" {
+		if notShared[spotBox.Name] {
 			continue
 		}
 		contractBox, isDeclared := boxNamed(strategyReplay, spotBox.Name)

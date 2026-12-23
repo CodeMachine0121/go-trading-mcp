@@ -76,7 +76,7 @@ func strategyScriptUsageParameter(whenLeftOut string, isRequired bool) vo.ToolPa
 }
 
 // backtestParameters are the account rules a replay trades by. Shared by replaying a
-// strategy script and replaying a trading strategy.
+// strategy script and replaying a trading strategy, spot and contract alike.
 //
 // The test for belonging here is one question: **does that endpoint actually use it?**
 // The two exit distances do — both replays read them, because a trading strategy has
@@ -87,17 +87,18 @@ func strategyScriptUsageParameter(whenLeftOut string, isRequired bool) vo.ToolPa
 // replay has one set of rules and lends nothing, so there is nothing to ask. The
 // contract replays extend this list with their own boxes (contractBacktestParameters),
 // the way contract candles are their own line rather than a flag on spot ones — a box
-// here would put a choice back on the two replays that cannot honour it.
+// here would put a choice back on the two replays that cannot honour it. The spot ones
+// extend it too (spotBacktestParameters): only they accumulate or replay a portfolio,
+// which is also why the symbol and the starting capital are not here — a contract
+// replay always needs both, and a spot one does not.
 func backtestParameters() []vo.ToolParameterVo {
 	return []vo.ToolParameterVo{
-		bodyParameter("symbol", vo.ToolParameterKindString, "交易標的", true),
 		bodyParameter("startTime", vo.ToolParameterKindString, "起點", true),
 		bodyParameter("endTime", vo.ToolParameterKindString, "終點", true),
 		bodyParameter("fillTiming", vo.ToolParameterKindString,
 			"close（預設，當根收盤價）或 nextOpen（下根開盤價，最後一根不成交）。研發短線策略請用 nextOpen", false),
 		bodyParameter("validationStartTime", vo.ToolParameterKindString,
 			"切成調參段（inSample）與驗證段（validation）的時刻，兩段各自空手重演；不給則只有整段", false),
-		bodyParameter("initialCapital", vo.ToolParameterKindString, "起始資金", true),
 		bodyParameter("positionSizingMode", vo.ToolParameterKindString,
 			"allIn（預設）／percentage／fixedAmount", false),
 		bodyParameter("positionSizingValue", vo.ToolParameterKindString,

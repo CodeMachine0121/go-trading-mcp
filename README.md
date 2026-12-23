@@ -294,7 +294,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
   （`longShort`／`longOnly`／`shortOnly`，留白即多空反手）。
 - **`trading_backtest_contract_trading_strategy`**（`POST /trading-strategies/{id}/contract-backtests`）重演一份合約交易策略；
   條件與合約腳本重演同一份，**`tradingMode` 也由這一次說**（交易策略不再帶交易模式，留白即多空反手）。
-- 兩件共用一份條件清單（現貨那一份的延伸）與一段合約帳戶說明（寫在 `trading_backtest_contract_strategy_script`，另一件指過去）：逐倉、強平看標記價格、
+- 兩件共用一份條件清單（與現貨共用的那一份，加上自己必填的 `symbol` 與 `initialCapital`）與一段合約帳戶說明（寫在 `trading_backtest_contract_strategy_script`，另一件指過去）：逐倉、強平看標記價格、
   資金費率一律計入、分級只有今天那一組，以及怎麼讀強平、資金費用、多空分開的勝率、被擋下的開倉。
 - 建立／修改交易策略多了 `marketDataKind`（建立後不得更換、修改不給即保留）。**交易策略沒有 `tradingMode`**——
   交易服務送來即整份拒絕，所以兩件寫入都不宣告這一格（見〈交易方向與結論通知〉）。
@@ -335,9 +335,9 @@ curl localhost:8090/health   # {"status":"Healthy"}
 - **`trading_get_backtest_run`**（`GET /backtest-runs/{id}`）：狀態（`queued`／`running`／`succeeded`／`failed`／`cancelled`）、進度、完成時的成績單、失敗時的原因。
   可帶 `waitSeconds`（最多 60）順便等：輪次提前結束就提前回。**它等比較久**（`TRADING_SERVICE_REPLAY_TIMEOUT_SECONDS`），
   而且**成績單交給助理前會先精簡**（`ReplayResultDomain`，精簡的是回覆裡的 `result`）：資金曲線超過 200 點時平均取 200 點（頭尾必留）並加
-  `equityCurvePointTotalCount`；交易明細超過 100 筆時只留最近 100 筆並加 `closedTradeTotalCount`；`inSample`／`validation` 各自照做。
+  `equityCurvePointTotalCount`；交易明細、定期入金（`deposits`）與買進紀錄（`orders`）超過 100 筆時各只留最近 100 筆，並加 `closedTradeTotalCount`、`depositTotalCount`、`orderTotalCount`；`inSample`／`validation` 各自照做。
   **成績單一個數字都不動**；還沒有成績單的輪次、被拒絕的回覆與看不懂的回覆原封轉交。
-- **`trading_list_backtest_runs`**（`GET /backtest-runs`）：新到舊，可依 `status`、`strategyScriptId`、`tradingStrategyId` 篩，`limit` 預設 20、最多 200，回覆帶 `totalCount`。
+- **`trading_list_backtest_runs`**（`GET /backtest-runs`）：新到舊，可依 `status`、`strategyScriptId`、`tradingStrategyId` 篩，`limit` 預設 20、最多 200，回覆帶 `totalCount`。每一列的 `executionMode` 原樣轉交，看得出哪幾筆是定期定額累積；投資組合的 `symbol` 是各標的以逗號相連。
 - **`trading_cancel_backtest_run`**（`POST /backtest-runs/{id}/cancel`）：只有排隊中與進行中能取消。
 
 說明裡的規矩：「超過時間上限」「被重新啟動打斷」照原因說、不猜成腳本壞了；使用者問以前跑過的用列表找、不重跑。
@@ -365,6 +365,19 @@ curl localhost:8090/health   # {"status":"Healthy"}
 `{selectionMetric, axes: [<軸名>], windowCount, windows: [{validationStartTime, validationEndTime, chosenValues, tuningSelectionFigure, validationTotalReturnRate, validationMaximumDrawdown, validationPositionOpenCount, remark?}], walkForwardEfficiency, combinedValidationReturnRate}`。
 **只重排、不算數字**：挑哪一格、合計與效率都是交易服務算好的，數字以原始 JSON 片段複製；`null` 的總結數字寫成「無法計算」；沒挑到旋鈕值的窗格 `remark` 寫「沒有可選的旋鈕值」，驗證段重演失敗的窗格寫那句原話。
 不帶調參段成績單、整張驗證段成績單、交易明細與權益曲線。列表那一列另帶交易服務的 `walkForwardValidation`（窗格數、效率、合計報酬率），原樣轉交；說明要助理先看它、回覆先講兩個總結數字。
+
+#### 定期定額累積與投資組合
+
+只有兩件**現貨**重演（`trading_backtest_strategy_script`、`trading_backtest_trading_strategy`）收這五個選填設定，原樣轉達；合約重演不提供：
+
+- **定期定額累積**：`executionMode: "dcaAccumulation"`、`recurringDeposit`、`orderSizing`、`allowScaleIn`。
+- **投資組合**：`portfolio: {symbols, weights}`，可以單獨用，也可以和定期定額累積一起用。整次算一筆回測輪次。
+
+給了 `portfolio` 可以不給 `symbol`，定期定額累積不能給 `initialCapital`，所以現貨重演這兩格不再是必填；少了什麼由交易服務判，拒絕原話（含 `field`）轉給助理。
+沒說的設定不送、也不代填預設值。寫法集中寫在 `trading_get_backtest_run` 的說明裡，並要助理在使用者沒說金額或權重時**先問**。
+
+成績單的讀法由 `ReplayReadingHintDomain` 挑：有 `twr` 的是定期定額累積，有 `symbolResults` 的是投資組合，兩個都有就兩段都附。數字一個不動，
+只有太長的 `deposits` 與 `orders` 會精簡；每月結算、相關性矩陣與各標的成績不裁切。
 
 ## 可以開好幾份
 

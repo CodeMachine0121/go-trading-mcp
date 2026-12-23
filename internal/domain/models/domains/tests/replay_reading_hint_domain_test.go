@@ -52,10 +52,37 @@ func TestEachKindOfReplayResultCarriesItsOwnGuide(t *testing.T) {
 		notContains []string
 	}{
 		{
-			name:        "an ordinary spot report",
-			content:     `{"summary":{"excessReturn":0.1}}`,
-			contains:    []string{"先看 excessReturn", "只拿 validation 判斷好壞", "**null 是不適用，不是 0**"},
-			notContains: []string{"liquidationExitCount", "totalFundingFee", "blockedOpeningCount"},
+			name:     "an ordinary spot report",
+			content:  `{"summary":{"excessReturn":0.1}}`,
+			contains: []string{"先看 excessReturn", "只拿 validation 判斷好壞", "**null 是不適用，不是 0**"},
+			notContains: []string{"liquidationExitCount", "totalFundingFee", "blockedOpeningCount",
+				"twr", "symbolResults", "現金股利"},
+		},
+		{
+			name:    "a Smart DCA leads with the returns that leave deposits out",
+			content: `{"summary":{"totalReturnRate":0.1425},"twr":0.1425,"xirr":null,"dcaBaselineComparison":{}}`,
+			contains: []string{"**回覆先講 twr、xirr 與 dcaBaselineComparison**",
+				"不要拿 finalEquity 除以 totalDepositedCapital", "**null 是算不出來，不是 0**",
+				"costReductionPct", "excessShares", "forceDeployAtPeriodEnd",
+				"股票分割已還原", "**現金股利沒有還原**"},
+			notContains: []string{"symbolResults", "correlationMatrix", "stopLossExitCount"},
+		},
+		{
+			name:    "a portfolio is an ordinary report about several symbols",
+			content: `{"summary":{"excessReturn":0.1},"symbolResults":[{"symbol":"0050"}],"correlationMatrix":[[1]]}`,
+			contains: []string{"先看 excessReturn", "**null 是不適用，不是 0**",
+				"correlationMatrix 的列與欄照 portfolio.symbols 的順序", "各標的成績在 symbolResults", "totalTradeCount",
+				"股票分割已還原", "**現金股利沒有還原**"},
+			notContains: []string{"twr", "xirr", "dcaBaselineComparison"},
+		},
+		{
+			name:    "a portfolio of Smart DCA compares the first day symbol by symbol",
+			content: `{"summary":{"excessReturn":0.1},"twr":0.1,"dcaBaselineComparison":null,"symbolResults":[{"symbol":"0050"}]}`,
+			contains: []string{"**回覆先講 twr、xirr 與 dcaBaselineComparison**",
+				"correlationMatrix 的列與欄照 portfolio.symbols 的順序",
+				"合計的 dcaBaselineComparison 一定是 null", "請逐標的讀 symbolResults 裡的那一份",
+				"股票分割已還原", "**現金股利沒有還原**"},
+			notContains: []string{"stopLossExitCount"},
 		},
 		{
 			name:    "a contract report also explains its account",
