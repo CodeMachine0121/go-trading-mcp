@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
@@ -47,10 +48,16 @@ func TestEveryReplayStillSendsWhatItSentBefore(t *testing.T) {
 	for _, abilityName := range replayAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
 			ability := abilityNamed(t, abilityName)
-			for _, requiredName := range []string{"symbol", "startTime", "endTime", "initialCapital"} {
+			for _, requiredName := range []string{"startTime", "endTime"} {
 				box, isDeclared := boxNamed(ability, requiredName)
 				require.True(t, isDeclared, requiredName)
 				assert.True(t, box.IsRequired, requiredName)
+			}
+			// A spot replay may accumulate or replay a portfolio, so only a contract one always needs these.
+			for _, contractRequiredName := range []string{"symbol", "initialCapital"} {
+				box, isDeclared := boxNamed(ability, contractRequiredName)
+				require.True(t, isDeclared, contractRequiredName)
+				assert.Equal(t, strings.Contains(abilityName, "contract"), box.IsRequired, contractRequiredName)
 			}
 
 			request, buildError := apiToolNamed(t, abilityName).BuildRequest(replayArgumentsWith(nil))

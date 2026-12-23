@@ -134,7 +134,10 @@ func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain 
 			"看一筆回測輪次：status 為 queued（會自動開始）、running（看 progressPercent）、succeeded（result 是成績單）、failed 或 cancelled。給 waitSeconds 可以順便等。failureReason 照原話說：「超過時間上限」與「被重新啟動打斷」不是腳本壞了。\n\n"+
 				"**怎麼讀成績單寫在 result.readingHint，回覆使用者前先讀它。**\n\n"+
 				"**參數掃描 parameterSweep**（四件回測能力都收）：{\"axes\":[{\"field\":\"strategyScriptParameter\",\"strategyScriptParameterName\":\"emaPeriod\",\"from\":\"10\",\"to\":\"30\",\"step\":\"10\"},{\"field\":\"stopLossPercentage\",\"values\":[\"1\",\"2\"]}]}。field 可為 stopLossPercentage、takeProfitPercentage、entryCostPercentage、exitCostPercentage、strategyScriptParameter（交易策略另給 signalSourceLabel），leverage 與 slippagePercentage 只限合約。取值給 from／to／step 或 values。最多兩軸、預設 100 格，**送出前先算格數**。整次是一筆輪次，比單次久很多。\n\n"+
-				"**滾動驗證 walkForwardValidation**（須搭 parameterSweep、不可給 validationStartTime）：{\"tuningStretchDays\":180,\"validationStretchDays\":30,\"selectionMetric\":\"totalReturnRate\"}（或 maximumDrawdown、winRate）。每窗格在調參段挑一格，再跑緊接的驗證段；最多 24 窗格，窗格數 × 格數也受掃描上限限制。**沒說兩段長度就先問**。",
+				"**滾動驗證 walkForwardValidation**（須搭 parameterSweep、不可給 validationStartTime）：{\"tuningStretchDays\":180,\"validationStretchDays\":30,\"selectionMetric\":\"totalReturnRate\"}（或 maximumDrawdown、winRate）。每窗格在調參段挑一格，再跑緊接的驗證段；最多 24 窗格，窗格數 × 格數也受掃描上限限制。**沒說兩段長度就先問**。\n\n"+
+				"**定期定額累積**（只限現貨）：executionMode 給 dcaAccumulation。帳戶從零開始，每期第一個交易日入金，每個買入信號買一筆，**只買不賣**；當期沒花完的留作現金，不併入下期預算。必給 recurringDeposit：{\"amount\":\"10000\",\"interval\":\"monthly\",\"forceDeployDaysBeforeEnd\":2}（interval 也可 weekly；forceDeployDaysBeforeEnd 是在期末倒數第幾個交易日把剩餘預算買完，0 即不強制）與 orderSizing：{\"mode\":\"fixedAmount\",\"value\":\"5000\"} 或 {\"mode\":\"halfRemainingBudget\"}。fillTiming 這時預設 nextOpen。不收 initialCapital、positionSizingMode、止損與止盈。\n\n"+
+				"**投資組合 portfolio**（只限現貨，可搭定期定額累積）：{\"symbols\":[\"0050\",\"2330\"],\"weights\":[\"0.6\",\"0.4\"]}。最多 10 個同市場標的，權重合計 1；錢照權重分，不再平衡，整次一筆輪次。\n\n"+
+				"這兩種都不能搭 validationStartTime、parameterSweep 或 walkForwardValidation。**使用者沒說入金金額、每次買多少或權重時先問，不要自己填**。",
 			vo.RequestVerbRead, "/backtest-runs/{id}",
 			pathParameter("id", "四件重演能力回的那個輪次 id"),
 			queryParameter("waitSeconds", vo.ToolParameterKindInteger,
@@ -142,7 +145,7 @@ func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain 
 		).Waiting(replayWaitLimit).CondensingReplayResults(),
 		domains.NewApiToolDomain(
 			"trading_list_backtest_runs",
-			"列出自己的回測輪次，新到舊；回覆時說出 totalCount。使用者問起過去的回測時用這一件找，不要憑記憶重跑。參數掃描與滾動驗證的列沒有單一報酬率，改看 parameterSweep 與 walkForwardValidation。",
+			"列出自己的回測輪次，新到舊；回覆時說出 totalCount。使用者問起過去的回測時用這一件找，不要憑記憶重跑。參數掃描與滾動驗證的列沒有單一報酬率，改看 parameterSweep 與 walkForwardValidation。executionMode 為 dcaAccumulation 的是定期定額累積，報酬率已扣掉入金影響；投資組合的 symbol 是各標的以逗號相連。",
 			vo.RequestVerbRead, "/backtest-runs",
 			queryParameter("status", vo.ToolParameterKindString,
 				"queued／running／succeeded／failed／cancelled", false),
@@ -165,12 +168,13 @@ func backtestApiTools() []domains.ApiToolDomain {
 			"trading_backtest_strategy_script",
 			"拿**一支策略腳本**重演一段**現貨**行情。\n\n"+
 				"**立刻回輪次（id、status），不等算完**：把輪次編號說給使用者，用 trading_get_backtest_run 看結果；queued 會自動開始，不要重送。同時筆數滿了就等，或用 trading_cancel_backtest_run 取消一筆。\n\n"+
+				"也能跑**定期定額累積**（executionMode）與**投資組合**（portfolio），寫法見 trading_get_backtest_run。\n\n"+
 				"只買進與賣出平倉，沒有放空、槓桿或交易模式；要那些或吃合約行情時改用 trading_backtest_contract_strategy_script。每一格只看得到腳本宣告的最大回看根數，指標需要幾根就宣告多大。研發策略時給 validationStartTime：只拿調參段調參數，只拿驗證段判斷好壞。",
 			vo.RequestVerbSubmit, "/backtests",
 			append(append([]vo.ToolParameterVo{
 				bodyParameter("strategyScriptId", vo.ToolParameterKindInteger,
 					"既有的計算用策略腳本（與 script 擇一）", false),
-			}, backtestParameters()...),
+			}, spotBacktestParameters()...),
 				bodyParameter("aggregationInterval", vo.ToolParameterKindString,
 					"彙總刻度", false),
 				bodyParameter("script", vo.ToolParameterKindString,
@@ -183,17 +187,39 @@ func backtestApiTools() []domains.ApiToolDomain {
 		),
 		domains.NewApiToolDomain(
 			"trading_backtest_trading_strategy",
-			"拿**一份現貨交易策略**重演一段行情。立刻回輪次，不等算完，看結果與排隊規則同 trading_backtest_strategy_script。只重演現貨；放空、槓桿或合約交易策略用 trading_backtest_contract_trading_strategy。\n\n"+
+			"拿**一份現貨交易策略**重演一段行情。立刻回輪次，不等算完，看結果與排隊規則同 trading_backtest_strategy_script。只重演現貨，也能跑定期定額累積與投資組合；放空、槓桿或合約交易策略用 trading_backtest_contract_trading_strategy。\n\n"+
 				"各來源刻度不同時，以最細的為步調，較粗的只聽已走完的最後一根。",
 			vo.RequestVerbSubmit, "/trading-strategies/{id}/backtests",
 			append([]vo.ToolParameterVo{pathParameter("id", "要重演哪一份交易策略")},
-				backtestParameters()...)...,
+				spotBacktestParameters()...)...,
 		),
 	}
 }
 
+// spotBacktestParameters are the shared ones and what only a spot replay can do. Whether
+// a symbol or starting capital is missing depends on the rest of the request, so neither
+// is demanded here; the trading service says so.
+func spotBacktestParameters() []vo.ToolParameterVo {
+	return append([]vo.ToolParameterVo{
+		bodyParameter("symbol", vo.ToolParameterKindString, "交易標的；給了 portfolio 就不用", false),
+		bodyParameter("initialCapital", vo.ToolParameterKindString,
+			"起始資金，必填；只有 dcaAccumulation 不能給", false),
+		bodyParameter("executionMode", vo.ToolParameterKindString,
+			"singlePosition（預設，單一倉位）或 dcaAccumulation（定期定額累積），寫法見 trading_get_backtest_run", false),
+		bodyParameter("recurringDeposit", vo.ToolParameterKindObject, "每期入金，只限 dcaAccumulation", false),
+		bodyParameter("orderSizing", vo.ToolParameterKindObject, "每次買進花多少，只限 dcaAccumulation", false),
+		bodyParameter("allowScaleIn", vo.ToolParameterKindBoolean,
+			"持有中再出現買入信號時加不加買，只限 dcaAccumulation（預設 true）", false),
+		bodyParameter("portfolio", vo.ToolParameterKindObject,
+			"投資組合的標的與權重，寫法見 trading_get_backtest_run", false),
+	}, backtestParameters()...)
+}
+
 func contractBacktestParameters() []vo.ToolParameterVo {
-	return append(backtestParameters(),
+	return append(append([]vo.ToolParameterVo{
+		bodyParameter("symbol", vo.ToolParameterKindString, "交易標的", true),
+		bodyParameter("initialCapital", vo.ToolParameterKindString, "起始資金", true),
+	}, backtestParameters()...),
 		bodyParameter("tradingMode", vo.ToolParameterKindString,
 			"longShort（預設，多空反手）／longOnly／shortOnly", false),
 		bodyParameter("leverage", vo.ToolParameterKindString,
