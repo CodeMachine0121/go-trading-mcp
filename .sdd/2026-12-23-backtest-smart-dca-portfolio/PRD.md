@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD) — Smart DCA & Portfolio Backtest (assistant connector)
 
 **Status:** Finalized (autonomous run; assumptions are in `BRIEF.md`)
-**Version:** v1.0
+**Version:** v1.1 (after the ability list was slimmed and the trading service's contract was final)
 **Owner:** James Hsueh
 **Stakeholders:** Engineering, QA
 
@@ -13,7 +13,7 @@
 - **Expected Outcome:**
   - The assistant submits both through the spot replay abilities it already has.
   - It reads the finished report correctly and leads with the right figures.
-  - No ability is added, and the ability list stays within its size limits.
+  - No ability is added, and the ability list grows by at most 3,000 bytes.
 - **Out of Scope:** contract replays, sweeps and walk-forward validation over Smart DCA or portfolios; any calculation or verdict by the connector; cash-dividend restoration; charts.
 
 ---
@@ -93,12 +93,20 @@ Scenario: Splits and dividends
 Scenario: An ordinary report
   Given a finished single-position backtest short enough not to be shortened
   When the assistant looks at the run
-  Then the answer is identical to the trading service's, with no guide
+  Then every figure is identical to the trading service's
+  And the report carries the ordinary guide, exactly as before this feature
+  And that guide mentions neither Smart DCA nor portfolios
 
 Scenario: Not finished yet
   Given a Smart DCA that is still running
   When the assistant looks at the run
   Then the answer is identical to the trading service's, with no guide
+
+Scenario: Smart DCA in the run list
+  Given a Smart DCA run and a single-position run
+  When the assistant lists backtest runs
+  Then each run's execution mode is exactly as the trading service gave it
+  And the list's description says which mode is a Smart DCA
 ```
 
 ### US-03 — [priority: P1] Submit and read a portfolio backtest
@@ -121,6 +129,7 @@ Scenario: The combined report
   When the assistant looks at the run
   Then the total trade count, the per-symbol results and the 3 by 3 correlation matrix are unchanged
   And the guide says the matrix follows the order of the portfolio's symbols
+  And without Smart DCA it also carries the ordinary guide, because the combined figures are read the same way
 
 Scenario: The first-day comparison in a portfolio of Smart DCA
   Given a finished portfolio of Smart DCA
@@ -163,13 +172,9 @@ Scenario: A refusal that names no setting
 Scenario: Size limits
   When the ability list is handed to an assistant
   Then it has as many abilities as before
-  And each ability and the whole list are within the size limits in force before this feature
-
-Scenario: Sweep and walk-forward guides move onto their results
-  Given a finished parameter sweep or walk-forward validation
-  When the assistant looks at the run
-  Then every table and figure is as before
-  And the result carries the reading guide that used to be in the ability's description
+  And the whole list is at most 98,304 bytes, 24,576 compressed, and each ability at most 5,120
+  And this feature added at most 3,000 bytes to the list
+  And no sentence of 30 or more characters appears on more than two abilities
 ```
 
 ---
@@ -180,7 +185,7 @@ Scenario: Sweep and walk-forward guides move onto their results
 - **Core Business Rules:**
   - The connector relays settings and refusals untouched, and fills in nothing.
   - Only deposits, purchases, trades and the equity curve are shortened. Figures never change.
-  - A guide appears only on a finished Smart DCA, portfolio, sweep or walk-forward result.
+  - A guide appears on every finished result the connector recognises, and nowhere else. A guide is at most 1,000 characters.
 - **Edge Cases:**
   - An answer the connector does not recognise is passed on untouched.
   - An unreachable trading service, or a wait that runs out, is reported as today.
@@ -196,7 +201,7 @@ Scenario: Sweep and walk-forward guides move onto their results
 
 ## 6. Non-Functional Requirements
 
-- **Performance:** the present size limits for one ability and for the whole list are unchanged.
+- **Performance:** the size limits for one ability, the whole list and one guide are unchanged.
 - **Security:** acts as the authorised user, as today.
 - **Compatibility:** ordinary backtests are sent and answered as before.
 
@@ -205,7 +210,7 @@ Scenario: Sweep and walk-forward guides move onto their results
 ## 7. Dependencies & Risks
 
 - **Dependencies:** the trading service's Smart DCA and portfolio backtests must be live first. An older one may ignore the new settings.
-- **Known Risks:** the list is close to its size limit; wording must stay short.
+- **Known Risks:** the guide of a portfolio carries the ordinary guide too and is close to 1,000 characters.
 
 ---
 

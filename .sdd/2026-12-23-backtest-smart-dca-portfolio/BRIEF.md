@@ -24,12 +24,13 @@ The trading service can now replay a Smart DCA (定期定額累積) and a weight
 
 - Looking at a finished run brings every new figure back unchanged.
 - Deposits and purchases are long lists: only the latest 100 of each are shown, with the total count.
-- A Smart DCA or portfolio report carries a short reading guide, so the assistant leads with the right figures and never treats deposits as profit.
+- Every finished report already carries a short reading guide. A Smart DCA or portfolio report gets one of its own, so the assistant leads with the right figures and never treats deposits as profit.
 - A figure that cannot be worked out is said to be so, never given as 0.
+- The run list says which runs are a Smart DCA, and shows a portfolio as its symbols joined by commas.
 
 ### 4. A lean catalogue
 
-- The ability list stays within its present size limits. Room is made by moving the "how to read this result" guides for parameter sweeps and walk-forward validations out of the ability list and onto those results.
+- The ability list stays within its size limits, and this feature adds at most 3,000 bytes to it. How to ask is written on the abilities; how to read is written on the results.
 
 ## Examples (Specification by Example)
 
@@ -67,9 +68,8 @@ Each example lists **only** the data that affects the behavior.
 | 2 (happy) | Finished portfolio | Looked at | Combined figures, per-symbol results and correlation matrix unchanged, with a guide to their order |
 | 3 (happy) | Finished portfolio Smart DCA | Looked at | Both guides; the first-day comparison is read per symbol |
 | 4 (boundary) | Money-weighted return cannot be worked out | Looked at | It is left empty, and the guide says that is not 0 |
-| 5 (boundary) | An ordinary single-position report | Looked at | Exactly as before, no guide |
+| 5 (boundary) | An ordinary single-position report | Looked at | Exactly as before this feature, with the ordinary guide |
 | 6 (boundary) | A Smart DCA still running | Looked at | Exactly as the trading service answered, no guide |
-| 7 (happy) | Finished parameter sweep or walk-forward validation | Looked at | The same table as before, now with its guide |
 
 ## Assumptions and Decisions
 
@@ -85,11 +85,12 @@ There was nobody to ask, so each question was settled conventionally.
 | A6 | How many deposits and purchases are shown? | Latest 100 each, plus the total | The existing rule for trades |
 | A7 | Shorten the monthly lines, correlation matrix or per-symbol results? | No | One line a month; at most 10 symbols |
 | A8 | Rename or reword empty figures? | No; the guide explains them | The same as the Sharpe, Sortino and Calmar ratios |
-| A9 | Where does the reading guide live? | On the result | The ability list is within 145 bytes of its limit; long lists already carry hints this way |
+| A9 | Where does the reading guide live? | On the result, in the `readingHint` every finished report already carries | The written convention of the slimmed ability list: a guide there is paid for only when it is read |
 | A10 | Raise the size limit instead? | No | A limit raised for each feature is no limit |
 | A11 | User gives no amounts or weights? | Ask first | Same rule as walk-forward lengths |
 | A12 | Cash dividends? | Not restored; the guide says so | Product-owner decision; splits only |
-| A13 | Recognise Smart DCA runs in the run list? | Not possible yet; portfolios show as comma-joined symbols | The trading service's list does not say the mode |
+| A13 | Recognise Smart DCA runs in the run list? | Yes, by the execution mode the trading service now puts on every run; portfolios show as comma-joined symbols | It is passed on as it is; one sentence on the list ability says what it means |
+| A14 | Does a single-position portfolio lose the ordinary guide? | No; it gets the ordinary guide and the portfolio one | Its combined figures are an ordinary report's |
 
 ## Out of Scope
 
@@ -100,10 +101,10 @@ There was nobody to ask, so each question was settled conventionally.
 
 ## Open Decisions
 
-None. A4 and A9 are the ones worth a second look.
+None. A4 is the one worth a second look.
 
 ## Context / Background
 
 - Rules and figures: `go-trading/.sdd/2026-12-23-backtest-smart-dca-portfolio/` (ignore any dividend restoration there).
-- Reused: background backtest runs, shortened replay results, parameter sweep and walk-forward result tables.
+- Reused: background backtest runs, shortened replay results, reading guides on results (`.sdd/2026-12-23-mcp-catalog-slimming/`).
 - Recommended stages: clarify → prd → architecture → implement → contract.

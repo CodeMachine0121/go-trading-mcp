@@ -21,7 +21,7 @@
 | 能力欄位 | `ToolParameterVo` | 欄位 | 一個能力要填的一格。記著名字、型別、說明、必不必填，以及它在向交易服務轉達時**放到哪裡**（網址上、查詢字串裡、或內文裡） | Confirmed |
 | 能力清單 | `apiToolCatalog` | 會做的事 | 外掛所有能力的全集，由組裝根列出。**新增一件事就是在清單補一列**，不改流程。**交易服務內建的行情對話助手刻意不在其中**——代理它等於讓一個 AI 自己決定去花另一個 AI 的錢。說明只寫「怎麼送」：三件以上能力共用的規則放**系統說明**、「怎麼讀」放**讀法提示**、交易服務拒絕時會自己說的不寫；大小受**清單預算**限制 | Confirmed |
 | 系統說明 | `ServerOptions.Instructions` | 系統說明 | 助理一連上外掛就讀到的通則：帳號、做不成時怎麼辦、欄位通則、讀回覆、錢的事、交易日誌、管理員、畫線。每次對話都要付它的大小，所以也有上限（2,048 字） | Archeology |
-| 讀法提示 | `readingHint` | 讀法提示 | 外掛附在回覆上的一段「這份結果怎麼讀」。只附在成功、已完成、看得懂的物件回覆上；數字一個不動。被拒絕、還沒完成、看不懂的回覆與清單不附 | Archeology |
+| 讀法提示 | `readingHint` | 讀法提示 | 外掛附在回覆上的一段「這份結果怎麼讀」。只附在成功、已完成、看得懂的物件回覆上；數字一個不動。成績單的讀法由 `ReplayReadingHintDomain` 依種類挑：一般、合約、參數掃描、滾動驗證、定期定額累積、投資組合。被拒絕、還沒完成、看不懂的回覆與清單不附 | Archeology |
 | 清單預算 | `TestTheCatalogStaysWithinPayloadSizeBudgets` | — | 能力清單的大小上限：整份、壓縮後、單一能力，加上系統說明字數；一個功能至多加 3,000 bytes | Archeology |
 | 合約能力 | `contractApiTools` | 合約的事 | 永續合約那一條線上的每一件事，共十六件：行情那十五件，加上合約指標計算。**名字一律帶 contract（合約）**、只問得到合約那一條線；現貨的能力一件都不帶、一件都不會問到合約那一條線——同一個代號在兩邊是兩種商品，拿錯不會被拒絕，只會回一份看起來正常、講的是另一件事的數字。 | Confirmed |
 | 合約行情格教學 | `contractKCandleScriptNote` | — | 一支吃合約行情的算式收到什麼、每一格有什麼、沒有值時是什麼。**只寫一份**，建立／修改策略腳本與合約指標計算兩處都用它——助理在兩處讀到兩種說法，寫出來的算式就只對得上其中一種 | Confirmed |
@@ -87,7 +87,6 @@
 | 每月結算 | `monthlyStats` | 每月結算 | *(交易服務的詞)* 每個完整交易月份一列：入金、花掉、當月均價、月底權益、當月報酬率。外掛不裁切 | Archeology |
 | 投資組合回測 | `portfolio` | 投資組合回測 | *(交易服務的詞)* 一次重演最多 10 個同市場標的，依權重（合計 1）分錢、不再平衡，**整次一筆回測輪次**；可搭定期定額累積。輪次的標的寫成逗號相連 | Archeology |
 | 相關性矩陣 | `correlationMatrix` | 相關性矩陣 | *(交易服務的詞)* 組合內兩兩標的每日報酬的相關係數，列欄順序同 `portfolio.symbols` | Archeology |
-| 成績單讀法提示 | `readingHint`（`ReplayReadingHintDomain`） | — | 外掛附在完成的定期定額累積、投資組合、參數掃描、滾動驗證結果上的一段讀法。放在結果上而不是能力說明裡，讓能力清單留在大小上限內；一般成績單不附 | Archeology |
 | 長耗時等待時間 | `TRADING_SERVICE_LONG_REQUEST_TIMEOUT_SECONDS` | — | 外掛替長耗時同步能力（現貨與合約指標計算、機器人立刻跑一輪、加入觀察／合約追蹤名單、手動補齊歷史）等交易服務回覆的時間，預設兩百一十秒，刻意長於交易服務的腳本／訂單流下載（180 秒）與機器人單輪（120 秒）上限，讓交易服務先自行回應 | Confirmed |
 | 重演等待時間 | `TRADING_SERVICE_REPLAY_TIMEOUT_SECONDS` | — | 外掛替兩件實盤 vs 回測能力（合約、現貨，多標的循序重演）與兩件可順便等的輪次查詢（`trading_get_backtest_run`、`trading_get_symbol_screening_run`）等交易服務回覆的時間，預設三百秒，刻意長於多標的循序重演與順便等上限；四件重演能力改成送出就回之後**不再用它**；其餘一般能力用預設請求等待時間（30 秒） | Confirmed |
 | 精簡重演結果 | `ReplayResultDomain` | — | **看一筆回測輪次**帶回完成的成績單交給助理前：資金曲線最多兩百點（平均取樣、頭尾必留）、交易明細、定期入金、買進紀錄各只留最近一百筆並說出總數；分段的兩張各自照做；成績單數字一個不動。看不懂的回覆原封轉交 | Confirmed |
@@ -185,6 +184,6 @@
 | 改交易方向被拒 | `tradingDirectionAutoOrderOn`／`watchedSymbolHoldsPosition`／`watchedSymbolAutoOrderOutstanding` | 自動下單開著／某個標的還有機器人持倉／還有沒做完的自動下單 | 修改機器人換了交易方向時；第一種要使用者到網頁關掉自動下單，外掛做不到 |
 | 切換用途被拒 | `strategyScriptUsageInUse` | 這支腳本正被交易策略或篩選設定用著 | 切成圖表用時；訊息說出是哪幾份 |
 | 選優指標 | `totalReturnRate`／`maximumDrawdown`／`winRate` | 總報酬率／最大回撤／勝率 | 滾動驗證挑格子所依的數字；沒給即 `totalReturnRate` |
-| 執行模式 | `singlePosition`／`dcaAccumulation` | 單一倉位／定期定額累積 | 沒給即 `singlePosition` |
+| 執行模式 | `singlePosition`／`dcaAccumulation` | 單一倉位／定期定額累積 | 沒給即 `singlePosition`；每一筆回測輪次都帶 `executionMode`，合約輪次一律是 `singlePosition` |
 | 入金週期 | `monthly`／`weekly` | 每月／每週 | 沒給即 `monthly` |
 | 單筆下單金額模式 | `fixedAmount`／`halfRemainingBudget` | 固定金額／當期剩餘預算的一半 | 定期定額累積必給 |
