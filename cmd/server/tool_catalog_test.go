@@ -6,9 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
@@ -382,19 +384,14 @@ func TestWritingAStrategyBotSaysHowToSizeAPosition(t *testing.T) {
 
 			// The things that are accepted when wrong, and therefore have to be
 			// said here.
-			assert.Contains(t, positionPlan.Description, "整組可以不給")
-			assert.Contains(t, positionPlan.Description, "capital 是這一組的開關")
-			assert.Contains(t, positionPlan.Description, "字串給精確小數")
-			assert.Contains(t, positionPlan.Description, "不給即 allIn")
-			assert.Contains(t, positionPlan.Description, "百分點")
+			assert.Contains(t, positionPlan.Description, "可不給")
+			assert.Contains(t, positionPlan.Description, "沒給它就沒有建議部位")
+			// How figures are written is a rule of every ability.
+			assert.Contains(t, serverInstructions(t), "字串精確小數；*Percentage 是百分點")
+			assert.Contains(t, positionPlan.Description, "allIn（預設）")
 
-			// Borrowing belongs to contract bots only, and the description says both
-			// halves: who takes it and who is refused for sending it.
-			assert.Contains(t, positionPlan.Description, "槓桿倍數只有合約機器人收")
-			assert.Contains(t, positionPlan.Description, "不給或零即一倍")
-			assert.Contains(t, positionPlan.Description, "小於一會被拒絕")
-			assert.Contains(t, positionPlan.Description, "超過那個合約標的最高那一級允許的槓桿會被拒絕")
-			assert.Contains(t, positionPlan.Description, "現貨機器人給大於一倍的槓桿會被拒絕")
+			// Borrowing belongs to contract bots only.
+			assert.Contains(t, positionPlan.Description, "leverage 只有合約機器人收（預設 1）")
 			assert.NotContains(t, positionPlan.Description, "沒有槓桿這一項")
 			assert.NotContains(t, positionPlan.Description, "leveragedLong")
 
@@ -402,7 +399,7 @@ func TestWritingAStrategyBotSaysHowToSizeAPosition(t *testing.T) {
 			// travels as opaque JSON, so the example is copied verbatim for spot bots
 			// too, and a spot bot sent a multiplier is refused. The key is only shown
 			// in the sentence addressed to contract bots.
-			shapeExample := positionPlan.Description[strings.Index(positionPlan.Description, "形狀："):strings.Index(positionPlan.Description, "capital 是這一組的開關")]
+			shapeExample := positionPlan.Description[:strings.Index(positionPlan.Description, "capital 是整台機器人")]
 			assert.NotContains(t, shapeExample, `"leverage"`)
 
 			// And the four figures named, so the assistant knows what to put in it.
@@ -765,31 +762,7 @@ func serverInstructions(t *testing.T) string {
 }
 
 func TestTheCatalogStaysWithinPayloadSizeBudgets(t *testing.T) {
-	const (
-		maxRawToolsListBytes  = 140 * 1024
-		maxSingleToolBytes    = 8 * 1024
-		maxGzipToolsListBytes = 35 * 1024
-	)
-
-	server := buildMcpServer(ApplicationConfig{
-		LiveUpdateWaitLimit:              10 * time.Second,
-		TradingServiceLongRequestTimeout: 210 * time.Second,
-		TradingServiceReplayTimeout:      300 * time.Second,
-	}, nil)
-
-	serverTransport, clientTransport := mcp.NewInMemoryTransports()
-	serverSession, connectServerError := server.Connect(context.Background(), serverTransport, nil)
-	require.NoError(t, connectServerError)
-	t.Cleanup(func() { _ = serverSession.Close() })
-
-	clientSession, connectClientError := mcp.NewClient(
-		&mcp.Implementation{Name: "budget-check", Version: "test"}, nil).
-		Connect(context.Background(), clientTransport, nil)
-	require.NoError(t, connectClientError)
-	t.Cleanup(func() { _ = clientSession.Close() })
-
-	listed, listError := clientSession.ListTools(context.Background(), nil)
-	require.NoError(t, listError)
+	listed := listedTools(t)
 
 	encodedList, marshalError := json.Marshal(listed)
 	require.NoError(t, marshalError)
@@ -800,28 +773,34 @@ func TestTheCatalogStaysWithinPayloadSizeBudgets(t *testing.T) {
 	require.NoError(t, writeError)
 	require.NoError(t, gzipWriter.Close())
 
-	maxToolSize := 0
-	largestToolName := ""
+	sizeByToolName := map[string]int{}
+	toolNames := []string{}
 	for _, tool := range listed.Tools {
 		encodedTool, toolMarshalError := json.Marshal(tool)
 		require.NoError(t, toolMarshalError)
-		if len(encodedTool) > maxToolSize {
-			maxToolSize = len(encodedTool)
-			largestToolName = tool.Name
-		}
-		assert.LessOrEqualf(t, len(encodedTool), maxSingleToolBytes,
-			"單一能力超過 8 KiB 上限：%s (%d bytes)", tool.Name, len(encodedTool))
+		sizeByToolName[tool.Name] = len(encodedTool)
+		toolNames = append(toolNames, tool.Name)
+		assert.LessOrEqualf(t, len(encodedTool), maximumSingleToolBytes,
+			"單一能力超過上限：%s 是 %d bytes，上限 %d", tool.Name, len(encodedTool), maximumSingleToolBytes)
+	}
+	sort.Slice(toolNames, func(left, right int) bool {
+		return sizeByToolName[toolNames[left]] > sizeByToolName[toolNames[right]]
+	})
+
+	instructionCharacters := utf8.RuneCountInString(serverInstructions(t))
+
+	t.Logf("tools=%d raw=%d bytes, gzip=%d bytes, approximate tokens=%d, instructions=%d characters",
+		len(listed.Tools), len(encodedList), gzipped.Len(), approximateTokensOf(string(encodedList)), instructionCharacters)
+	for _, toolName := range toolNames[:10] {
+		t.Logf("%5d bytes  %s", sizeByToolName[toolName], toolName)
 	}
 
-	t.Logf("tools/list raw=%d bytes (%.1f KiB), gzip=%d bytes (%.1f KiB), maxTool=%s (%d bytes / %.1f KiB)",
-		len(encodedList), float64(len(encodedList))/1024,
-		gzipped.Len(), float64(gzipped.Len())/1024,
-		largestToolName, maxToolSize, float64(maxToolSize)/1024)
-
-	assert.LessOrEqualf(t, len(encodedList), maxRawToolsListBytes,
-		"tools/list 未壓縮 JSON 超過 140 KiB 上限 (%d bytes)", len(encodedList))
-	assert.LessOrEqualf(t, gzipped.Len(), maxGzipToolsListBytes,
-		"tools/list gzip 壓縮後超過 35 KiB 上限 (%d bytes)", gzipped.Len())
+	assert.LessOrEqualf(t, len(encodedList), maximumRawToolsListBytes,
+		"整份清單超過上限：%d bytes，上限 %d", len(encodedList), maximumRawToolsListBytes)
+	assert.LessOrEqualf(t, gzipped.Len(), maximumGzipToolsListBytes,
+		"整份清單 gzip 後超過上限：%d bytes，上限 %d", gzipped.Len(), maximumGzipToolsListBytes)
+	assert.LessOrEqualf(t, instructionCharacters, maximumInstructionCharacters,
+		"系統說明超過上限：%d 字，上限 %d", instructionCharacters, maximumInstructionCharacters)
 }
 
 func TestOnlyTheSixDesignatedAbilitiesCondenseTheirOwnShapesAndNeverRefusals(t *testing.T) {

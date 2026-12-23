@@ -54,6 +54,34 @@ func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
 	return router
 }
 
+// connectorInstructions are the rules three or more abilities need. They are paid for in
+// every conversation and some clients cut them off, so what only one ability needs
+// belongs on that ability.
+const connectorInstructions = "這個外掛讓你代使用者操作交易服務：查行情、寫策略腳本、組交易策略、重演一段行情、養策略機器人、記交易日誌，也能在使用者的 K 線圖上畫線。\n" +
+	"\n" +
+	"**帳號**：以使用者授權的帳號進行，**絕不要向使用者要電子郵件或密碼**。要他重新連線時，請他到 Claude Code 的 /mcp 選單。交易服務內建的行情對話助手刻意不在這裡，要用請直接告訴使用者。\n" +
+	"\n" +
+	"**做不成時**：被拒絕是交易服務自己的說法，照它說的改一改再試，不要重送一樣的。「等待交易服務回覆逾時」表示可能仍在處理，**絕不要原樣重送**，先用讀取類能力確認目前的狀態。「連不到交易服務」表示請求根本沒有送達，晚一點再試。\n" +
+	"\n" +
+	"**欄位通則**（個別欄位另有說明的從其說明）\n" +
+	"- 價格、金額、數量、百分比給字串精確小數；*Percentage 是百分點，\"3\" 即 3%，\"0.1\" 即 0.1%。\n" +
+	"- 時間是 RFC3339 世界標準時間；交易日誌的 filledAt 帶使用者時區。\n" +
+	"- 彙總刻度：1m／5m／15m／1h／4h／1d。\n" +
+	"- marketDataKind：kCandle（現貨 K 線，建立時的預設）或 contractKCandle（永續合約）。同一代號在兩邊是兩種商品。\n" +
+	"- 「整份改寫」「整組取代」：沒帶到的會變空，先讀出原樣帶回再改。\n" +
+	"- 旋鈕 parameters：[{\"name\":…,\"kind\":…,\"defaultValue\":…}]，kind 為 lookbackCount（大於零整數，系統取最大值決定回看根數）、number、boolean（0 否、非零是）、orderFlowPriceStep（訂單流價位寬度，最細 0.00000001，只限合約且至多一個）；算式以 indicator.LookbackCount／Number／Boolean(\"名字\") 取用。parameterValues：[{\"name\":…,\"value\":…}]。\n" +
+	"- 腳本用途 usage：chart（圖表用，網頁指標選單只列這種）或 calculation（計算用；只有它能當信號來源、篩選腳本或直接回測）。圖表上找不到指標時，徵得同意後用 trading_switch_strategy_script_usage 切換。\n" +
+	"\n" +
+	"**讀回覆**：有 readingHint 就先讀它再回答。清單過長會精簡並附總數（*TotalCount、totalCount），筆數與勝率讀總數或成績單，不要數明細。null 是沒有或算不出來，**不是 0**。\n" +
+	"\n" +
+	"**錢的事**：合約機器人開著自動下單時，**會真的在使用者的幣安帳戶上開倉與平倉**；現貨機器人不下單。幣安金鑰與自動下單開關**只能由使用者自己在網頁上做**；**絕不要請使用者把 API Key 或 Secret Key 貼進對話**，他貼了也不要複述、不要轉送。\n" +
+	"\n" +
+	"**交易日誌**：同一代號可能有現貨與合約，沒說是哪一本時先問，得到回答前不要送出。價格必須是使用者說的實際價，機器人的參考價不是。\n" +
+	"\n" +
+	"**標【管理員】的能力**：被拒絕時照原話轉達、不要重試，也不要教使用者怎麼變成管理員。\n" +
+	"\n" +
+	"**畫線**：只能動助手畫的，使用者手畫的動不了。"
+
 func buildMcpServer(
 	applicationConfig ApplicationConfig,
 	tradingServiceProxy *tradingservice.TradingServiceProxy,
@@ -71,39 +99,7 @@ func buildMcpServer(
 		Version: "1.0.0",
 		Title:   "交易助理外掛",
 	}, &mcp.ServerOptions{
-		Instructions: "這個外掛讓你代使用者操作交易服務：查行情、寫策略腳本、組交易策略、" +
-			"重演一段行情、養策略機器人、設定通知，也能在使用者的 K 線圖上畫線。\n\n" +
-			"交易服務內建的行情對話助手**刻意不在這裡**——代你去問另一個 AI 是在花它的錢，" +
-			"而那個決定不該由你做。要用它請直接告訴使用者。\n\n" +
-			"每一件事都以使用者在 Claude Code 授權給這個外掛的帳號進行，**絕不要向使用者要電子郵件或密碼**。" +
-			"回覆要他重新連線時，請他到 Claude Code 的 /mcp 選單重新連線這個外掛，在瀏覽器登入並按允許。\n\n" +
-			"被拒絕時，回覆裡的是交易服務自己的說法——請照它說的改一改再試，不要重送一模一樣的東西。" +
-			"回覆說「等待交易服務回覆逾時」時是第三種情況：請求已經送出，交易服務**可能仍在處理、甚至已經做完**，" +
-			"所以**絕不要原樣重送**——寫入或觸發類（新增、修改、補歷史、立刻跑一輪）先用讀取類能力確認目前的狀態再決定；" +
-			"重型查詢則縮小範圍（區間、標的數）或稍後再試，也不要密集重試。" +
-			"回覆說「連不到交易服務」時則相反：請求根本沒有送達，不是你送錯了，唯讀的事晚一點再試同一件事即可，但不要密集連打。\n\n" +
-			"**幣安交易金鑰與自動下單，這個外掛只讀得到**：機器人回覆裡的 autoOrderEnabled，以及 trading_get_binance_trading_key_status 的有沒有設定與可交易市場。" +
-			autoOrderReallyTradesNote +
-			"機器人的進場滑價容忍度（autoOrderEntrySlippageTolerancePercentage）是機器人設定，這個外掛讀得到也改得動。" +
-			binanceAutoOrderWebOnlyNote + tradingDirectionNeedsAutoOrderOffNote + "\n\n" +
-			"**畫線只能動助手畫的**：trading_add_chart_drawings 新增、trading_remove_chart_drawings 移除的都只是助手繪圖，" +
-			"使用者手畫的動不了，也不能移動或改色任何一個繪圖。畫之前先讀 K 線找真正的起始時間與高低點、優先用吸附（snapTo）；" +
-			"畫完請使用者回到網頁的看盤工作區（或重新聚焦那一頁）才看得到。\n\n" +
-			"**策略腳本用途（usage）與旋鈕（parameters）通則**：" +
-			"usage 二選一為 chart（圖表用，網頁圖表指標選單只列這種）或 calculation（計算用；升級前既有腳本含市集副本一律為此）。" +
-			"只有 calculation 能當交易策略信號來源、標的篩選腳本或直接回測指名；單純算指標兩種皆可。使用者說「圖表上找不到我寫的指標」時，多半仍是 calculation，徵得同意後用 trading_switch_strategy_script_usage 切換。" +
-			"parameters 陣列元素為 {\"name\":…, \"kind\":…, \"defaultValue\":…}，kind 四選一：lookbackCount（大於零整數，系統取最大值決定回看根數）、number（任意數字）、boolean（0 否、非零是）、orderFlowPriceStep（訂單流價位寬度，大於零、最細 0.00000001，只限 contractKCandle 且至多一個）。" +
-			"算式以 indicator.LookbackCount／Number／Boolean(\"名字\") 取用，價位寬度亦在 Footprint.PriceStep；執行時的 parameterValues 照同規則檢查。\n\n" +
-			"**標的篩選（trading_*symbol_screening*）只有管理員能用**：" +
-			"不是管理員時交易服務會拒絕並說「這是管理員功能」——照原話轉達、不要重試，也不要教使用者怎麼變成管理員（只由營運者在系統外開通）；想先確認可用 trading_get_current_user 看 isAdmin。\n\n" +
-			"**交易日誌通則**：同一個代號可能同時是加密貨幣現貨與合約（如 BTCUSDT），使用者沒說是哪一本時先問現貨還是合約，得到回答前不要送出。" +
-			"記錄價格必須是使用者說的實際價格，機器人訊息裡的參考價不是實際價，沒說就先問；時間（filledAt，RFC3339 帶時區）省略即交易服務以現在記下，回覆後用台北時間（或使用者時區）說出來確認。\n\n" +
-			"**大型回應精簡慣例**：成功回覆過長時外掛會自動精簡並附總數或提示——" +
-			"回測成績單保留 200 點資金曲線與最近 100 筆交易（equityCurvePointTotalCount／closedTradeTotalCount）；" +
-			"策略腳本清單省略非空 script 原始碼（scriptOmitted／scriptByteLength／scriptSourceHint，改用 trading_get_strategy_script 讀）；" +
-			"機器人執行紀錄逾 50 筆留最新 50 筆（totalCount／truncated／hint）；" +
-			"現貨與合約 K 線序列逾 200 根留最新 200 根（kCandleTotalCount／kCandlesTruncated／hint）；" +
-			"繪圖板奇異筆（brush）逾 20 點等距取樣至 20 點（anchorTotalCount）。筆數與勝率一律讀總數或成績單，不要數明細。",
+		Instructions: connectorInstructions,
 	})
 
 	controller.NewApiToolController(

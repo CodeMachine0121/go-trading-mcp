@@ -183,22 +183,20 @@ func TestChartDrawingAbilitiesTeachTheAssistantToDrawOnlyItsOwnLines(t *testing.
 		taught      []string
 	}{
 		{"trading_get_chart_drawings", []string{
-			"revision 0", "manual", "assistant", "畫線之前先讀一次", "手畫的（source 是 manual）動不了", "不要改用別的辦法去刪",
-			"kind 是 brush", "一連串點", "openTime 不一定是 K 線的起始時間", "奇異筆例外",
+			"畫線或移除前先讀一次", "assistant 的是助手畫的", "manual 的是使用者手畫的",
+			"brush（奇異筆）是手畫曲線", "錨點時間不一定對得上 K 線",
 		}},
 		{"trading_add_chart_drawings", []string{
-			"trading_get_k_candle_series", "trading_get_contract_k_candle_series", "interval 給與這次相同的刻度", "不要用 displayableCandleCount",
-			"正好是那個刻度上一根已經存在的 K 線的起始時間", "價格優先用吸附", "不能兩個都給",
-			"最多 200 個、一次最多 20 個", "還剩幾個空位", "照它說的改一改再送，不要原樣重送",
-			"不必先問使用者確認", "回到網頁的看盤工作區（或重新聚焦那一頁）", "手畫的（source 是 manual）動不了",
-			"沒有任何能力可以移動、改色、鎖定",
-			"奇異筆（brush）不能畫", "只能由使用者手畫，助手不能新增", "送了交易服務會整批拒絕", "請他自己在網頁上畫",
+			"trading_get_k_candle_series", "trading_get_contract_k_candle_series", "以相同 interval 讀行情",
+			"正好是已存在那根 K 線的起始時間", "價格優先用 snapTo",
+			"一個不合就整批拒絕", "每板最多 200 個", "不必先問使用者", "回到網頁的看盤工作區",
+			"奇異筆（brush）只能由使用者手畫",
 		}},
 		{"trading_remove_chart_drawings", []string{
-			"不給 ids 即移除這份繪圖板上助手畫的全部", "整次拒絕、一個都不刪", "這份繪圖板上沒有的編號也整次拒絕", "移除了 0 個",
-			"不要改用別的辦法去刪", "在網頁的看盤工作區上動",
+			"不給就移除這份繪圖板上助手畫的全部", "整次拒絕", "使用者自己在網頁上刪",
 		}},
 	}
+	assert.Contains(t, serverInstructions(t), "只能動助手畫的，使用者手畫的動不了")
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
@@ -229,11 +227,10 @@ func TestAddingDrawingsSpellsOutEveryAllowedValue(t *testing.T) {
 	}
 	for _, allowed := range []string{
 		"trendLine", "ray", "fibonacciRetracement", "rectangle", "dateAndPriceRange",
-		"horizontalLine", "horizontalRay", "verticalLine", "各 **2 個**", "各 **1 個**",
+		"horizontalLine", "horizontalRay", "verticalLine", "各 2 個錨點", "各 1 個",
 		"snapTo", "open／high／low／close", "price",
 		"red", "orange", "yellow", "green", "teal", "cyan", "blue", "indigo", "purple", "pink", "gray", "silver",
-		"1 到 4", "solid", "dashed", "dotted", "省略即照那一種繪圖的預設樣式", "1 到 20 個",
-		"brush（奇異筆）只能由使用者手畫，不能新增",
+		"1 到 4", "solid", "dashed", "dotted", "樣式可省略", "1 到 20 個",
 	} {
 		assert.Contains(t, drawingsBox.Description, allowed)
 	}
@@ -251,7 +248,7 @@ func TestEveryChartDrawingAbilityNamesTheBoardByMarketAndSymbol(t *testing.T) {
 				assert.True(t, box.IsRequired, boxName)
 			}
 			marketBox, _ := boxNamed(ability, "market")
-			assert.Contains(t, marketBox.Description, "spot（現貨）或 contract（永續合約）")
+			assert.Contains(t, marketBox.Description, "spot 或 contract")
 		})
 	}
 }

@@ -17,74 +17,28 @@ func positionPlanDescriptionOf(t *testing.T, abilityName string) string {
 	return positionPlan.Description
 }
 
-// Writing a bot says a contract bot's suggestion follows the venue's rules: stepped,
-// ticked, with an estimated liquidation price and a funding estimate.
+// How a contract bot's suggestion was worked out is said with the bot, not before one is
+// written: the message itself carries the figures, the rounding and the venue's reason.
 func TestWritingABotSaysAContractSuggestionFollowsTheVenuesRules(t *testing.T) {
-	canonical := abilityNamed(t, "trading_create_strategy_bot").Description
-	for _, phrase := range []string{
-		"合約機器人的建議照交易所規則算", "照數量步進往下取整", "保證金與名目照取整後的數量重算",
-		"照價格跳動單位取最接近的一檔",
-		"預估強平價", "名目所在那一級", "沒有分級時用最小那一級估算",
-		"資金費率成本估算", "最近一次結算的費率 × 名目", "標明是估算", "還沒有結算紀錄就不估",
-	} {
-		assert.Contains(t, canonical, phrase)
-	}
+	hint := readingHintOf(t, "trading_create_strategy_bot", aStrategyBotReply)
 
-	assert.Contains(t, positionPlanDescriptionOf(t, "trading_update_strategy_bot"), "trading_create_strategy_bot")
+	assert.Contains(t, hint, "合約訊息裡的建議照交易所規則取整")
+	assert.Contains(t, hint, "預估強平價與資金費率成本是估算")
 }
 
 func TestWritingABotNamesWhenTheVenueRefusesAContractSuggestion(t *testing.T) {
-	description := abilityNamed(t, "trading_create_strategy_bot").Description
-
-	for _, phrase := range []string{
-		"**交易所不收的那一筆**：保證金那一行（保證金、槓桿、名目，未取整）照樣寫",
-		"接著只有一行不收的原因與它的數字", "低於最小下單量", "名目低於最小名目",
-		"那一級最高槓桿低於這台機器人的槓桿",
-		"不給數量、止損止盈、強平價與資金費率", "調整 capital、sizingMode／sizingValue 或 leverage",
-	} {
-		assert.Contains(t, description, phrase)
-	}
-	assert.NotContains(t, description, "只說不收與原因**、不給其餘數字")
-}
-
-func TestWritingABotSaysALongThatCannotBeLiquidatedGetsNoPrice(t *testing.T) {
-	description := abilityNamed(t, "trading_create_strategy_bot").Description
-
-	assert.Contains(t, description, "**做多的預估強平價在零以下時**不給價格")
-	assert.Contains(t, description, "改寫「這個槓桿下不會被強制平倉」")
-}
-
-func TestWritingABotSaysTheWarningComparesTheUnroundedEstimate(t *testing.T) {
-	description := abilityNamed(t, "trading_create_strategy_bot").Description
-
-	assert.Contains(t, description, "顯示的強平價照價格跳動單位取整")
-	assert.Contains(t, description, "比的是**未取整**的預估強平價，止損正好落在強平價上算止損先到、不警告")
-}
-
-func TestWritingABotSaysWhatHappensWithoutATradingSpecification(t *testing.T) {
-	description := abilityNamed(t, "trading_create_strategy_bot").Description
-
-	assert.Contains(t, description, "合約標的還沒有交易規格時**照舊建議，但不取整、不估強平價")
-}
-
-func TestWritingABotComparesTheStopWithTheEstimatedLiquidationPrice(t *testing.T) {
-	description := abilityNamed(t, "trading_create_strategy_bot").Description
-
-	assert.Contains(t, description, "**止損比預估強平價還遠時**警告")
-	assert.Contains(t, description, "退回粗略判斷：止損距離 × 槓桿達到 100%")
-	assert.NotContains(t, description, "止損距離乘上槓桿達到 100% 時，訊息會警告")
+	assert.Contains(t, readingHintOf(t, "trading_create_strategy_bot", aStrategyBotReply),
+		"交易所不收時只寫原因，請調整 capital、倉位大小或槓桿")
 }
 
 func TestReadingABotsRoundsNamesTheContractRunDetails(t *testing.T) {
 	description := abilityNamed(t, "trading_list_strategy_bot_runs").Description
 
 	for _, phrase := range []string{
-		"合約機器人的執行紀錄可能多帶三樣**：這個功能上線之後、那一輪有建議部位時",
-		"suggestedDirection（long 做多／short 做空）", "suggestedLeverage", "suggestedNotional（名目）",
-		"現貨機器人的紀錄沒有這三樣，交易所不收那一筆的那一輪也沒有，**更早以前的紀錄也沒有**",
-		"suggestedStake 是**保證金**",
-		"在那個合約標的有交易規格時是照交易所規則**取整後**的數字",
-		"無交易規格與更早紀錄為**未取整**",
+		"**合約輪次**另帶",
+		"suggestedDirection", "suggestedLeverage", "suggestedNotional（名目）",
+		"交易所不收的那一輪與舊紀錄沒有這三樣",
+		"suggestedStake 是保證金",
 	} {
 		assert.Contains(t, description, phrase)
 	}
@@ -95,14 +49,14 @@ func TestReadingABotsRoundsNamesTheContractRunDetails(t *testing.T) {
 func TestRunningABotNowPointsToTheRoundsRecord(t *testing.T) {
 	description := abilityNamed(t, "trading_run_strategy_bot_now").Description
 
-	assert.Contains(t, description, "跑完用 trading_list_strategy_bot_runs 讀這一輪的紀錄")
+	assert.Contains(t, description, "這一輪的紀錄用 trading_list_strategy_bot_runs 讀")
 	assert.NotContains(t, description, "suggestedDirection")
 }
 
-// The spot sentences stay word for word.
+// Leverage stays out of what a spot bot is told it may send.
 func TestWritingABotKeepsTheSpotSentences(t *testing.T) {
 	description := positionPlanDescriptionOf(t, "trading_create_strategy_bot")
 
-	assert.Contains(t, description, "**現貨機器人給大於一倍的槓桿會被拒絕**")
-	assert.Contains(t, description, "sizingMode：allIn（不給即 allIn）／percentage／fixedAmount")
+	assert.Contains(t, description, "leverage 只有合約機器人收")
+	assert.Contains(t, description, "sizingMode：allIn（預設）／percentage／fixedAmount")
 }

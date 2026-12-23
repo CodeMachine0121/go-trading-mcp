@@ -10,11 +10,6 @@ import (
 // pathParameter is a value that names *which* thing, written into the address itself.
 // Naming a thing is never optional, so these are always required and always text.
 
-// tradeJournalRecordedAtNote is shared by both journals because the trading service defaults the time the same way for each.
-const tradeJournalRecordedAtNote = "時間（RFC3339 帶時區）。**省略即交易服務以現在記下**，回覆後用台北時間（或使用者時區）說出來請他確認"
-
-const tradeJournalAmbiguousSymbolNote = "**同代號可能同時有現貨與合約**（如 BTCUSDT）：沒說是哪一本時**先問現貨還是合約**，得到回答前不要送出。"
-
 func pathParameter(name string, description string) vo.ToolParameterVo {
 	return vo.NewToolParameterVo(
 		name, vo.ToolParameterKindString, description, true, vo.ToolParameterInPath)
@@ -47,8 +42,8 @@ func bodyParameter(
 // copy would eventually be missing a figure that the other has.
 func kCandlePriceParameters() []vo.ToolParameterVo {
 	return []vo.ToolParameterVo{
-		bodyParameter("open", vo.ToolParameterKindString, "開盤價（字串精確小數）", true),
-		bodyParameter("high", vo.ToolParameterKindString, "最高價（≥low）", true),
+		bodyParameter("open", vo.ToolParameterKindString, "開盤價", true),
+		bodyParameter("high", vo.ToolParameterKindString, "最高價", true),
 		bodyParameter("low", vo.ToolParameterKindString, "最低價", true),
 		bodyParameter("close", vo.ToolParameterKindString, "收盤價", true),
 		bodyParameter("volume", vo.ToolParameterKindString, "成交量", true),
@@ -61,25 +56,23 @@ func kCandlePriceParameters() []vo.ToolParameterVo {
 func strategyScriptWriteParameters() []vo.ToolParameterVo {
 	return []vo.ToolParameterVo{
 		bodyParameter("name", vo.ToolParameterKindString, "策略腳本名稱", true),
-		bodyParameter("description", vo.ToolParameterKindString, "說明（市集讀者唯一看得到的內容）", false),
+		bodyParameter("description", vo.ToolParameterKindString, "市集讀者唯一看得到的說明", false),
 		bodyParameter("script", vo.ToolParameterKindString,
-			"Go 純運算算式：package main / import \"indicator\" / func Calculate(data <依 marketDataKind>) <依 resultType>（吃 K 線的收 []indicator.KCandle，吃合約行情的收 []indicator.ContractKCandle）；可用 math／sort，禁 os／net/http／time／亂數", true),
+			"Go 純運算算式：package main／import \"indicator\"／func Calculate(data []indicator.KCandle) 回傳 resultType；吃合約行情的收 []indicator.ContractKCandle。可用 math／sort，禁 os／net／time／亂數", true),
 		bodyParameter("resultType", vo.ToolParameterKindString,
-			"float（預設）／floatList／bool／boolList／signal（indicator.Signal，回測必用）", false),
+			"float（預設）／floatList／bool／boolList／signal（回測必用）", false),
 		bodyParameter("marketDataKind", vo.ToolParameterKindString,
-			"二選一：kCandle（現貨 K 線）或 contractKCandle（永續合約）。建立時不給就是 kCandle；修改時不給就是保留原本的；建立後不得更換", false),
+			"行情種類，建立後不得更換", false),
 		bodyParameter("parameters", vo.ToolParameterKindArray,
-			"算式旋鈕。"+parameterKindsNote, false),
+			"算式宣告的旋鈕（見系統說明）", false),
 	}
 }
 
 // strategyScriptUsageParameter is the one box naming a strategy script's usage, taken by creating a script and by
-// switching one; it alone spells the usages, so a new one is added here once. Each caller says only what leaving
-// it out means there — or that it cannot be left out. Rewriting a script deliberately does not take it: the trading
-// service refuses a rewrite carrying a usage, so the box stays off the list the two writes share.
+// switching one. Rewriting a script deliberately does not take it: the trading service refuses a rewrite carrying a
+// usage, so the box stays off the list the two writes share.
 func strategyScriptUsageParameter(whenLeftOut string, isRequired bool) vo.ToolParameterVo {
-	return bodyParameter("usage", vo.ToolParameterKindString,
-		"二選一：chart（圖表用）或 calculation（計算用）。"+whenLeftOut+"其他值會被拒絕", isRequired)
+	return bodyParameter("usage", vo.ToolParameterKindString, "chart 或 calculation"+whenLeftOut, isRequired)
 }
 
 // backtestParameters are the account rules a replay trades by. Shared by replaying a
@@ -97,34 +90,30 @@ func strategyScriptUsageParameter(whenLeftOut string, isRequired bool) vo.ToolPa
 // here would put a choice back on the two replays that cannot honour it.
 func backtestParameters() []vo.ToolParameterVo {
 	return []vo.ToolParameterVo{
-		bodyParameter("symbol", vo.ToolParameterKindString, "要在哪一個交易標的上重演", true),
-		bodyParameter("startTime", vo.ToolParameterKindString, "重演的起點（RFC3339 世界標準時間）", true),
-		bodyParameter("endTime", vo.ToolParameterKindString, "重演的終點（RFC3339 世界標準時間）", true),
+		bodyParameter("symbol", vo.ToolParameterKindString, "交易標的", true),
+		bodyParameter("startTime", vo.ToolParameterKindString, "起點", true),
+		bodyParameter("endTime", vo.ToolParameterKindString, "終點", true),
 		bodyParameter("fillTiming", vo.ToolParameterKindString,
-			"信號成交時點：close（預設，當根收盤價）或 nextOpen（下根開盤價；最後一根不成交；進場當根起判止損止盈）。**研發短線策略請用 nextOpen**。其他值拒絕", false),
+			"close（預設，當根收盤價）或 nextOpen（下根開盤價，最後一根不成交）。研發短線策略請用 nextOpen", false),
 		bodyParameter("validationStartTime", vo.ToolParameterKindString,
-			"驗證起點（RFC3339 UTC）：切分為調參段（inSample）與驗證段（validation），各自空手重演。須落於期間內且兩段各至少一格；不給則只有整段", false),
-		bodyParameter("initialCapital", vo.ToolParameterKindString, "起始資金（字串精確小數）", true),
+			"切成調參段（inSample）與驗證段（validation）的時刻，兩段各自空手重演；不給則只有整段", false),
+		bodyParameter("initialCapital", vo.ToolParameterKindString, "起始資金", true),
 		bodyParameter("positionSizingMode", vo.ToolParameterKindString,
-			"每次進場押多少的方式；押全部時不必給 positionSizingValue", false),
+			"allIn（預設）／percentage／fixedAmount", false),
 		bodyParameter("positionSizingValue", vo.ToolParameterKindString,
-			"搭配 positionSizingMode 的數字（字串精確小數）", false),
+			"搭配 positionSizingMode 的數字", false),
 		bodyParameter("stopLossPercentage", vo.ToolParameterKindString,
-			"止損距**進場價**百分點（字串精確小數，3 即 3%）。**不給就是完全不模擬止損**（非套預設）；負值或 >100 拒絕（正好 100 可以）。"+
-				"**與機器人 positionPlan 同名、不同事**（後者從最新價量起）", false),
+			"止損距進場價。不給就是不模擬止損。與機器人 positionPlan 同名、不同事", false),
 		bodyParameter("takeProfitPercentage", vo.ToolParameterKindString,
-			"止盈距進場價百分點（規則同 stopLossPercentage，方向相反，可單獨給）。**同一根 K 線同時碰到止損與止盈時一律算止損**（保守規則）", false),
+			"止盈距進場價，可單獨給。同一根同時碰到止損與止盈算止損", false),
 		bodyParameter("entryCostPercentage", vo.ToolParameterKindString,
-			"開倉手續費，佔**押下去的金額**的百分之幾（字串精確小數，0.1 即 0.1%）。**不給就是完全不計手續費**，成績必然偏樂觀且偏差**與交易次數成正比**——"+
-				"**比較不同交易頻率策略時，不填費率等於沒有在比較**。負值或 >100 拒絕（正好 100 可以）", false),
+			"開倉手續費，佔押下去的金額（合約為名目）。不給就是不計，成績偏樂觀；比較不同交易頻率時務必填", false),
 		bodyParameter("exitCostPercentage", vo.ToolParameterKindString,
-			"平倉手續費與稅，佔成交金額的百分之幾（規則同 entryCostPercentage）。**不給時沿用 entryCostPercentage**（與止損止盈留白即不模擬**不一樣**）。"+
-				"常見參考（須向使用者確認）：台股買 **0.0855**、賣 **0.3855**（含 0.3% 證交稅）；幣安吃單各 **0.1**", false),
+			"平倉手續費與稅。不給時沿用 entryCostPercentage。參考（先向使用者確認）：台股買 0.0855、賣 0.3855；幣安吃單各 0.1", false),
 		bodyParameter("slippagePercentage", vo.ToolParameterKindString,
-			"每次成交不利滑點百分點（0.05 即 0.05%，買貴賣便宜；信號／止損／止盈皆算、合約的強平不算）。"+
-				"**不給就是完全不計**，成績偏樂觀且偏差與交易次數成正比；負值或 >100 拒絕（正好 100 可以）", false),
-		bodyParameter("parameterSweep", vo.ToolParameterKindObject, parameterSweepNote, false),
-		bodyParameter("walkForwardValidation", vo.ToolParameterKindObject, walkForwardValidationNote, false),
+			"每次成交的不利滑點（強平不算）。不給就是不計，成績偏樂觀", false),
+		bodyParameter("parameterSweep", vo.ToolParameterKindObject, "參數掃描，寫法見 trading_get_backtest_run", false),
+		bodyParameter("walkForwardValidation", vo.ToolParameterKindObject, "滾動驗證，寫法見 trading_get_backtest_run", false),
 	}
 }
 
@@ -142,10 +131,10 @@ func backtestParameters() []vo.ToolParameterVo {
 // other file.
 //
 // Two rules hold for every entry. First, the description is written for the assistant
-// and not for a person browsing docs: it says what the ability does *and what will get
-// it refused*, because an assistant that cannot see the second one discovers it by
-// being refused. Second, nothing here repeats a rule the trading service enforces —
-// the descriptions explain, they do not validate.
+// and paid for in every conversation, so it says only what neither a refusal nor the
+// answer will say; how to read an answer travels with it as a readingHint. Where each
+// kind of explanation goes is in the README. Second, nothing here repeats a rule the
+// trading service enforces — the descriptions explain, they do not validate.
 //
 // Three wait tiers exist beyond the usual one: the live peek, the long synchronous
 // abilities (indicator calculation, run-a-bot-now, watchlist adds, manual backfills)
@@ -194,24 +183,15 @@ func accountApiTools() []domains.ApiToolDomain {
 	return []domains.ApiToolDomain{
 		domains.NewApiToolDomain(
 			"trading_get_current_user",
-			"查目前授權帳號的使用者識別碼、電子郵件與是否為管理員（isAdmin；僅管理員可用標的篩選）。",
+			"查目前帳號的識別碼、電子郵件與是否為管理員（isAdmin）。",
 			vo.RequestVerbRead, "/users/me",
 		),
 		domains.NewApiToolDomain(
 			"trading_change_password",
-			"更換密碼（新密碼上限 72 位元組）。**改完後交易服務會收回全部登入，包含這個外掛的授權**（最多撐 15 分鐘），屆時需到 Claude Code 的 /mcp 選單重新連線——改前先告知使用者。",
+			"更換密碼。**改完會收回全部登入，包含這個外掛的授權**，需到 /mcp 選單重新連線；改前先告知使用者。",
 			vo.RequestVerbSubmit, "/users/me/password",
 			bodyParameter("currentPassword", vo.ToolParameterKindString, "目前密碼", true),
 			bodyParameter("newPassword", vo.ToolParameterKindString, "新密碼", true),
 		),
 	}
 }
-
-// parameterKindsNote is the one concise reminder of the four parameter kinds; full access rules live in ServerOptions.Instructions.
-const parameterKindsNote = "每個為 {\"name\":…, \"kind\":…, \"defaultValue\":…}。" +
-	"kind 四選一：lookbackCount（大於零整數，回看根數）、number、boolean（0 否非零是）、" +
-	"orderFlowPriceStep（訂單流價位寬度，>0 最細 0.00000001，**只限 contractKCandle 至多一個**）；" +
-	"取用方式（indicator.*／Footprint.PriceStep）詳見系統說明"
-
-// parameterValuesCheckedNote is for the boxes of a run, which take this time's values too.
-const parameterValuesCheckedNote = "。本次 parameterValues 同照上述規則檢查（如 orderFlowPriceStep 調成 0 整次拒絕）"

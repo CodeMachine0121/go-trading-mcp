@@ -20,7 +20,6 @@ func TestEveryReplayCanSendAParameterSweep(t *testing.T) {
 			assert.False(t, box.IsRequired)
 			assert.Equal(t, string(vo.ToolParameterKindObject), box.Kind)
 			assert.Contains(t, box.Description, "trading_get_backtest_run")
-			assert.Contains(t, box.Description, "100 格")
 
 			swept, sweptError := apiToolNamed(t, abilityName).BuildRequest(
 				replayArgumentsWith(map[string]json.RawMessage{"parameterSweep": json.RawMessage(aTwoAxisSweep)}))
@@ -42,14 +41,19 @@ func TestEveryReplayCanSendAParameterSweep(t *testing.T) {
 }
 
 func TestLookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest(t *testing.T) {
-	description := apiToolNamed(t, "trading_get_backtest_run").ToDefinitionDto().Description
-
+	hint := readingHintOf(t, "trading_get_backtest_run", aFinishedSweepReply)
 	for _, taught := range []string{
-		"只交矩陣，不挑最佳一組、不標高原",
+		"系統只交矩陣，不挑最佳一組、不標高原", "描述哪一片附近的數字都還好",
 		"只拿調參段挑參數、只拿驗證段判斷好壞",
-		"矩陣沒有交易明細**，要看完整成績單就用那組值單獨回測",
-		"格數上限預設 100（兩軸取值個數相乘），送出前先算格數",
-		"failedCells", "每種數字一張表",
+		"矩陣沒有交易明細，要看完整成績單就用那組值單獨回測",
+		"failedCells", "每種數字一張表", "表示當時還沒算，不是 0",
+	} {
+		assert.Contains(t, hint, taught)
+	}
+
+	description := apiToolNamed(t, "trading_get_backtest_run").ToDefinitionDto().Description
+	for _, taught := range []string{
+		"最多兩軸、預設 100 格，**送出前先算格數**",
 		"stopLossPercentage", "takeProfitPercentage", "entryCostPercentage", "exitCostPercentage",
 		"strategyScriptParameter", "signalSourceLabel", "leverage 與 slippagePercentage 只限合約",
 	} {
@@ -57,7 +61,7 @@ func TestLookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest(t *testin
 	}
 
 	listing := apiToolNamed(t, "trading_list_backtest_runs").ToDefinitionDto().Description
-	assert.Contains(t, listing, "參數掃描那一列帶 parameterSweep")
+	assert.Contains(t, listing, "改看 parameterSweep")
 }
 
 func TestARefusedSweepReachesTheAssistantInTheTradingServicesOwnWords(t *testing.T) {

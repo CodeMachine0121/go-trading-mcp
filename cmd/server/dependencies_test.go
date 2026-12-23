@@ -143,12 +143,9 @@ func TestTheConnectorInstructionsKeepBinanceTradingKeysAndAutoOrderOnTheWeb(t *t
 
 	instructions := assistantSession.InitializeResult().Instructions
 	for _, phrase := range []string{
-		"trading_get_binance_trading_key_status",
-		"只能由使用者自己在網頁上做",
-		"不要送出任何改動",
-		"絕不要請使用者把 API Key 或 Secret Key 貼進對話**；他主動貼了，也不要複述、不要轉送",
-		"會真的在使用者的幣安帳戶上開倉與平倉",
-		"讀得到也改得動",
+		"幣安金鑰與自動下單開關**只能由使用者自己在網頁上做**",
+		"**絕不要請使用者把 API Key 或 Secret Key 貼進對話**，他貼了也不要複述、不要轉送",
+		"合約機器人開著自動下單時，**會真的在使用者的幣安帳戶上開倉與平倉**",
 	} {
 		assert.Contains(t, instructions, phrase)
 	}
@@ -161,10 +158,8 @@ func TestTheConnectorInstructionsSayItDrawsOnlyAssistantLines(t *testing.T) {
 	instructions := assistantSession.InitializeResult().Instructions
 	for _, phrase := range []string{
 		"在使用者的 K 線圖上畫線",
-		"畫線只能動助手畫的",
+		"只能動助手畫的",
 		"使用者手畫的動不了",
-		"優先用吸附",
-		"回到網頁的看盤工作區（或重新聚焦那一頁）才看得到",
 	} {
 		assert.Contains(t, instructions, phrase)
 	}
@@ -252,7 +247,7 @@ func TestTheAssembledConnectorServesJsonAndGzipOverTheWireWithinBudget(t *testin
 		return response
 	}
 
-	t.Run("gzipped JSON tools/list within 35 KiB wire budget", func(t *testing.T) {
+	t.Run("gzipped JSON tools/list within the wire budget", func(t *testing.T) {
 		response := sendMcpPost("gzip")
 		wireBytes, readError := io.ReadAll(response.Body)
 		require.NoError(t, readError)
@@ -261,8 +256,8 @@ func TestTheAssembledConnectorServesJsonAndGzipOverTheWireWithinBudget(t *testin
 		assert.True(t, strings.HasPrefix(response.Header.Get("Content-Type"), "application/json"))
 		assert.Equal(t, "gzip", response.Header.Get("Content-Encoding"))
 		assert.Contains(t, response.Header.Values("Vary"), "Accept-Encoding")
-		assert.LessOrEqualf(t, len(wireBytes), 35*1024,
-			"gzipped tools/list wire size exceeded 35 KiB (%d bytes)", len(wireBytes))
+		assert.LessOrEqualf(t, len(wireBytes), maximumGzipToolsListBytes,
+			"gzipped tools/list wire size is %d bytes, over the limit of %d", len(wireBytes), maximumGzipToolsListBytes)
 
 		gzipReader, openError := gzip.NewReader(strings.NewReader(string(wireBytes)))
 		require.NoError(t, openError)
@@ -284,8 +279,8 @@ func TestTheAssembledConnectorServesJsonAndGzipOverTheWireWithinBudget(t *testin
 		assert.Empty(t, response.Header.Get("Content-Encoding"))
 		assert.Contains(t, response.Header.Values("Vary"), "Accept-Encoding")
 		assert.True(t, json.Valid(wireBytes))
-		assert.LessOrEqualf(t, len(wireBytes), 140*1024,
-			"raw tools/list wire size exceeded 140 KiB (%d bytes)", len(wireBytes))
+		assert.LessOrEqualf(t, len(wireBytes), maximumRawToolsListBytes,
+			"raw tools/list wire size is %d bytes, over the limit of %d", len(wireBytes), maximumRawToolsListBytes)
 		assert.Contains(t, string(wireBytes), "trading_get_backtest_run")
 	})
 }

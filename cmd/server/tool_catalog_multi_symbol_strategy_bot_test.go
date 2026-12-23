@@ -20,10 +20,10 @@ func TestWritingAStrategyBotAsksForARequiredListOfSymbols(t *testing.T) {
 			assert.True(t, symbols.IsRequired)
 			assert.Equal(t, string(vo.ToolParameterKindArray), symbols.Kind)
 			for _, phrase := range []string{
-				"1 到 10 個、不得重複", "大小寫不同視為同一個", "超過 10 個都會被拒絕",
-				"每一個標的都必須已經在合約追蹤名單上", "不得超過**任何一個**標的的上限",
-				"修改時給的是修改後的完整清單", "新加的從空白開始", "沒列進去的就是要移除",
-				"過去的執行紀錄仍保留", "漏列一個就是把它移除",
+				"1 到 10 個、不得重複",
+				"須已在合約追蹤名單上", "不得超過任何一個標的的上限",
+				"修改時給完整清單",
+				"漏列一個就是移除它",
 			} {
 				assert.Contains(t, symbols.Description, phrase)
 			}
@@ -87,7 +87,7 @@ func TestWritingAStrategyBotWithoutSymbolsIsNotSent(t *testing.T) {
 func TestCreatingAStrategyBotSaysItWatchesUpToTenSymbols(t *testing.T) {
 	description := abilityNamed(t, "trading_create_strategy_bot").Description
 
-	assert.Contains(t, description, "在 1 到 10 個交易標的（監聽標的）上定時自己跑")
+	assert.Contains(t, description, "在 1 到 10 個監聽標的上定時自己跑")
 	assert.NotContains(t, description, "在一個交易標的上")
 }
 
@@ -95,10 +95,10 @@ func TestRewritingAStrategyBotSaysTheListIsCompleteAndWhyARemovalIsRefused(t *te
 	description := abilityNamed(t, "trading_update_strategy_bot").Description
 
 	for _, phrase := range []string{
-		"**symbols 是修改後的完整清單**", "也要把原本的標的照抄回去",
-		"整次修改什麼都不改",
-		"watchedSymbolHoldsPosition", "還有機器人持倉，要先讓它空手才能移除",
-		"watchedSymbolAutoOrderOutstanding", "還有沒做完的自動下單，要等它做完才能移除",
+		"**symbols 是修改後的完整清單**", "只改別的也要照抄",
+		"被拒時整次都不改",
+		"watchedSymbolHoldsPosition（先空手）",
+		"watchedSymbolAutoOrderOutstanding（等下單做完）",
 		"**不要重送同一份**",
 	} {
 		assert.Contains(t, description, phrase)
@@ -106,31 +106,20 @@ func TestRewritingAStrategyBotSaysTheListIsCompleteAndWhyARemovalIsRefused(t *te
 }
 
 func TestEveryAbilityAnsweringWithABotSaysHowToReadEachWatchedSymbol(t *testing.T) {
-	canonical := abilityNamed(t, "trading_get_strategy_bot").Description
-	for _, phrase := range []string{
-		"watchedSymbols", "lastSentSignal 上一次送出的信號（沒送過就沒有）", "conflicting", "autoOrderPosition",
-		"機器人本身**不再**有單一的 symbol",
-		"**整台停擺**", "**標的停擺**", "**其他標的照常、機器人仍在跑**",
-		"**兩種停擺看它寫在哪裡分，不看它的值**", "也可能是 scriptFailed 或 orderFlowRefused",
-		"scriptFailed", "orderFlowRefused",
-		"只盯一個標的時，它停擺就是整台停擺",
-		"**停止再啟動**會清掉每個標的的停擺、上一次送出的信號與衝突記號，機器人持倉不動",
-		"每一個標的都跑（含停擺中的），跑出結論的標的就不再停擺",
-	} {
-		assert.Contains(t, canonical, phrase)
-	}
-
-	for _, abilityName := range everyAbilityThatAnswersWithAStrategyBot {
-		if abilityName == "trading_get_strategy_bot" {
-			continue
-		}
+	for _, abilityName := range everyAbilityThatExplainsAStrategyBot {
 		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
-			assert.Contains(t, description, "watchedSymbols")
-			assert.Contains(t, description, "停擺")
-			assert.Contains(t, description, "trading_get_strategy_bot")
+			hint := readingHintOf(t, abilityName, aStrategyBotReply)
+			for _, phrase := range []string{
+				"各標的狀態在 watchedSymbols", "lastSentSignal（沒送過就沒有）", "conflicting", "autoOrderPosition",
+				"機器人上的 haltReason 是整台停擺；標的上的只停那個標的，其他照常",
+				"scriptFailed 是腳本出錯", "orderFlowRefused 是訂單流超過上限",
+				"停止再啟動會清掉停擺，持倉不動",
+			} {
+				assert.Contains(t, hint, phrase)
+			}
 		})
 	}
+	assert.Contains(t, abilityNamed(t, "trading_run_strategy_bot_now").Description, "停擺的標的也會跑")
 }
 
 func TestReadingABotsRoundsCanAskForOneSymbol(t *testing.T) {
@@ -139,7 +128,7 @@ func TestReadingABotsRoundsCanAskForOneSymbol(t *testing.T) {
 	symbol, isDeclared := boxNamed(ability, "symbol")
 	require.True(t, isDeclared)
 	assert.False(t, symbol.IsRequired)
-	for _, phrase := range []string{"大小寫不拘", "不給就是全部標的", "格式不對會被拒絕"} {
+	for _, phrase := range []string{"只看這個監聽標的"} {
 		assert.Contains(t, symbol.Description, phrase)
 	}
 
@@ -161,27 +150,22 @@ func TestReadingABotsRoundsSaysEachRecordNamesItsSymbol(t *testing.T) {
 	description := abilityNamed(t, "trading_list_strategy_bot_runs").Description
 
 	for _, phrase := range []string{
-		"**每一筆紀錄帶著 symbol",
-		"輪次編號（runNumber）在同一台機器人的各標的之間不重複",
-		"每個標的各記得最近 50 輪", "被移除的標的過去的紀錄仍在",
+		"新到舊",
+		"每個標的各留最近 50 輪", "只回最新 50 筆並附 totalCount",
 	} {
 		assert.Contains(t, description, phrase)
 	}
 }
 
 func TestASkippedContractRoundIsOnlyThatSymbols(t *testing.T) {
-	canonical := abilityNamed(t, "trading_list_strategy_bot_runs").Description
-	assert.Contains(t, canonical, "**只有那個標的**那一輪會直接跳過")
-	assert.Contains(t, canonical, "其他標的照常")
-
-	runNow := abilityNamed(t, "trading_run_strategy_bot_now").Description
-	assert.Contains(t, runNow, "跳過記 hold")
-	assert.Contains(t, runNow, "trading_list_strategy_bot_runs")
+	assert.Contains(t, abilityNamed(t, "trading_list_strategy_bot_runs").Description,
+		"最新合約 K 線早超過 5 分鐘時那個標的會跳過")
+	assert.Contains(t, abilityNamed(t, "trading_run_strategy_bot_now").Description, "trading_list_strategy_bot_runs")
 }
 
 func TestRemovingAContractFromTheWatchlistBlindsOnlyThatWatchedSymbol(t *testing.T) {
 	description := abilityNamed(t, "trading_remove_from_contract_watchlist").Description
 
-	assert.Contains(t, description, "同一台機器人的其他監聽標的照常")
-	assert.Contains(t, description, "watchedSymbols 裡有它")
+	assert.Contains(t, description, "監聽它的合約機器人會每一輪跳過它")
+	assert.Contains(t, description, "移除前先用 trading_list_strategy_bots 確認")
 }

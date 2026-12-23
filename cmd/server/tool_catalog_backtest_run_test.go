@@ -13,8 +13,8 @@ import (
 func TestEveryReplayTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
 	canonical := apiToolNamed(t, "trading_backtest_strategy_script").ToDefinitionDto().Description
 	for _, taught := range []string{
-		"它不等算完", "trading_get_backtest_run", "把輪次編號說給使用者",
-		"會自動開始，不要重送", "你同時最多", "超過時間上限",
+		"不等算完", "trading_get_backtest_run", "把輪次編號說給使用者",
+		"queued 會自動開始，不要重送", "同時筆數滿了就等", "trading_cancel_backtest_run",
 	} {
 		assert.Contains(t, canonical, taught)
 	}
@@ -23,14 +23,11 @@ func TestEveryReplayTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
 		t.Run(abilityName, func(t *testing.T) {
 			description := apiToolNamed(t, abilityName).ToDefinitionDto().Description
 
-			for _, taught := range []string{
-				"它不等算完", "trading_get_backtest_run", "把輪次編號說給使用者",
-				"不要重送",
-			} {
-				assert.Contains(t, description, taught)
-			}
+			assert.Contains(t, description, "立刻回輪次")
+			assert.Contains(t, description, "不等算完")
 			if abilityName != "trading_backtest_strategy_script" {
-				assert.Contains(t, description, "trading_backtest_strategy_script")
+				// Reached directly, or by way of the contract script replay it points to.
+				assert.Contains(t, description, "_strategy_script")
 			}
 			for _, noLongerSaid := range []string{"整體的時間上限", "交到你手上之前會先精簡", "回來的是成績單"} {
 				assert.NotContains(t, description, noLongerSaid)
@@ -99,8 +96,8 @@ func TestLookingAtABacktestRunTeachesHowToReadIt(t *testing.T) {
 
 	for _, taught := range []string{
 		"queued", "running", "succeeded", "failed", "cancelled", "progressPercent",
-		"最多 60", "超過時間上限", "被重新啟動打斷", "不是腳本壞了",
-		"equityCurvePointTotalCount", "closedTradeTotalCount", "404", "前面還有在跑的",
+		"waitSeconds", "超過時間上限", "被重新啟動打斷", "不是腳本壞了",
+		"result.readingHint", "會自動開始",
 	} {
 		assert.Contains(t, description, taught)
 	}
@@ -125,7 +122,7 @@ func TestListingBacktestRunsFiltersOnlyWhatWasAsked(t *testing.T) {
 	assert.Equal(t, "/backtest-runs", request.Path)
 	assert.Equal(t, map[string]string{"status": "failed", "limit": "20"}, request.Query)
 
-	for _, taught := range []string{"totalCount", "新到舊", "預設 20", "最多 200", "不要憑記憶重跑"} {
+	for _, taught := range []string{"totalCount", "新到舊", "不要憑記憶重跑"} {
 		assert.Contains(t, ability.Description, taught)
 	}
 }

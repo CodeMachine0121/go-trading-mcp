@@ -25,20 +25,16 @@ var symbolScreeningAbilityNames = []string{
 }
 
 func TestEveryScreeningAbilitySaysOnlyAdministratorsMayUseItAndNotToRetry(t *testing.T) {
-	instructions := serverInstructions(t)
-	for _, taught := range []string{"標的篩選", "只有管理員能用", "這是管理員功能", "不要重試", "營運者在系統外開通"} {
-		assert.Contains(t, instructions, taught)
-	}
+	assert.Contains(t, serverInstructions(t),
+		"**標【管理員】的能力**：被拒絕時照原話轉達、不要重試，也不要教使用者怎麼變成管理員")
 
-	for _, abilityName := range symbolScreeningAbilityNames {
-		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
-
-			for _, taught := range []string{"只有管理員能用", "這是管理員功能", "不要重試", "系統說明"} {
-				assert.Contains(t, description, taught)
-			}
-		})
+	markedAbilityNames := []string{}
+	for _, definition := range everyDefinition() {
+		if strings.HasPrefix(definition.Description, "【管理員】") {
+			markedAbilityNames = append(markedAbilityNames, definition.Name)
+		}
 	}
+	assert.ElementsMatch(t, symbolScreeningAbilityNames, markedAbilityNames)
 }
 
 func TestEveryScreeningAbilityAsksTheRightPlace(t *testing.T) {
@@ -119,7 +115,7 @@ func TestSubmittingAScreeningNeedsAProfileAndSymbols(t *testing.T) {
 		require.True(t, isDeclared, requiredName)
 		assert.True(t, box.IsRequired, requiredName)
 	}
-	for _, taught := range []string{"把篩選編號說給使用者", "不要重送", "照使用者貼的原樣"} {
+	for _, taught := range []string{"立刻回編號：說給使用者", "不要重送", "trading_get_symbol_screening_run"} {
 		assert.Contains(t, ability.Description, taught)
 	}
 }
@@ -206,13 +202,13 @@ func TestBothProfileWritesTakeTheSameBoxes(t *testing.T) {
 }
 
 func TestLookingAtAScreeningTeachesHowToReadTheVerdicts(t *testing.T) {
-	description := abilityNamed(t, "trading_get_symbol_screening_run").Description
+	hint := readingHintOf(t, "trading_get_symbol_screening_run", aFinishedScreeningReply)
 
 	for _, taught := range []string{
 		"passed", "rejected", "unfinished", "cancelled", "basicCondition", "portability",
-		"gapReductionDays", "最長空窗縮短了幾天", "recommendationRank 1 是最值得考慮的", "不是買賣建議",
+		"gapReductionDays", "最長空窗縮短了幾天", "recommendationRank 1 最值得考慮", "不是買賣建議", "無法完成，不是標的不好",
 	} {
-		assert.Contains(t, description, taught)
+		assert.Contains(t, hint, taught)
 	}
 }
 
