@@ -118,6 +118,7 @@ func TestSubmittingAScreeningNeedsAProfileAndSymbols(t *testing.T) {
 	for _, taught := range []string{"立刻回編號：說給使用者", "不要重送", "trading_get_symbol_screening_run"} {
 		assert.Contains(t, ability.Description, taught)
 	}
+	assert.Contains(t, boxDescription(t, "trading_submit_symbol_screening_run", "symbols"), "照使用者貼的原樣")
 }
 
 func TestLookingAtAScreeningCanWaitAWhile(t *testing.T) {

@@ -315,7 +315,7 @@ func boxDescription(t *testing.T, abilityName string, boxName string) string {
 	return box.Description
 }
 
-func TestRecordingATradeSaysAnUnlabelledFirstRecordOpensThePosition(t *testing.T) {
+func TestRecordingATradeShowsAnEntryRecordAndItsRequiredFields(t *testing.T) {
 	description := boxDescription(t, "trading_record_contract_trade", "firstEntryFill")
 
 	assert.Contains(t, description, `"kind":"entry"`)

@@ -125,6 +125,9 @@ func TestListingBacktestRunsFiltersOnlyWhatWasAsked(t *testing.T) {
 	for _, taught := range []string{"totalCount", "新到舊", "不要憑記憶重跑"} {
 		assert.Contains(t, ability.Description, taught)
 	}
+	for _, taught := range []string{"預設 20", "上限 200"} {
+		assert.Contains(t, boxDescription(t, "trading_list_backtest_runs", "limit"), taught)
+	}
 }
 
 func TestCancellingABacktestRunNamesTheRun(t *testing.T) {

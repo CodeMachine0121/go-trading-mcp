@@ -146,7 +146,7 @@ func TestReadingABotsRoundsCanAskForOneSymbol(t *testing.T) {
 	assert.Empty(t, everyRequest.Query)
 }
 
-func TestReadingABotsRoundsSaysEachRecordNamesItsSymbol(t *testing.T) {
+func TestReadingABotsRoundsSaysTheirOrderAndHowManyAreKept(t *testing.T) {
 	description := abilityNamed(t, "trading_list_strategy_bot_runs").Description
 
 	for _, phrase := range []string{

@@ -217,6 +217,7 @@ func TestASpotStrategyBoxSaysOnlyASpotStrategyFits(t *testing.T) {
 	for _, phrase := range []string{"須為使用者自己的、同一種行情", "不給即自行判斷"} {
 		assert.Contains(t, boxDescription(t, "trading_record_spot_trade", "tradingStrategyId"), phrase)
 	}
+	assertRefusalReaches(t, "trading_record_spot_trade", "只能指名 K 線（現貨）交易策略")
 }
 
 func TestSpotDefaultsAreLeftToTheTradingService(t *testing.T) {
