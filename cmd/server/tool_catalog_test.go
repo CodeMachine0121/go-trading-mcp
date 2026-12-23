@@ -452,28 +452,26 @@ func TestTheExitDistancesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 	stopLoss, isDeclared := boxNamed(replay, "stopLossPercentage")
 	require.True(t, isDeclared)
 
-	assert.Contains(t, stopLoss.Description, "不給就是完全不模擬止損")
+	assert.Contains(t, stopLoss.Description, "不給就是不模擬止損")
 	assert.Contains(t, stopLoss.Description, "進場價")
 	assert.Contains(t, stopLoss.Description, "同名、不同事")
-	assert.Contains(t, stopLoss.Description, "正好 100 可以")
+	// The range is the trading service's to say.
+	assertRefusalReaches(t, "trading_backtest_strategy_script", "停損距離不得超過 100%——那會讓價格變成負數")
 
 	takeProfit, isDeclared := boxNamed(replay, "takeProfitPercentage")
 	require.True(t, isDeclared)
 
-	assert.Contains(t, takeProfit.Description, "一律算止損")
+	assert.Contains(t, takeProfit.Description, "同一根同時碰到止損與止盈算止損")
 }
 
 // A report card with the exits simulated needs one more number read off it, and the
-// tool description is the only place an assistant learns that.
+// guide that arrives with it is the only place an assistant learns that.
 func TestReplayingAScriptSaysWhyTheStopCountMatters(t *testing.T) {
-	description := abilityNamed(t, "trading_backtest_strategy_script").Description
+	hint := readingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
-	assert.Contains(t, description, "stopLossExitCount")
-	// The whole sentence, not the bare word. The wipe-out note added a second
-	// `exitReason` to this description, so matching the word alone stopped proving
-	// that *this* paragraph still points at it — the stop-count story could lose
-	// its pointer entirely and this would stay green.
-	assert.Contains(t, description, "每一筆交易自己也帶著 exitReason")
+	assert.Contains(t, hint, "stopLossExitCount")
+	// The whole sentence, so the pointer to each trade's own reason cannot be lost.
+	assert.Contains(t, hint, "每筆交易的 exitReason 說它怎麼出場")
 }
 
 // The cost rates live in the shared list for the same reason the exit distances do:
@@ -514,11 +512,11 @@ func TestTheCostRatesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 	entryCost, isDeclared := boxNamed(replay, "entryCostPercentage")
 	require.True(t, isDeclared)
 
-	assert.Contains(t, entryCost.Description, "不給就是完全不計手續費")
+	assert.Contains(t, entryCost.Description, "不給就是不計")
 	assert.Contains(t, entryCost.Description, "偏樂觀")
-	assert.Contains(t, entryCost.Description, "與交易次數成正比")
-	assert.Contains(t, entryCost.Description, "不填費率等於沒有在比較")
-	assert.Contains(t, entryCost.Description, "正好 100 可以")
+	assert.Contains(t, entryCost.Description, "比較不同交易頻率時務必填")
+	// The range is the trading service's to say.
+	assertRefusalReaches(t, "trading_backtest_strategy_script", "進場成本率不得超過 100%——成本不會超過成交金額本身")
 
 	exitCost, isDeclared := boxNamed(replay, "exitCostPercentage")
 	require.True(t, isDeclared)
@@ -527,11 +525,10 @@ func TestTheCostRatesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 	// "no charge", it is "the same as the entry". An assistant carrying the exit
 	// distances' rule across would believe it had set up a free exit.
 	assert.Contains(t, exitCost.Description, "沿用 entryCostPercentage")
-	assert.Contains(t, exitCost.Description, "不一樣")
 	// It cannot see the person's broker, so the usual numbers have to be here.
-	assert.Contains(t, exitCost.Description, "0.0855")
-	assert.Contains(t, exitCost.Description, "0.3855")
-	assert.Contains(t, exitCost.Description, "幣安")
+	assert.Contains(t, exitCost.Description, "台股買 0.0855")
+	assert.Contains(t, exitCost.Description, "賣 0.3855")
+	assert.Contains(t, exitCost.Description, "幣安吃單各 0.1")
 }
 
 // A costed report card carries one more number and quietly changes the meaning of two
@@ -539,15 +536,13 @@ func TestTheCostRatesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 // profit as the price move will call a round trip that earned less than its fees a
 // winning trade — exactly the misreading this whole change exists to remove.
 func TestBothReplaysSayHowToReadACostedReportCard(t *testing.T) {
-	canonical := abilityNamed(t, "trading_backtest_strategy_script").Description
-	for _, phrase := range []string{"totalTransactionCost", "被手續費吃掉", "淨額", "勝率"} {
-		assert.Contains(t, canonical, phrase)
-	}
+	hint := readingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
+	assert.Contains(t, hint, "totalTransactionCost 是總成本")
+	assert.Contains(t, hint, "profit 與勝率都是扣成本後的淨額")
 
-	sibling := abilityNamed(t, "trading_backtest_trading_strategy").Description
-	for _, phrase := range []string{"totalTransactionCost", "淨額", "勝率", "trading_backtest_strategy_script"} {
-		assert.Contains(t, sibling, phrase)
-	}
+	// Both replays send the assistant to that one report card.
+	assert.Contains(t, abilityNamed(t, "trading_backtest_strategy_script").Description, "用 trading_get_backtest_run 看結果")
+	assert.Contains(t, abilityNamed(t, "trading_backtest_trading_strategy").Description, "看結果與排隊規則同 trading_backtest_strategy_script")
 }
 
 // The assistant's whole loop is build, replay, read the report card, adjust, go live —
@@ -560,7 +555,7 @@ func TestPuttingABotLiveSaysHowToReconcileTheExits(t *testing.T) {
 	// What it must no longer claim: that a replay never counts them.
 	assert.NotContains(t, description, "從頭到尾不把止損止盈算進去")
 	// What it must still refuse to let the assistant do.
-	assert.Contains(t, description, "還沒有對過帳")
+	assert.Contains(t, description, "止損止盈上線前先用回測對過")
 	// And the way out, named, because "go and reconcile it" without the box names is
 	// advice the assistant cannot act on.
 	assert.Contains(t, description, "stopLossPercentage")
@@ -648,38 +643,46 @@ func TestTheEntryCostIsTakenOfWhatWasPutDown(t *testing.T) {
 		abilityNamed(t, "trading_backtest_strategy_script"), "entryCostPercentage")
 	require.True(t, isDeclared)
 
-	assert.Contains(t, entryCost.Description, "佔**押下去的金額**的百分之幾")
+	assert.Contains(t, entryCost.Description, "佔押下去的金額（合約為名目）")
 	assert.NotContains(t, entryCost.Description, "曝險金額")
 	assert.NotContains(t, entryCost.Description, "槓桿")
 }
 
 // Both spot replays say what they replay — and, just as importantly, where the rest
-// went. Word for word, because they replay the same thing.
+// went.
 //
 // The second half is the part an assistant cannot work out from the boxes. A missing
 // box reads as "not supported yet, try another way", and the way it tries is bending
 // somebody's spot strategy into a shape that produces a report card for trades they
-// did not mean. The note ends by sending it to the contract replays instead.
+// did not mean. So each one names the contract replay to use instead.
 func TestBothReplaysSayTheyOnlyEverTradeSpot(t *testing.T) {
-	for _, abilityName := range []string{
-		"trading_backtest_strategy_script",
-		"trading_backtest_trading_strategy",
-	} {
-		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
+	testCases := []struct {
+		abilityName string
+		mustSay     []string
+	}{
+		{"trading_backtest_strategy_script", []string{
+			"**現貨**行情", "只買進與賣出平倉，沒有放空、槓桿或交易模式", "改用 trading_backtest_contract_strategy_script",
+		}},
+		{"trading_backtest_trading_strategy", []string{
+			"只重演現貨", "放空、槓桿或合約交易策略用 trading_backtest_contract_trading_strategy",
+		}},
+	}
 
-			assert.Contains(t, description, "只重演現貨")
-			assert.Contains(t, description, "空手時聽到賣出什麼都不做")
-			assert.Contains(t, description, "沒有交易模式可以指定")
-			assert.Contains(t, description, "改用合約重演")
-			assert.Contains(t, description, "trading_backtest_contract_strategy_script")
-			assert.Contains(t, description, "trading_backtest_contract_trading_strategy")
-			assert.NotContains(t, description, "這個服務目前不做")
-			assert.NotContains(t, description, "這個服務目前只重演現貨")
+	for _, testCase := range testCases {
+		t.Run(testCase.abilityName, func(t *testing.T) {
+			ability := abilityNamed(t, testCase.abilityName)
+
+			for _, phrase := range testCase.mustSay {
+				assert.Contains(t, ability.Description, phrase)
+			}
+			for _, boxName := range []string{"tradingMode", "leverage"} {
+				_, isDeclared := boxNamed(ability, boxName)
+				assert.False(t, isDeclared, boxName)
+			}
+			assert.NotContains(t, ability.Description, "這個服務目前不做")
+			assert.NotContains(t, ability.Description, "這個服務目前只重演現貨")
 		})
 	}
-	assert.Contains(t, abilityNamed(t, "trading_backtest_strategy_script").Description, spotOnlyReplayNote)
-	assert.Contains(t, abilityNamed(t, "trading_backtest_trading_strategy").Description, "trading_backtest_strategy_script")
 }
 
 // The report card no longer carries a count of positions taken off because the money
@@ -692,21 +695,14 @@ func TestNoReplayPromisesAWipeOutCount(t *testing.T) {
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
-
-			assert.NotContains(t, description, "liquidationExitCount")
-			// Forced liquidation may still be *named*, and is — but only in the
-			// sentence saying this service does not do it. What must not survive is
-			// a promise that the report card counts them.
-			assert.NotContains(t, description, "成績單多一個 liquidationExitCount")
-			assert.Contains(t, description, "不會有強制平倉這種出場")
-			// The figure that is still on the report card is still described, so this
-			// is not passing because the description lost its report-card paragraph
-			// altogether.
-			assert.Contains(t, description, "totalTransactionCost")
-		})
+		assert.NotContains(t, abilityNamed(t, abilityName).Description, "liquidationExitCount", abilityName)
 	}
+
+	hint := readingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
+	assert.NotContains(t, hint, "liquidationExitCount")
+	// The figure that is still on the report card is still described, so this is not
+	// passing because the guide lost its report-card paragraph altogether.
+	assert.Contains(t, hint, "totalTransactionCost")
 }
 
 func TestAdoptingSaysItHandsOverACopyThatTheAuthorCanNoLongerChange(t *testing.T) {
@@ -715,19 +711,15 @@ func TestAdoptingSaysItHandsOverACopyThatTheAuthorCanNoLongerChange(t *testing.T
 	assert.Contains(t, description, "複製一份給你")
 	assert.Contains(t, description, "看不到算式、改不動、不能再上架")
 	assert.Contains(t, description, "不會影響它")
-	assert.Contains(t, description, "同名的策略腳本（包括再加入同一支）時會被拒絕")
-	assert.Contains(t, description, "trading_delete_strategy_script")
+	assert.Contains(t, description, "已有同名的會被拒絕")
 }
 
 func TestBothTradingStrategyWritesSayOnlyOnesOwnScriptsMayBeNamed(t *testing.T) {
-	for _, name := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
-		t.Run(name, func(t *testing.T) {
-			description := abilityNamed(t, name).Description
-
-			assert.Contains(t, description, "信號來源只能指名你自己的策略腳本")
-			assert.Contains(t, description, "要先用 trading_adopt_strategy_script 加入")
-		})
+	for _, abilityName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
+		assert.Contains(t, boxDescription(t, abilityName, "signalSources"), "只能指名你自己的（含市集副本）", abilityName)
 	}
+	// How somebody else's script becomes one of those copies.
+	assert.Contains(t, abilityNamed(t, "trading_adopt_strategy_script").Description, "複製一份給你")
 }
 
 func TestChangingThePasswordWarnsThatThisConnectorMustBeReconnected(t *testing.T) {
@@ -888,18 +880,16 @@ func TestBothSpotReplaysOfferSlippageWithoutDemandingIt(t *testing.T) {
 }
 
 // Like a missing cost rate, a missing slippage comes back as a better report card, so the
-// description has to say so, and say which fills move and what is refused.
+// description has to say so, and say which fills move.
 func TestTheSlippageBoxSaysWhatCannotBeDiscoveredBySending(t *testing.T) {
 	box, isDeclared := boxNamed(abilityNamed(t, "trading_backtest_strategy_script"), "slippagePercentage")
 	require.True(t, isDeclared)
 
-	for _, phrase := range []string{
-		"不給就是完全不計", "與交易次數成正比",
-		"信號／止損／止盈皆算", "強平不算",
-		"負值或 >100 拒絕", "正好 100 可以",
-	} {
-		assert.Contains(t, box.Description, phrase)
-	}
+	assert.Contains(t, box.Description, "每次成交的不利滑點（強平不算）")
+	assert.Contains(t, box.Description, "不給就是不計，成績偏樂觀")
+	// The range is the trading service's to say.
+	assertRefusalReaches(t, "trading_backtest_strategy_script", "滑點不得為負——負的滑點等於每一筆都成交得比市價好")
+	assertRefusalReaches(t, "trading_backtest_strategy_script", "滑點不得超過 100%——那會讓賣出的成交價變成負數")
 }
 
 // What the assistant gives is sent as it is; what it leaves blank is not sent at all.

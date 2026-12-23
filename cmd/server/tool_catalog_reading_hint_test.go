@@ -29,6 +29,15 @@ var everyAbilityThatExplainsAStrategyBot = []string{
 	"trading_run_strategy_bot_now",
 }
 
+// assertRefusalReaches says this ability hands the trading service's own refusal on word
+// for word, which is why its description does not have to repeat the rule.
+func assertRefusalReaches(t *testing.T, abilityName string, refusal string) {
+	t.Helper()
+
+	reply := `{"message":"` + refusal + `"}`
+	assert.Equal(t, reply, relayedBy(t, abilityName, vo.TradingServiceRefused, reply), abilityName)
+}
+
 // everyDefinition is the whole catalogue as the assistant is told about it.
 func everyDefinition() []dto.ToolDefinitionDto {
 	definitions := []dto.ToolDefinitionDto{}

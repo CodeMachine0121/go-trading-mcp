@@ -109,46 +109,43 @@ func TestTheScriptBoxTeachesBothEntryPoints(t *testing.T) {
 
 // Every figure a contract bar carries, by the name a script reads it under.
 func TestTheContractScriptNoteNamesEveryFigure(t *testing.T) {
+	ability := abilityNamed(t, "trading_create_strategy_script")
 	for _, phrase := range []string{
-		"func Calculate(data []indicator.ContractKCandle)",
 		// The spot figures, under the same names.
-		"現貨 K 線有的每一項這裡都有、而且同名",
+		"現貨 K 線有的每一項都有且同名",
 		"Symbol、OpenTimeUnixSeconds、Open、High、Low、Close、Volume、QuoteVolume、TakerBuyBaseVolume、TakerBuyQuoteVolume",
 		// And what is added.
-		"TradeCount", "indicator.PriceLine", "Mark、Index、PremiumIndex", "Open／High／Low／Close",
-		"FundingRate", "FundingSettledInBar", "OpenInterest、OpenInterestValue",
-		"AccountLongShare、AccountShortShare、AccountLongShortRatio",
+		"TradeCount", "Mark、Index、PremiumIndex（各含 Open／High／Low／Close）",
+		"OpenInterest、OpenInterestValue", "AccountLongShare、AccountShortShare、AccountLongShortRatio",
 		"TopTraderPositionLongShare、TopTraderPositionShortShare、TopTraderPositionLongShortRatio",
-		// A missing value is a zero, in the three ways it happens.
+		// A missing value is a zero, and older statistics can be fetched.
 		"沒有值一律是零，分不出「沒錄到」與「真的是零」",
-		"舊資料沒有指數價格與溢價指數", "第一次結算之前沒有費率",
-		// A statistic exists wherever it was recorded or synced, not only for thirty days.
-		"持倉統計**只有錄到或同步過的那段才有值**", "trading_sync_contract_k_candle_history",
+		"較早的持倉統計用 trading_sync_contract_k_candle_history 補",
 		// A carried rate is not a payment.
-		"資金費率每一格都延續上一次結算的費率，只有 FundingSettledInBar 為真的那一格才是真的收付",
+		"FundingRate（延續上次結算）與 FundingSettledInBar（為真那一格才真的收付）",
 	} {
-		assert.Contains(t, contractKCandleScriptNote, phrase)
+		assert.Contains(t, ability.Description, phrase)
 	}
+	assert.Contains(t, boxDescription(t, "trading_create_strategy_script", "script"), "吃合約行情的收 []indicator.ContractKCandle")
 }
 
 // Where a contract script can go — a contract bot included — said before the assistant
 // takes it there, and never rewritten into a spot one to fit a spot bot.
 func TestTheContractScriptNoteSaysWhereItCanGo(t *testing.T) {
-	for _, phrase := range []string{
-		"trading_calculate_contract_indicator",
-		"trading_backtest_contract_strategy_script",
-		"當吃合約行情的交易策略的信號來源",
-		"掛上一台合約機器人",
-		"marketDataKind 給 contractKCandle",
-		"不要替使用者改寫成一支吃 K 線的",
-	} {
-		assert.Contains(t, contractKCandleScriptNote, phrase)
-	}
+	assert.Contains(t, abilityNamed(t, "trading_calculate_contract_indicator").Description, "算式須收 []indicator.ContractKCandle")
+	assert.Contains(t, abilityNamed(t, "trading_backtest_contract_strategy_script").Description, "一支吃合約行情的策略腳本")
+	assert.Contains(t, abilityNamed(t, "trading_create_trading_strategy").Description, "吃合約行情的掛合約機器人")
+
+	description := abilityNamed(t, "trading_create_strategy_script").Description
+	assert.Contains(t, description, "使用者要的是合約腳本時，不要改寫成吃 K 線的去湊")
 	// The old sentences would now turn a person away from things that work.
-	assert.NotContains(t, contractKCandleScriptNote, "持倉統計只留三十天")
-	assert.NotContains(t, contractKCandleScriptNote, "重演、交易策略、策略機器人還不能用它")
-	assert.NotContains(t, contractKCandleScriptNote, "策略機器人目前只跑 K 線")
-	assert.NotContains(t, contractKCandleScriptNote, "直接告訴他目前做不到")
+	for _, definition := range everyDefinition() {
+		for _, outdated := range []string{
+			"持倉統計只留三十天", "重演、交易策略、策略機器人還不能用它", "策略機器人目前只跑 K 線", "直接告訴他目前做不到",
+		} {
+			assert.NotContains(t, definition.Description, outdated, definition.Name)
+		}
+	}
 }
 
 // The shape of a contract bar is taught in one place only, and every other ability that has

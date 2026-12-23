@@ -51,18 +51,14 @@ func TestOnlyARunsParameterBoxTalksAboutThisTimesValues(t *testing.T) {
 }
 
 func TestTheContractScriptNoteNamesTheFootprint(t *testing.T) {
+	description := abilityNamed(t, "trading_create_strategy_script").Description
 	for _, phrase := range []string{
-		"Footprint（**訂單流足跡**，indicator.Footprint：PriceStep 價位寬度、Levels 一串 indicator.PriceLevel",
-		"Price、BuyVolume（買方主動吃單）、SellVolume（賣方主動吃單）、TradeCount，價位由低到高",
-		"Delta 買賣差、PointOfControl 成交最多的價位，平手取低",
-		"**訂單流足跡要先宣告一個 kind 為 orderFlowPriceStep 的參數才有**，沒宣告時整份是空的",
-		// Remembered in memory only, so a repeat can still be slow.
-		"訂單流**不存進資料庫**",
-		"重啟、或請求落在另一台分身上時會重拿",
+		"Footprint（PriceStep、由低到高的 Levels〔Price、BuyVolume、SellVolume、TradeCount〕、Delta、PointOfControl）",
+		"**訂單流足跡**要宣告 kind 為 orderFlowPriceStep 的旋鈕才有",
 	} {
-		assert.Contains(t, contractKCandleScriptNote, phrase)
+		assert.Contains(t, description, phrase)
 	}
-	assert.NotContains(t, contractKCandleScriptNote, "每次現拿")
+	assert.NotContains(t, description, "每次現拿")
 }
 
 func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {

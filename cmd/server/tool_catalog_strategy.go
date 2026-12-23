@@ -233,18 +233,3 @@ func contractBacktestApiTools() []domains.ApiToolDomain {
 		),
 	}
 }
-
-// contractKCandleScriptNote lives canonically on trading_create_strategy_script.
-const contractKCandleScriptNote = "\n\n**吃合約行情（contractKCandle）的算式**：入口 func Calculate(data []indicator.ContractKCandle) <依 resultType>（收 []indicator.KCandle 算不動）。" +
-	"**現貨 K 線有的每一項這裡都有、而且同名**（Symbol、OpenTimeUnixSeconds、Open、High、Low、Close、Volume、QuoteVolume、TakerBuyBaseVolume、TakerBuyQuoteVolume），另多：" +
-	"TradeCount（int64）；Mark、Index、PremiumIndex（各為 indicator.PriceLine，含 Open／High／Low／Close，溢價指數可負）；" +
-	"FundingRate 與 FundingSettledInBar（**資金費率每一格都延續上一次結算的費率，只有 FundingSettledInBar 為真的那一格才是真的收付**）；" +
-	"OpenInterest、OpenInterestValue、AccountLongShare、AccountShortShare、AccountLongShortRatio、TopTraderPositionLongShare、TopTraderPositionShortShare、TopTraderPositionLongShortRatio；" +
-	"Footprint（**訂單流足跡**，indicator.Footprint：PriceStep 價位寬度、Levels 一串 indicator.PriceLevel 含 Price、BuyVolume（買方主動吃單）、SellVolume（賣方主動吃單）、TradeCount，價位由低到高、Delta 買賣差、PointOfControl 成交最多的價位，平手取低）。" +
-	"\n\n**訂單流足跡要先宣告一個 kind 為 orderFlowPriceStep 的參數才有**，沒宣告時整份是空的；訂單流**不存進資料庫**（過往讀交易所每日檔、近兩日即時查，僅記憶體暫存，重啟、或請求落在另一台分身上時會重拿）；一次至多 31 個 UTC 日曆日（含回看與暖機），上限規則詳見 trading_backtest_contract_strategy_script。" +
-	"\n\n**沒有值一律是零，分不出「沒錄到」與「真的是零」**：舊資料沒有指數價格與溢價指數、第一次結算之前沒有費率、持倉統計**只有錄到或同步過的那段才有值**（更早的用 trading_sync_contract_k_candle_history 補）。" +
-	"\n\n合約腳本用於 trading_calculate_contract_indicator、trading_backtest_contract_strategy_script、當吃合約行情的交易策略的信號來源與掛上一台合約機器人（marketDataKind 給 contractKCandle）；不要替使用者改寫成一支吃 K 線的去湊現貨機器人。"
-
-// spotOnlyReplayNote lives canonically on trading_backtest_strategy_script.
-const spotOnlyReplayNote = "\n\n**這兩件只重演現貨**（買入開倉、賣出平倉，空手時聽到賣出什麼都不做；**沒有交易模式可以指定，也開不了槓桿**，不會有強制平倉這種出場；吃合約行情的會被拒絕）。" +
-	"使用者要放空、開槓桿或操作合約時，**改用合約重演**（trading_backtest_contract_strategy_script、trading_backtest_contract_trading_strategy），不要在現貨裡換設定去湊。"

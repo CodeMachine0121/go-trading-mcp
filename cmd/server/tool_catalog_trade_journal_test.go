@@ -142,7 +142,7 @@ func TestEachAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
 func TestRecordingATradeTellsTheAssistantWhatToReportBack(t *testing.T) {
 	description := abilityNamed(t, "trading_record_contract_trade").Description
 
-	for _, phrase := range []string{"編號", "開倉均價", "計畫風險", "記下的時間"} {
+	for _, phrase := range []string{"回覆時說出編號、開倉均價、計畫風險與時間"} {
 		assert.Contains(t, description, phrase)
 	}
 }
@@ -156,9 +156,10 @@ func TestRecordingATradeForwardsTheTradingStrategyItFollowed(t *testing.T) {
 	})
 
 	assert.Contains(t, string(request.Body), `"tradingStrategyId":5`)
-	for _, phrase := range []string{"只能是使用者自己的合約交易策略", "K 線交易策略會被拒絕", "不給即自行判斷"} {
+	for _, phrase := range []string{"須為使用者自己的、同一種行情", "不給即自行判斷"} {
 		assert.Contains(t, boxDescription(t, "trading_record_contract_trade", "tradingStrategyId"), phrase)
 	}
+	assertRefusalReaches(t, "trading_record_contract_trade", "只能指名合約交易策略")
 }
 
 func TestLeavingOutTheFillTimeLeavesItToTheTradingService(t *testing.T) {
@@ -191,11 +192,12 @@ func TestTheFillTimeSaysNowIsTheDefaultAndHowToReportIt(t *testing.T) {
 
 		require.True(t, isDeclared, abilityName)
 		assert.False(t, filledAt.IsRequired, abilityName)
-		for _, phrase := range []string{"省略即交易服務以現在記下", "台北時間", "RFC3339"} {
+		for _, phrase := range []string{"省略即以現在記下", "回覆後說出時間請他確認"} {
 			assert.Contains(t, filledAt.Description, phrase, abilityName)
 		}
 	}
-	assert.Contains(t, boxDescription(t, "trading_record_contract_trade", "firstEntryFill"), "省略即交易服務以現在記下")
+	assert.Contains(t, boxDescription(t, "trading_record_contract_trade", "firstEntryFill"), `"filledAt":"2026-09-27T14:03:00+08:00"`)
+	assert.Contains(t, serverInstructions(t), "時間是 RFC3339 世界標準時間；交易日誌的 filledAt 帶使用者時區")
 }
 
 func TestEveryPriceBoxWarnsThatAReferencePriceIsNotTheRecordedPrice(t *testing.T) {
@@ -204,9 +206,9 @@ func TestEveryPriceBoxWarnsThatAReferencePriceIsNotTheRecordedPrice(t *testing.T
 		boxName         string
 		requiredPhrases []string
 	}{
-		{"trading_add_contract_trade_fill", "price", []string{"參考價既不是開倉價也不是平倉價", "先問他"}},
-		{"trading_update_contract_trade_fill", "price", []string{"參考價既不是開倉價也不是平倉價", "先問他"}},
-		{"trading_record_contract_trade", "firstEntryFill", []string{"參考價不是開倉價", "先問他"}},
+		{"trading_add_contract_trade_fill", "price", []string{"使用者說的實際開倉價或平倉價，不是機器人參考價", "先問他"}},
+		{"trading_update_contract_trade_fill", "price", []string{"使用者說的實際開倉價或平倉價，不是機器人參考價", "先問他"}},
+		{"trading_record_contract_trade", "firstEntryFill", []string{"使用者說的實際開倉價"}},
 	}
 
 	for _, testCase := range testCases {
@@ -214,16 +216,11 @@ func TestEveryPriceBoxWarnsThatAReferencePriceIsNotTheRecordedPrice(t *testing.T
 			assert.Contains(t, boxDescription(t, testCase.abilityName, testCase.boxName), phrase, testCase.abilityName)
 		}
 	}
-	assert.Contains(t, abilityNamed(t, "trading_record_contract_trade").Description, "參考價不是開倉價")
+	assert.Contains(t, serverInstructions(t), "價格必須是使用者說的實際價，機器人的參考價不是")
 }
 
 func TestJournalAbilitiesThatNameASymbolAskWhichJournalFirst(t *testing.T) {
-	for _, abilityName := range []string{
-		"trading_record_contract_trade", "trading_list_contract_trades",
-		"trading_record_spot_trade", "trading_list_spot_trades",
-	} {
-		assert.Contains(t, abilityNamed(t, abilityName).Description, "先問現貨還是合約", abilityName)
-	}
+	assert.Contains(t, serverInstructions(t), "同一代號可能有現貨與合約，沒說是哪一本時先問，得到回答前不要送出")
 }
 
 func TestEveryAbilitySaysWhatWillGetItRefused(t *testing.T) {
@@ -232,27 +229,26 @@ func TestEveryAbilitySaysWhatWillGetItRefused(t *testing.T) {
 		requiredPhrases []string
 	}{
 		{"trading_record_contract_trade", []string{
-			"同一標的、同一方向已有持倉中會被拒絕", "trading_add_contract_trade_fill", "沒有欄位可以指定擁有者",
-			"依序", "中途被拒就停下",
+			"同一標的同一方向已有持倉中會被拒絕", "trading_add_contract_trade_fill", "多筆依序送", "中途被拒就停下",
 		}},
-		{"trading_add_contract_trade_fill", []string{"加倉（entry）", "減倉或平倉（exit）", "減倉超過目前持倉會被拒絕", "先平倉", "可以寫檢討", "已平倉的交易不能再加倉或減倉"}},
-		{"trading_update_contract_trade_fill", []string{"只有持倉中的交易可以修正", "平倉後紀錄已鎖定", "加附註", "刪除整筆重記", "沒給的項目不會保留", "trading_get_contract_trade"}},
-		{"trading_remove_contract_trade_fill", []string{"持倉中才可刪", "不能刪到沒有開倉紀錄", "trading_delete_contract_trade"}},
-		{"trading_update_contract_trade_plan", []string{"平倉後計畫已鎖定", "trading_add_contract_trade_note", "沒給的項目會被清空", "trading_get_contract_trade"}},
-		{"trading_add_contract_trade_note", []string{"任何狀態都能加", "附註不會改動原本的計畫"}},
-		{"trading_write_contract_trade_review", []string{"只能在平倉後寫", "持倉中會被拒絕", "之後還能改", "沒給的項目會被清空", "trading_get_contract_trade"}},
+		{"trading_add_contract_trade_fill", []string{"加倉、減倉或平倉", "減倉超過持倉會被拒絕", "先平倉", "寫檢討"}},
+		{"trading_update_contract_trade_fill", []string{"整筆取代", "平倉後已鎖定", "加附註", "刪除重記"}},
+		{"trading_remove_contract_trade_fill", []string{"持倉中交易", "不能刪到沒有開倉"}},
+		{"trading_update_contract_trade_plan", []string{"整份取代", "平倉後已鎖定", "trading_add_contract_trade_note"}},
+		{"trading_add_contract_trade_note", []string{"任何狀態都能加"}},
+		{"trading_write_contract_trade_review", []string{"平倉後才能寫", "寫或改", "整份取代"}},
 		{"trading_set_contract_trade_setup_tags", []string{"整組取代", "空陣列即全部拿掉"}},
-		{"trading_list_contract_trades", []string{"省略 limit 即最近 20 筆", "由新到舊", "說出總數", "status=closed"}},
-		{"trading_get_contract_trade", []string{"不要說成 0", "找不到"}},
-		{"trading_delete_contract_trade", []string{"刪除前必須先向使用者確認是哪一筆", "先列出請他指定", "不要猜", "一併刪除"}},
-		{"trading_get_contract_trade_statistics", []string{"只計期間內平倉", "不是 0%", "沒設止損的交易不計入 R"}},
-		{"trading_compare_contract_trades_with_backtest", []string{"需要時間", "實盤照常", "策略已刪除時說無法重演", "不要立刻重送"}},
+		{"trading_list_contract_trades", []string{"預設最近 20 筆", "由新到舊", "說出總數", "status=closed"}},
+		{"trading_get_contract_trade", []string{"不要說成 0"}},
+		{"trading_delete_contract_trade", []string{"刪除前必須先向使用者確認是哪一筆", "不要猜", "全部紀錄"}},
+		{"trading_get_contract_trade_statistics", []string{"只計期間內平倉", "不是 0%", "沒設止損的不計入 R"}},
+		{"trading_compare_contract_trades_with_backtest", []string{"需要時間", "單列重演失敗時實盤照常", "不要立刻重送"}},
 		{"trading_get_trade_journal_settings", []string{"未設定"}},
-		{"trading_save_trade_journal_settings", []string{"不得為負", "只用於合約日誌", "舊紀錄的手續費不變", "沒給的那一個會被清空", "trading_get_trade_journal_settings"}},
-		{"trading_list_trade_tags", []string{"五個預設失誤標籤", "兩本日誌共用同一組"}},
+		{"trading_save_trade_journal_settings", []string{"不得為負", "合約日誌", "舊紀錄不變", "整組取代"}},
+		{"trading_list_trade_tags", []string{"兩本日誌共用"}},
 		{"trading_create_trade_tag", []string{"同一類不能重名", "不同類可以"}},
 		{"trading_rename_trade_tag", []string{"跟著改名"}},
-		{"trading_delete_trade_tag", []string{"還貼在交易上的標籤不能刪", "現貨與合約的交易一起算", "說出還有幾筆"}},
+		{"trading_delete_trade_tag", []string{"還貼在交易上的不能刪", "說出還有幾筆"}},
 	}
 	require.Len(t, testCases, len(everyTradeJournalAbility))
 
@@ -264,6 +260,11 @@ func TestEveryAbilitySaysWhatWillGetItRefused(t *testing.T) {
 			}
 		})
 	}
+
+	assert.Contains(t, serverInstructions(t), "「整份改寫」「整組取代」：沒帶到的會變空，先讀出原樣帶回再改")
+	// What these no longer spell out, the trading service says itself.
+	assertRefusalReaches(t, "trading_add_contract_trade_fill", "這筆交易已經平倉，不能再加倉或減倉")
+	assertRefusalReaches(t, "trading_delete_trade_tag", "還有 3 筆交易貼著它，請先從交易上移除或改名")
 }
 
 func TestTheDefaultsTheDescriptionsPromiseAreLeftToTheTradingService(t *testing.T) {
@@ -318,7 +319,7 @@ func TestRecordingATradeSaysAnUnlabelledFirstRecordOpensThePosition(t *testing.T
 	description := boxDescription(t, "trading_record_contract_trade", "firstEntryFill")
 
 	assert.Contains(t, description, `"kind":"entry"`)
-	assert.Contains(t, description, "kind 省略即開倉")
+	assert.Contains(t, description, "price（使用者說的實際開倉價）與 quantity 必填")
 }
 
 func TestNoContractJournalAbilitySpeaksOfFills(t *testing.T) {
@@ -340,6 +341,6 @@ func TestContractRecordsAreCalledByTheirPositionNames(t *testing.T) {
 }
 
 func TestLeavingLiquidityOutIsSaidToMeanTaker(t *testing.T) {
-	assert.Contains(t, boxDescription(t, "trading_add_contract_trade_fill", "liquidity"), "省略即吃單")
+	assert.Contains(t, boxDescription(t, "trading_add_contract_trade_fill", "liquidity"), "taker（吃單，預設）")
 	assert.Contains(t, boxDescription(t, "trading_record_contract_trade", "firstEntryFill"), "liquidity 省略即吃單")
 }
