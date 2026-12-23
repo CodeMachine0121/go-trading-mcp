@@ -43,6 +43,11 @@ type ApiToolDomain struct {
 	// condensationKind says which large-response condensation rule applies when this
 	// ability succeeds. ResponseCondensationNone hands the answer on untouched.
 	condensationKind vo.ResponseCondensationKind
+	// readingHint is how a successful answer is to be read, and
+	// readingHintRecognisedByField the field that tells the answer is the kind it
+	// explains. Both empty for an ability whose answer needs no explaining.
+	readingHint                  string
+	readingHintRecognisedByField string
 }
 
 // NewApiToolDomain declares one ability.
@@ -125,8 +130,21 @@ func (apiToolDomain ApiToolDomain) CondensingChartDrawingBoard() ApiToolDomain {
 	return apiToolDomain
 }
 
+// ExplainedBy marks this ability's successful, finished answers as arriving with how they
+// are to be read. The field says which answers those are: one without it is handed on
+// without a guide (see ReadingHintDomain).
+func (apiToolDomain ApiToolDomain) ExplainedBy(
+	readingHint string, recognisedByField string,
+) ApiToolDomain {
+	apiToolDomain.readingHint = readingHint
+	apiToolDomain.readingHintRecognisedByField = recognisedByField
+
+	return apiToolDomain
+}
+
 // Relayed is the trading service's answer as this ability hands it on. Only a
-// successful answer from an ability with a declared condensation kind is condensed; a
+// successful answer from an ability with a declared condensation kind is condensed, and
+// only a successful one from an ability that explains its answers gets a guide; a
 // refusal is the trading service's own sentence and always reaches the assistant
 // exactly as it was said.
 func (apiToolDomain ApiToolDomain) Relayed(
@@ -147,6 +165,13 @@ func (apiToolDomain ApiToolDomain) Relayed(
 		response.Content = NewKCandleSeriesResponseDomain(response.Content).ToCondensedContent()
 	case vo.ResponseCondensationChartDrawingBoard:
 		response.Content = NewChartDrawingBoardResponseDomain(response.Content).ToCondensedContent()
+	}
+
+	if apiToolDomain.readingHint != "" {
+		explained := NewReadingHintDomain(response.Content, apiToolDomain.readingHint)
+		if explained.ExplainsFinishedReplyWith(apiToolDomain.readingHintRecognisedByField) {
+			response.Content = explained.ToExplainedContent()
+		}
 	}
 
 	return response

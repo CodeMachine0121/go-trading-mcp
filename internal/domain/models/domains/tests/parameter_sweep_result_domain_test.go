@@ -209,21 +209,21 @@ func TestABacktestRunDetailCarryingAMatrixIsLaidOut(t *testing.T) {
 	require.NoError(t, json.Unmarshal(condensed["result"], &result))
 	assert.Equal(t, 6, result.CellCount)
 	assert.Contains(t, result.Segments["whole"], "totalReturnRate")
+
+	_, hint := withoutReadingHint(t, domains.NewReplayResultDomain(detail).ToCondensedContent())
+	assert.Contains(t, hint, "不挑最佳一組")
 }
 
 func TestABacktestRunDetailWithoutAMatrixIsPassedOnAsBefore(t *testing.T) {
-	testCases := []struct {
-		name   string
-		detail string
-	}{
-		{name: "a sweep still running", detail: `{"id":40,"status":"running","progressPercent":50,"parameterSweep":{"axes":[],"cellCount":6},"result":null}`},
-		{name: "a single replay's short report", detail: `{"id":41,"status":"succeeded","result":` + aReplayResultWith(3, 2, "") + `}`},
-	}
-	for _, testCase := range testCases {
-		t.Run(testCase.name, func(t *testing.T) {
-			assert.Equal(t, testCase.detail, domains.NewReplayResultDomain(testCase.detail).ToCondensedContent())
-		})
-	}
+	stillRunning := `{"id":40,"status":"running","progressPercent":50,"parameterSweep":{"axes":[],"cellCount":6},"result":null}`
+	assert.Equal(t, stillRunning, domains.NewReplayResultDomain(stillRunning).ToCondensedContent())
+
+	shortReport := aReplayResultWith(3, 2, "")
+	content, hint := withoutReadingHint(t, domains.NewReplayResultDomain(
+		`{"id":41,"status":"succeeded","result":`+shortReport+`}`).ToCondensedContent())
+	assert.NotEmpty(t, hint)
+	assert.JSONEq(t, `{"id":41,"status":"succeeded"}`, content.runWithoutResult)
+	assert.Equal(t, shortReport, content.result)
 }
 
 func TestAHundredCellSplitContractSweepComesBackAsOneSmallerAnswer(t *testing.T) {

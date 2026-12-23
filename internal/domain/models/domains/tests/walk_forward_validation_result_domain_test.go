@@ -163,6 +163,11 @@ func TestABacktestRunDetailLaysOutAWalkForwardValidationAndLeavesASweepToItsTabl
 	assert.JSONEq(t, `{"windowCount":1}`, string(walking["walkForwardValidation"]))
 	assert.Contains(t, string(swept["result"]), `"segments"`)
 	assert.NotContains(t, string(swept["result"]), `"windows"`)
+
+	_, walkingHint := withoutReadingHint(t, domains.NewReplayResultDomain(walkingDetail).ToCondensedContent())
+	assert.Contains(t, walkingHint, "walkForwardEfficiency")
+	_, sweptHint := withoutReadingHint(t, domains.NewReplayResultDomain(sweptDetail).ToCondensedContent())
+	assert.NotContains(t, sweptHint, "walkForwardEfficiency")
 }
 
 func TestTwoAxesKeepOnlyTheirNamesInOrder(t *testing.T) {
