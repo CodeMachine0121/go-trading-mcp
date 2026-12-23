@@ -206,6 +206,35 @@ How to update each one: keep what it protects, and assert it where the text now 
 
 `TestLookingAtABacktestRunTeachesWalkForwardValidation` and other tests that stayed green need a change only if their wording is moved further.
 
+**Added during implementation: 22 more, all wording.** `TestWritingAStrategyBotSaysHowToSizeAPosition` panicked on the new wording and ended the run, so the 44 tests after it never ran and 19 were missed. The other three read `contractKCandleScriptNote`, which §2 removes. The dispatching agent approved updating them by the rule above. "Refusal relayed" means the sentence was dropped because the trading service says it, so the test checks that the refusal arrives untouched.
+
+| Test file | Test | Where the assertion goes |
+| :--- | :--- | :--- |
+| `tool_catalog_contract_script_test.go` | `TestTheContractScriptNoteNamesEveryFigure` | `trading_create_strategy_script`: description and `script` box |
+| `tool_catalog_contract_script_test.go` | `TestTheContractScriptNoteSaysWhereItCanGo` | `trading_calculate_contract_indicator`, `trading_backtest_contract_strategy_script`, `trading_create_trading_strategy`, `trading_create_strategy_script`; the outdated sentences are now barred from every ability |
+| `tool_catalog_order_flow_test.go` | `TestTheContractScriptNoteNamesTheFootprint` | `trading_create_strategy_script` |
+| `tool_catalog_test.go` | `TestTheExitDistancesSayWhatCannotBeDiscoveredBySending` | Same boxes; over 100%: **refusal relayed** |
+| `tool_catalog_test.go` | `TestReplayingAScriptSaysWhyTheStopCountMatters` | Ordinary hint |
+| `tool_catalog_test.go` | `TestTheCostRatesSayWhatCannotBeDiscoveredBySending` | Same boxes; over 100%: **refusal relayed** |
+| `tool_catalog_test.go` | `TestBothReplaysSayHowToReadACostedReportCard` | Ordinary hint; both replays point to that report card |
+| `tool_catalog_test.go` | `TestPuttingABotLiveSaysHowToReconcileTheExits` | `trading_create_strategy_bot`, shorter wording |
+| `tool_catalog_test.go` | `TestTheEntryCostIsTakenOfWhatWasPutDown` | Same box |
+| `tool_catalog_test.go` | `TestBothReplaysSayTheyOnlyEverTradeSpot` | Same tools; also checks that neither has a `tradingMode` or `leverage` box |
+| `tool_catalog_test.go` | `TestNoReplayPromisesAWipeOutCount` | Both descriptions and the ordinary hint |
+| `tool_catalog_test.go` | `TestAdoptingSaysItHandsOverACopyThatTheAuthorCanNoLongerChange` | `trading_adopt_strategy_script`, shorter wording |
+| `tool_catalog_test.go` | `TestBothTradingStrategyWritesSayOnlyOnesOwnScriptsMayBeNamed` | `signalSources` box; `trading_adopt_strategy_script` |
+| `tool_catalog_test.go` | `TestTheSlippageBoxSaysWhatCannotBeDiscoveredBySending` | Same box; negative or over 100%: **refusal relayed** |
+| `tool_catalog_trade_journal_test.go` | `TestRecordingATradeTellsTheAssistantWhatToReportBack` | `trading_record_contract_trade`, shorter wording |
+| `tool_catalog_trade_journal_test.go` | `TestRecordingATradeForwardsTheTradingStrategyItFollowed` | `tradingStrategyId` box; wrong kind of strategy: **refusal relayed**. The forwarding check is untouched |
+| `tool_catalog_trade_journal_test.go` | `TestTheFillTimeSaysNowIsTheDefaultAndHowToReportIt` | `filledAt` boxes, the `firstEntryFill` example, instructions (time format) |
+| `tool_catalog_trade_journal_test.go` | `TestEveryPriceBoxWarnsThatAReferencePriceIsNotTheRecordedPrice` | `price` and `firstEntryFill` boxes; instructions |
+| `tool_catalog_trade_journal_test.go` | `TestJournalAbilitiesThatNameASymbolAskWhichJournalFirst` | Instructions |
+| `tool_catalog_trade_journal_test.go` | `TestEveryAbilitySaysWhatWillGetItRefused` | Same tools; instructions (whole rewrites); closed trade and tag in use: **refusal relayed** |
+| `tool_catalog_trade_journal_test.go` | `TestRecordingATradeSaysAnUnlabelledFirstRecordOpensThePosition` | `firstEntryFill` example shows `"kind":"entry"` |
+| `tool_catalog_trade_journal_test.go` | `TestLeavingLiquidityOutIsSaidToMeanTaker` | `liquidity` and `firstEntryFill` boxes |
+
+Facts no longer stated anywhere, following `WORDING.md`: that a missing `kind` on the first record means an opening, that leaving `filledAt` out of `firstEntryFill` means now, the pointer to `trading_delete_strategy_script` when an adopted name is taken, that order flow is not stored, and the five default mistake tags.
+
 These also change, because of the hint or the limits. The prototype did not attach hints, so this list comes from reading the tests:
 
 | Test | Change |

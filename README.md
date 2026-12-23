@@ -294,7 +294,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
   （`longShort`／`longOnly`／`shortOnly`，留白即多空反手）。
 - **`trading_backtest_contract_trading_strategy`**（`POST /trading-strategies/{id}/contract-backtests`）重演一份合約交易策略；
   條件與合約腳本重演同一份，**`tradingMode` 也由這一次說**（交易策略不再帶交易模式，留白即多空反手）。
-- 兩件共用一份條件清單（現貨那一份的延伸）與一段合約帳戶說明（`contractAccountReplayNote`）：逐倉、強平看標記價格、
+- 兩件共用一份條件清單（現貨那一份的延伸）與一段合約帳戶說明（寫在 `trading_backtest_contract_strategy_script`，另一件指過去）：逐倉、強平看標記價格、
   資金費率一律計入、分級只有今天那一組，以及怎麼讀強平、資金費用、多空分開的勝率、被擋下的開倉。
 - 建立／修改交易策略多了 `marketDataKind`（建立後不得更換、修改不給即保留）。**交易策略沒有 `tradingMode`**——
   交易服務送來即整份拒絕，所以兩件寫入都不宣告這一格（見〈交易方向與結論通知〉）。
@@ -304,15 +304,15 @@ curl localhost:8090/health   # {"status":"Healthy"}
 
 交易服務讓交易策略只回答買入、賣出、持有；「買入、賣出代表什麼」改由用它的那一方決定。
 
-- 建立／修改交易策略**不再宣告 `tradingMode`**；三件交易策略能力共用一段說明（`tradingStrategyHasNoDirectionNote`）講方向搬到哪裡，
+- 建立／修改交易策略**不再宣告 `tradingMode`**；建立交易策略的說明講方向搬到哪裡，
   同一份交易策略可以同時養做多與做空的機器人。
 - 建立／修改機器人多兩格，都是**不給就不送**（建立時交易服務套預設、修改時保留）：
   - **`tradingDirections`**（只有合約機器人）：`["long"]` 只做多（買入做多、賣出平多）、`["short"]` 只做空（賣出做空、買入平空）、兩者即多空反手；至少一個，現貨送來即拒。
   - **`notifications`**（`{buy, sell, hold}`）：預設買入開、賣出開、持有關；修改時沒給的維持原本的。關掉只是不寄那一則輪次訊息，
     信號、去重與自動下單照舊；持有通知在回到持有時寄一則「回到持有」。
 - **改交易方向**時自動下單開著即被拒（`tradingDirectionAutoOrderOn`），某個監聽標的還有持倉或沒做完的自動下單也被拒；
-  開關自動下單只能在網頁上，所以**外掛改不了真錢機器人的方向**——修改機器人的說明與伺服器總說明共用一句（`tradingDirectionNeedsAutoOrderOffNote`）。
-- 回覆機器人的七件能力說明 `tradingDirections` 與 `notifications` 的讀法。
+  開關自動下單只能在網頁上，所以**外掛改不了真錢機器人的方向**——修改機器人的說明講這件事。
+- 建立、讀取、修改、立刻跑一輪這四件的回覆帶 `readingHint`，說明 `tradingDirections`、`notifications` 與停擺的讀法。
 - 標的篩選設定照舊自己帶 `tradingMode`。
 
 ### 短線重演
@@ -322,7 +322,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
 - **`fillTiming`**：`close`（預設，說出信號那一格收盤成交）或 `nextOpen`（下一格開盤成交）。說明要助理研發短線時用 `nextOpen`。
 - **`validationStartTime`**：切出調參段與驗證段，結果多 `inSample` 與 `validation` 兩份、各自從空手開始。
   說明要助理**只拿調參段調參、只以驗證段判斷**。
-- 一段共用說明（`shortTermReplayNote`）教助理讀五格新統計：`profitFactor`、`expectancy`、`averageHoldingSeconds`、
+- 成績單上的 `readingHint` 教助理讀成績單，包括這五格統計：`profitFactor`、`expectancy`、`averageHoldingSeconds`、
   `maximumConsecutiveLossCount`、`costToGrossProfitRatio`。
 - 四件重演**不再當場回成績單、也不再等比較久**：送出就回一筆回測輪次，見下一節。
 
@@ -346,7 +346,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
 
 四件重演能力都多一個選填的 `parameterSweep`（物件，原樣轉達）：在同一份要求上變動一到兩個參數，交易服務把所有組合各重演一遍，**整次算一筆回測輪次**。
 不帶它時送出與回覆一字不變；交易服務的拒絕（例如「最多 100 格，這次是 110 格」）原話轉給助理。
-參數上的說明刻意很短（它掛在四件能力上，每件能力有 8 KiB 上限），可掃欄位、寫法、格數上限與矩陣讀法集中寫在 `trading_get_backtest_run` 的說明裡。
+參數上的說明刻意很短（它掛在四件能力上），可掃欄位、寫法與格數上限集中寫在 `trading_get_backtest_run` 的說明裡，矩陣讀法隨結果的 `readingHint` 送到。
 
 完成的參數掃描在 `trading_get_backtest_run` 的 `result` 是一張矩陣（`axes` 與 `cells`），交給助理前由 `ParameterSweepResultDomain` **重排成每種數字一張表**：
 `{axes, cellCount, segments: {whole | inSample + validation: {<數字名>: [[…]]}}, failedCells: [{values, failureReason}]}`。
@@ -358,8 +358,8 @@ curl localhost:8090/health   # {"status":"Healthy"}
 
 四件重演能力都再多一個選填的 `walkForwardValidation`（物件，原樣轉達，形狀 `{tuningStretchDays, validationStretchDays, selectionMetric}`），**一定要和 `parameterSweep` 一起送**：
 交易服務把期間切成前後相接的窗格，每個窗格在調參段上掃描、依選優指標（`totalReturnRate` 預設、`maximumDrawdown`、`winRate`）挑一格，再拿那一格跑緊接在後的驗證段，**整次算一筆回測輪次**。
-窗格上限、試算上限與所有拒絕都由交易服務判，拒絕原話轉給助理；外掛不做本地預檢。參數上的說明只是一句指向 `trading_get_backtest_run`，寫法與讀法集中寫在那裡
-（合約腳本重演離 8 KiB 只剩幾十 bytes、整份目錄 gzip 也逼近 35 KiB，所以那裡只寫要點）。
+窗格上限、試算上限與所有拒絕都由交易服務判，拒絕原話轉給助理；外掛不做本地預檢。參數上的說明只是一句指向 `trading_get_backtest_run`，寫法集中寫在那裡，讀法隨結果的 `readingHint` 送到
+（大小上限見「說明要寫在哪裡」）。
 
 完成的滾動驗證在 `trading_get_backtest_run` 的 `result` 帶 `windows`，交給助理前由 `WalkForwardValidationResultDomain` **重排成每窗格一列的短表，兩個總結數字在後**：
 `{selectionMetric, axes: [<軸名>], windowCount, windows: [{validationStartTime, validationEndTime, chosenValues, tuningSelectionFigure, validationTotalReturnRate, validationMaximumDrawdown, validationPositionOpenCount, remark?}], walkForwardEfficiency, combinedValidationReturnRate}`。
@@ -463,6 +463,29 @@ domains.NewApiToolDomain(
 
 `cmd/server/tool_catalog_test.go` 有一份**手寫的**「交易服務有什麼」清單守著這件事：
 那邊多一個端點，測試就會紅，直到這邊也補上為止。
+
+### 說明要寫在哪裡
+
+說明的每個字，每次載入能力清單都要付一次。依序問：
+
+1. 交易服務拒絕時會自己說，或回覆裡看得出來？**不寫**（除非踩到的代價很大或會誤導）。
+2. 是「怎麼讀結果」？寫進那份回覆的 `readingHint`。
+3. 三件以上能力都需要？寫進系統說明（`dependencies.go` 的 `Instructions`）。
+4. 其餘寫在收下這個請求的那一件能力上，**只寫一次**；參數說明以一句為限。
+
+真的動到錢、金鑰、刪除使用者紀錄的警告，一律留在看得到的地方。
+
+| 預算 | 上限 |
+| :--- | ---: |
+| 整份 `tools/list` | 96 KiB（98,304 bytes） |
+| 整份 gzip 後 | 24 KiB（24,576 bytes） |
+| 單一能力 | 5 KiB（5,120 bytes） |
+| 系統說明 | 2,048 字 |
+| 一段 `readingHint` | 1,000 字 |
+| **一個功能新增的清單文字** | **3,000 bytes** |
+
+放不下時先照上面四問搬走，**不要調高上限**，也不要刪別的功能的說明來騰位子。
+單一能力真的放不下時，下一步是新增一件「讀說明」的能力，另開一份規格。
 
 ## Commands
 

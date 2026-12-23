@@ -21,6 +21,7 @@ A hit on any of these is always `Important`, even if the code otherwise works.
 - **Concurrency / race hazards:** Unsynchronized shared mutable state across goroutines, leaked goroutines, or locks not safely released on all exit paths.
 - **Invalid test doubles or stale mocks:** Hand-written fake/stub repository or proxy types instead of generated mocks, or mocks under `internal/domain/interface/mocks/` out of sync with `internal/domain/interface/`.
 - **Interface / abstraction violations:** `interface` declared inside an implementation file or used to abstract pure data instead of behavior; external service interface named after a provider rather than a capability (`I{Capability}Proxy`).
+- **Catalogue budget:** a size limit raised, or how-to-read text added to a tool description instead of a `readingHint`.
 
 ## Do not report
 
