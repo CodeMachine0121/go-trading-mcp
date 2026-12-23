@@ -77,9 +77,20 @@
 | 滾動驗證效率 | `walkForwardEfficiency` | 滾動驗證效率 | 驗證段年化平均 ÷ 挑中格調參段年化平均；交易服務算好、外掛原樣轉交，`null` 寫成「無法計算」。助理回覆時**先講它與合計報酬率** | Confirmed |
 | 沒有可選的旋鈕值 | `noSelectableValues` | 沒有可選的旋鈕值 | 那個窗格調參段上每一格都重演失敗或開倉 0 次，沒有驗證段結果、不計入總結；精簡表上該列的 `remark` 寫這句 | Confirmed |
 | 精簡滾動驗證結果 | `WalkForwardValidationResultDomain` | — | 看一筆完成的滾動驗證時：每窗格一列（驗證段起訖、挑中的旋鈕值、調參段選優數字、驗證段報酬率、最大回撤、開倉次數、`remark`），之後是兩個總結數字；不帶任何交易明細與權益曲線；數字原樣照抄。看不懂的原封轉交 | Confirmed |
+| 定期定額累積 | `executionMode` 為 `dcaAccumulation` | 定期定額累積 | *(交易服務的詞)* 帳戶從零開始，每期第一個交易日**定期入金**，依買入信號分批買進，**只買不賣**。只限兩件現貨重演；不收初始資金、倉位大小模式、止損止盈，也不能搭驗證起點、參數掃描、滾動驗證 | Archeology |
+| 定期入金 | `recurringDeposit` | 定期入金 | *(交易服務的詞)* 每月或每週第一個交易日存進的固定金額，可選**期末強制買進**的天數。使用者沒說金額時助理先問 | Archeology |
+| 單筆下單金額 | `orderSizing` | 單筆下單金額 | *(交易服務的詞)* 一次買入信號花多少：固定金額或當期剩餘預算的一半 | Archeology |
+| 期末強制買進 | `orders[].reason` 為 `forceDeployAtPeriodEnd` | 期末強制買進 | *(交易服務的詞)* 週期最後 N 個交易日把當期剩餘預算一次買完；0 即不強制 | Archeology |
+| 時間加權報酬率 | `twr` | 時間加權報酬率 | *(交易服務的詞)* 扣掉入金影響的報酬率；定期定額累積的 `totalReturnRate` 等於它 | Archeology |
+| 資金加權年化報酬率 | `xirr` | 資金加權年化報酬率 | *(交易服務的詞)* 把每筆入金的日期與金額都算進去的年化報酬率；`null` 是算不出、不是 0 | Archeology |
+| 月初定期定額對照 | `dcaBaselineComparison` | 月初定期定額對照 | *(交易服務的詞)* 同樣的入金在每期第一個交易日全額買進的對照：比平均成本與累積股數。投資組合只在各標的結果裡有 | Archeology |
+| 每月結算 | `monthlyStats` | 每月結算 | *(交易服務的詞)* 每個完整交易月份一列：入金、花掉、當月均價、月底權益、當月報酬率。外掛不裁切 | Archeology |
+| 投資組合回測 | `portfolio` | 投資組合回測 | *(交易服務的詞)* 一次重演最多 10 個同市場標的，依權重（合計 1）分錢、不再平衡，**整次一筆回測輪次**；可搭定期定額累積。輪次的標的寫成逗號相連 | Archeology |
+| 相關性矩陣 | `correlationMatrix` | 相關性矩陣 | *(交易服務的詞)* 組合內兩兩標的每日報酬的相關係數，列欄順序同 `portfolio.symbols` | Archeology |
+| 成績單讀法提示 | `readingHint`（`ReplayReadingHintDomain`） | — | 外掛附在完成的定期定額累積、投資組合、參數掃描、滾動驗證結果上的一段讀法。放在結果上而不是能力說明裡，讓能力清單留在大小上限內；一般成績單不附 | Archeology |
 | 長耗時等待時間 | `TRADING_SERVICE_LONG_REQUEST_TIMEOUT_SECONDS` | — | 外掛替長耗時同步能力（現貨與合約指標計算、機器人立刻跑一輪、加入觀察／合約追蹤名單、手動補齊歷史）等交易服務回覆的時間，預設兩百一十秒，刻意長於交易服務的腳本／訂單流下載（180 秒）與機器人單輪（120 秒）上限，讓交易服務先自行回應 | Confirmed |
 | 重演等待時間 | `TRADING_SERVICE_REPLAY_TIMEOUT_SECONDS` | — | 外掛替兩件實盤 vs 回測能力（合約、現貨，多標的循序重演）與兩件可順便等的輪次查詢（`trading_get_backtest_run`、`trading_get_symbol_screening_run`）等交易服務回覆的時間，預設三百秒，刻意長於多標的循序重演與順便等上限；四件重演能力改成送出就回之後**不再用它**；其餘一般能力用預設請求等待時間（30 秒） | Confirmed |
-| 精簡重演結果 | `ReplayResultDomain` | — | **看一筆回測輪次**帶回完成的成績單交給助理前：資金曲線最多兩百點（平均取樣、頭尾必留）、交易明細只留最近一百筆並說出總數；分段的兩張各自照做；成績單數字一個不動。看不懂的回覆原封轉交 | Confirmed |
+| 精簡重演結果 | `ReplayResultDomain` | — | **看一筆回測輪次**帶回完成的成績單交給助理前：資金曲線最多兩百點（平均取樣、頭尾必留）、交易明細、定期入金、買進紀錄各只留最近一百筆並說出總數；分段的兩張各自照做；成績單數字一個不動。看不懂的回覆原封轉交 | Confirmed |
 | 精簡大型回應 | `vo.ResponseCondensationKind` + 各回覆精簡 `Domain`（`ReplayResultDomain`、`StrategyScriptListResponseDomain`、`StrategyBotRunsResponseDomain`、`KCandleSeriesResponseDomain`、`ChartDrawingBoardResponseDomain`） | — | 在成功回覆交給助理前裁切容易撐爆 LLM Context 的大型清單／序列：回測成績單取樣與裁切、策略腳本清單省略 `script` 原始碼並指往 `trading_get_strategy_script`、機器人執行紀錄逾 50 筆取最新 50 筆並附總數、現貨與合約彙總 K 線逾 200 根取最新連續 200 根並附總數、繪圖板奇異筆逾 20 點等距取樣（頭尾必留）並附原始點數。拒絕回覆、未超限或非預期形狀一律原封轉交，絕不改動保留項目的精確小數 | Confirmed |
 | 合約交易日誌能力 | *(尚未實作)* | 交易日誌的事 | 合約那一條線上代使用者操作**合約交易日誌**的每一件事：記一筆、加倉／減倉／平倉與修改、刪除紀錄、修改進場計畫、加附註、寫檢討、列出與查看交易、看績效統計、看實盤 vs 回測、列出／新增／改名／刪除標籤、看與設定手續費率、刪除交易。**名字一律帶合約**。業務規則（一標的一方向一筆持倉中、不能反手、平倉後鎖定、統計口徑）全由交易服務決定，外掛不檢查、不算任何數字 | Confirmed |
 | 口述成交 | *(尚未實作)* | 開倉／平倉（合約）、買進／賣出（現貨） | 使用者說出的實際成交：價、量、時間。合約那一本一律稱開倉、加倉、減倉、平倉與開倉價、平倉價，不說「成交」；現貨那一本稱買進、賣出。**必須是使用者說的**——機器人訊息裡的參考價不是成交價，只貼訊息沒說成交價時助理先問，不記 | Confirmed |
@@ -134,6 +145,7 @@
 | 列出我的回測輪次 | `trading_list_backtest_runs` | 助理替使用者找以前跑過的 | 新到舊、可依狀態篩、最多幾筆（預設 20、上限 200）並回總數 | 回覆時說出總數 |
 | 取消一筆回測輪次 | `trading_cancel_backtest_run` | 助理替使用者取消還沒跑完的 | 排隊中或進行中變已取消 | 已結束的拒絕原話帶回 |
 | 送出參數掃描 | `trading_backtest_*` + `parameterSweep` | 助理替使用者一次掃一到兩個參數 | 帶回一筆寫明參數掃描與格數的回測輪次 | 送出前先算格數；超過上限請使用者縮小範圍 |
+| 送出定期定額累積或投資組合回測 | `trading_backtest_strategy_script`／`trading_backtest_trading_strategy` + `executionMode`／`portfolio` | 助理替使用者送出 | 帶回一筆回測輪次；沒說的設定不送 | 使用者沒說金額或權重就先問；拒絕原話帶回 |
 | 送出標的篩選 | `trading_submit_symbol_screening_run` | 管理員要篩一串標的 | 照使用者貼的清單原樣送出，立刻帶回一筆排隊中的篩選 | 助理把篩選編號說給使用者；排隊中不要重送；同時只能一筆 |
 | 看一筆標的篩選 | `trading_get_symbol_screening_run` | 助理拿編號查 | 帶回狀態、進度與每個候選標的的結論（依推薦順序）；可順便等一下 | 不是自己的「找不到」 |
 | 看一份繪圖板 | `trading_get_chart_drawings` | 助理要畫線或移除前 | 帶回整份繪圖板（兩種來源都列、標明來源）與版本；奇異筆超過 20 個錨點時等距取樣至 20 點（頭尾必留）並附 `anchorTotalCount` | 從沒畫過是空的一份、版本 0 |
@@ -173,3 +185,6 @@
 | 改交易方向被拒 | `tradingDirectionAutoOrderOn`／`watchedSymbolHoldsPosition`／`watchedSymbolAutoOrderOutstanding` | 自動下單開著／某個標的還有機器人持倉／還有沒做完的自動下單 | 修改機器人換了交易方向時；第一種要使用者到網頁關掉自動下單，外掛做不到 |
 | 切換用途被拒 | `strategyScriptUsageInUse` | 這支腳本正被交易策略或篩選設定用著 | 切成圖表用時；訊息說出是哪幾份 |
 | 選優指標 | `totalReturnRate`／`maximumDrawdown`／`winRate` | 總報酬率／最大回撤／勝率 | 滾動驗證挑格子所依的數字；沒給即 `totalReturnRate` |
+| 執行模式 | `singlePosition`／`dcaAccumulation` | 單一倉位／定期定額累積 | 沒給即 `singlePosition` |
+| 入金週期 | `monthly`／`weekly` | 每月／每週 | 沒給即 `monthly` |
+| 單筆下單金額模式 | `fixedAmount`／`halfRemainingBudget` | 固定金額／當期剩餘預算的一半 | 定期定額累積必給 |
