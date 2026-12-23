@@ -157,9 +157,13 @@ func TestABacktestRunWithoutAResultIsHandedOnUntouched(t *testing.T) {
 }
 
 func TestNestedReplayResultCondensationPreservesExactDecimalsAndReturnsUntouchedWhenShort(t *testing.T) {
-	shortNested := `{"id":40,"status":"succeeded","result":` +
-		aReplayResultWith(50, 20, `,"inSample":`+aReplayResultWith(30, 10, "")+`,"validation":`+aReplayResultWith(40, 15, "")) + `}`
-	assert.Equal(t, shortNested, domains.NewReplayResultDomain(shortNested).ToCondensedContent())
+	shortNestedResult := aReplayResultWith(50, 20,
+		`,"inSample":`+aReplayResultWith(30, 10, "")+`,"validation":`+aReplayResultWith(40, 15, ""))
+	shortNested := `{"id":40,"status":"succeeded","result":` + shortNestedResult + `}`
+	content, hint := withoutReadingHint(t, domains.NewReplayResultDomain(shortNested).ToCondensedContent())
+	assert.NotEmpty(t, hint)
+	assert.JSONEq(t, `{"id":40,"status":"succeeded"}`, content.runWithoutResult)
+	assert.Equal(t, shortNestedResult, content.result)
 
 	longNested := `{"id":41,"status":"succeeded","result":` +
 		aReplayResultWith(500, 200, `,"inSample":`+aReplayResultWith(400, 150, "")+`,"validation":`+aReplayResultWith(300, 120, "")) + `}`

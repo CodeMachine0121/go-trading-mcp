@@ -225,3 +225,34 @@ func TestEveryCondensationKindCondensesOnlyWhenSucceeded(t *testing.T) {
 		})
 	}
 }
+
+func TestAnAbilityAnsweringWithARunExplainsOnlyFinishedSuccessfulAnswers(t *testing.T) {
+	explained := domains.NewApiToolDomain("screening", "篩選", vo.RequestVerbRead, "/s").
+		ExplainedOnceFinishedBy("通過不是買賣建議", "candidates")
+	testCases := []struct {
+		name     string
+		outcome  vo.TradingServiceOutcome
+		content  string
+		expected string
+	}{
+		{name: "finished", outcome: vo.TradingServiceSucceeded,
+			content:  `{"status":"succeeded","candidates":[1]}`,
+			expected: `{"status":"succeeded","candidates":[1],"readingHint":"通過不是買賣建議"}`},
+		{name: "running", outcome: vo.TradingServiceSucceeded,
+			content: `{"status":"running","candidates":[1]}`, expected: `{"status":"running","candidates":[1]}`},
+		{name: "not the shape it explains", outcome: vo.TradingServiceSucceeded,
+			content: `[{"candidates":[1]}]`, expected: `[{"candidates":[1]}]`},
+		{name: "refused", outcome: vo.TradingServiceRefused,
+			content: `{"candidates":[1]}`, expected: `{"candidates":[1]}`},
+		{name: "identity not recognised", outcome: vo.TradingServiceIdentityNotRecognized,
+			content: `{"candidates":[1]}`, expected: `{"candidates":[1]}`},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			relayed := explained.Relayed(vo.TradingServiceResponseVo{Outcome: testCase.outcome, Content: testCase.content})
+
+			assert.Equal(t, testCase.expected, relayed.Content)
+		})
+	}
+}

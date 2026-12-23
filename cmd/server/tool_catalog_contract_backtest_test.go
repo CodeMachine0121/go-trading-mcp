@@ -81,14 +81,10 @@ func TestTheContractReplaysHoldBackAMissingSymbol(t *testing.T) {
 // told its trading mode by the run: a trading strategy no longer says its own direction.
 func TestTheContractTradingStrategyReplayIsToldItsTradingModeByTheRun(t *testing.T) {
 	ability := abilityNamed(t, "trading_backtest_contract_trading_strategy")
-	_, isDeclared := boxNamed(ability, "tradingMode")
+	tradingMode, isDeclared := boxNamed(ability, "tradingMode")
 	assert.True(t, isDeclared)
-	for _, phrase := range []string{
-		"交易方向不在交易策略身上，由這一次說", "**交易模式（tradingMode）由這一次說**",
-		"longShort（不給即是，多空反手）", "成績單記著這一次用的交易模式",
-	} {
-		assert.Contains(t, ability.Description, phrase)
-	}
+	assert.Contains(t, tradingMode.Description, "longShort（預設，多空反手）／longOnly／shortOnly")
+	assert.Contains(t, abilityNamed(t, "trading_create_trading_strategy").Description, "合約回測（tradingMode）")
 	assert.NotContains(t, ability.Description, "沒有 tradingMode 那一格")
 	assert.NotContains(t, ability.Description, "要換交易模式請用 trading_update_trading_strategy")
 
@@ -115,7 +111,7 @@ func TestTheContractTradingStrategyReplayIsToldItsTradingModeByTheRun(t *testing
 	assert.Contains(t, string(givenRequest.Body), `"tradingMode":"shortOnly"`)
 }
 
-// Both contract replays' trading mode names all three spellings and says spot is not one.
+// Both contract replays' trading mode names exactly the three spellings there are.
 func TestBothContractReplaysOfferTheThreeTradingModes(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_contract_strategy_script",
@@ -126,9 +122,10 @@ func TestBothContractReplaysOfferTheThreeTradingModes(t *testing.T) {
 			require.True(t, isDeclared)
 			assert.False(t, tradingMode.IsRequired)
 
-			for _, spelling := range []string{"longShort", "longOnly", "shortOnly", "spot"} {
+			for _, spelling := range []string{"longShort", "longOnly", "shortOnly"} {
 				assert.Contains(t, tradingMode.Description, spelling)
 			}
+			assert.NotContains(t, tradingMode.Description, "spot")
 		})
 	}
 }
@@ -165,27 +162,27 @@ func TestBothContractReplaysShareOneListExtendingTheSpotOne(t *testing.T) {
 	}
 }
 
-// Both contract replays say how a contract account is replayed, word for word, and say
-// the figures an assistant would otherwise misread.
+// The contract script replay says how a contract account is replayed, the other one points
+// to it, and the figures an assistant would otherwise misread are explained on the result.
 func TestBothContractReplaysSayHowTheContractAccountIsReplayed(t *testing.T) {
-	assert.Contains(t, abilityNamed(t, "trading_backtest_contract_strategy_script").Description, contractAccountReplayNote)
+	scriptReplay := abilityNamed(t, "trading_backtest_contract_strategy_script").Description
+	for _, phrase := range []string{
+		"逐倉合約帳戶", "成本照名目（保證金 × 槓桿）收", "資金費率一律計入", "強平看標記價格", "還沒有交易規格的標的會被拒絕",
+	} {
+		assert.Contains(t, scriptReplay, phrase)
+	}
 
 	strategyReplay := abilityNamed(t, "trading_backtest_contract_trading_strategy").Description
-	for _, phrase := range []string{
-		"逐倉合約帳戶規則", "成本照名目", "標記價強平", "資金費率",
-		"maintenanceMarginBasis", "liquidationExitCount", "blockedOpeningCount",
-		"trading_backtest_contract_strategy_script",
-	} {
-		assert.Contains(t, strategyReplay, phrase)
-	}
+	assert.Contains(t, strategyReplay, "合約帳戶規則與訂單流上限見 trading_backtest_contract_strategy_script")
 
+	hint := readingHintOf(t, "trading_get_backtest_run", aContractReportReply)
 	for _, phrase := range []string{
-		"逐倉", "交易成本在這裡照名目收", "強制平倉看標記價格", "資金費率一律計入", "強平價會往進場價靠近", "離進場價近的先到",
-		"liquidationExitCount", "totalFundingFee", "shortWinRate", "blockedOpeningCount", "maintenanceMarginBasis",
-		"還沒有交易規格", "maintenanceMarginRate", "多空反手一旦進場就一直在場內",
+		"liquidationExitCount", "totalFundingFee（負為淨收入）", "shortWinRate", "blockedOpeningCount", "maintenanceMarginBasis",
+		"成本照名目收", "離進場價近的先到",
 	} {
-		assert.Contains(t, contractAccountReplayNote, phrase)
+		assert.Contains(t, hint, phrase)
 	}
+	assert.NotContains(t, readingHintOf(t, "trading_get_backtest_run", aSpotReportReply), "liquidationExitCount")
 }
 
 // The spot replays still take no leverage; slippage is shared with them, so it is no longer a contract box.
@@ -237,7 +234,7 @@ func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) 
 
 			marketDataKind, isDeclared := boxNamed(ability, "marketDataKind")
 			require.True(t, isDeclared)
-			for _, phrase := range []string{"kCandle", "contractKCandle", "建立後不得更換", "修改時不給就是保留原本的", "都要吃同一種行情"} {
+			for _, phrase := range []string{"建立後不得更換", "每個來源的腳本都要吃同一種"} {
 				assert.Contains(t, marketDataKind.Description, phrase)
 			}
 
@@ -245,6 +242,9 @@ func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) 
 			assert.False(t, isDeclared, "交易策略不再有交易模式，這一格在助理就會填")
 		})
 	}
+
+	assert.Contains(t, serverInstructions(t), "marketDataKind：kCandle（現貨 K 線，建立時的預設）或 contractKCandle（永續合約）")
+	assert.Contains(t, abilityNamed(t, "trading_update_trading_strategy").Description, "marketDataKind 不給時保留原本的")
 
 	request, buildError := apiToolNamed(t, "trading_update_trading_strategy").
 		BuildRequest(domains.NewToolArgumentsDomain(map[string]json.RawMessage{
@@ -263,12 +263,10 @@ func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) 
 // Each contract replay says which kind of script or trading strategy gets it refused,
 // and where that one goes instead.
 func TestTheContractReplaysSayWhatTheyRefuseAndWhereItGoes(t *testing.T) {
-	scriptReplay := abilityNamed(t, "trading_backtest_contract_strategy_script").Description
-	assert.Contains(t, scriptReplay, "吃 K 線的會被拒絕，那一支要用 trading_backtest_strategy_script")
-	assert.Contains(t, scriptReplay, "沒有 spot 這一種")
-
-	strategyReplay := abilityNamed(t, "trading_backtest_contract_trading_strategy").Description
-	assert.Contains(t, strategyReplay, "吃 K 線的交易策略會被拒絕，那一份要用 trading_backtest_trading_strategy")
+	assert.Contains(t, abilityNamed(t, "trading_backtest_contract_strategy_script").Description,
+		"吃 K 線的用 trading_backtest_strategy_script")
+	assert.Contains(t, abilityNamed(t, "trading_backtest_contract_trading_strategy").Description,
+		"吃 K 線的用 trading_backtest_trading_strategy")
 }
 
 // A rewrite keeps only the market kind when it is left out; the trading mode is no longer
@@ -276,7 +274,7 @@ func TestTheContractReplaysSayWhatTheyRefuseAndWhereItGoes(t *testing.T) {
 func TestRewritingATradingStrategySaysOnlyTheKindIsKept(t *testing.T) {
 	description := abilityNamed(t, "trading_update_trading_strategy").Description
 
-	assert.Contains(t, description, "例外是 marketDataKind**：不給就是保留原本的")
+	assert.Contains(t, description, "只有 marketDataKind 不給時保留原本的")
 	assert.NotContains(t, description, "與 tradingMode")
 	assert.NotContains(t, description, "可以換交易模式")
 }
@@ -287,41 +285,22 @@ func TestTradingStrategyToolsExplainSourcesOnDifferentIntervals(t *testing.T) {
 	for _, abilityName := range []string{"trading_backtest_trading_strategy", "trading_backtest_contract_trading_strategy"} {
 		description := abilityNamed(t, abilityName).Description
 
-		for _, phrase := range []string{
-			"**信號來源可以各用不同的彙總刻度**：重演以最細的那一種為步調逐格往前走",
-			"回覆與回測輪次的 interval 就是它",
-			"每一格只聽它**已經走完的最後一根**",
-			"一根都還沒走完時算持平",
-			"暖機照每個來源自己的刻度換算",
-		} {
-			assert.Contains(t, description, phrase, abilityName)
-		}
+		assert.Contains(t, description, "各來源刻度不同時，以最細的為步調，較粗的只聽已走完的最後一根", abilityName)
 	}
 
 	for _, abilityName := range []string{"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script"} {
-		assert.NotContains(t, abilityNamed(t, abilityName).Description, "信號來源可以各用不同的彙總刻度", abilityName)
+		assert.NotContains(t, abilityNamed(t, abilityName).Description, "各來源刻度不同", abilityName)
 	}
 
 	for _, abilityName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
 		signalSources, declared := boxNamed(abilityNamed(t, abilityName), "signalSources")
 
 		require.True(t, declared, abilityName)
-		assert.Contains(t, signalSources.Description, "**每個來源的 aggregationInterval 可以各不相同**", abilityName)
-		assert.Contains(t, signalSources.Description, "重演以最細的那一種為步調", abilityName)
+		assert.Contains(t, signalSources.Description, "各來源刻度可以不同", abilityName)
 	}
 }
 
 func TestReplayToolsSayEachRunSeesOnlyItsLookback(t *testing.T) {
-	assert.Contains(t, abilityNamed(t, "trading_backtest_strategy_script").Description, "**重演裡每一格只看得到它自己的回看根數**")
-	for _, abilityName := range []string{
-		"trading_backtest_strategy_script",
-		"trading_backtest_trading_strategy",
-		"trading_backtest_contract_strategy_script",
-		"trading_backtest_contract_trading_strategy",
-	} {
-		description := abilityNamed(t, abilityName).Description
-
-		assert.Contains(t, description, "每一格只看得到它自己的回看根數", abilityName)
-		assert.Contains(t, description, "與機器人每一輪讀的一樣", abilityName)
-	}
+	assert.Contains(t, abilityNamed(t, "trading_backtest_strategy_script").Description,
+		"每一格只看得到腳本宣告的最大回看根數，指標需要幾根就宣告多大")
 }

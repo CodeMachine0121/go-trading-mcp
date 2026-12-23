@@ -66,8 +66,8 @@ func TestWritingAStrategyScriptForwardsTheMarketKindOnlyWhenGiven(t *testing.T) 
 	}
 }
 
-// One box, shown by both writing abilities, says both meanings of leaving it out —
-// and names the only two kinds there are.
+// Both writing abilities take the kind, and both meanings of leaving it out are said, as
+// are the only two kinds there are.
 func TestTheMarketKindBoxSaysWhatLeavingItOutMeans(t *testing.T) {
 	for _, abilityName := range []string{"trading_create_strategy_script", "trading_update_strategy_script"} {
 		t.Run(abilityName, func(t *testing.T) {
@@ -76,25 +76,21 @@ func TestTheMarketKindBoxSaysWhatLeavingItOutMeans(t *testing.T) {
 			require.True(t, isDeclared)
 			assert.False(t, box.IsRequired, "不說行情種類的舊寫法要照舊有效")
 			assert.Equal(t, string(vo.ToolParameterKindString), box.Kind)
-			// Exactly two, said as exactly two.
-			assert.Contains(t, box.Description, "二選一：kCandle（現貨 K 線）或 contractKCandle")
-			assert.Contains(t, box.Description, "建立時不給就是 kCandle")
-			assert.Contains(t, box.Description, "修改時不給就是保留原本的")
 			assert.Contains(t, box.Description, "建立後不得更換")
 		})
 	}
+
+	// Exactly two, and what leaving it out means, said once for every ability that takes it.
+	assert.Contains(t, serverInstructions(t), "marketDataKind：kCandle（現貨 K 線，建立時的預設）或 contractKCandle（永續合約）")
+	assert.Contains(t, abilityNamed(t, "trading_update_strategy_script").Description, "marketDataKind 不給時保留原本的")
 }
 
 // Every other box on a rewrite empties when left out; this one does not, and an
 // assistant reading only the ability's own sentence would believe it does.
 func TestRewritingAStrategyScriptSaysTheKindIsKept(t *testing.T) {
-	description := abilityNamed(t, "trading_update_strategy_script").Description
-
-	assert.Contains(t, description, "沒帶到的欄位會變成空的")
-	assert.Contains(t, description, "唯一的例外是 marketDataKind")
-	assert.Contains(t, description, "不給就是保留原本的行情種類")
-	assert.Contains(t, description, "行情種類建立後不得更換")
-	assert.Contains(t, description, "要吃另一種請另建一支")
+	assert.Contains(t, abilityNamed(t, "trading_update_strategy_script").Description,
+		"整份改寫；只有 marketDataKind 不給時保留原本的，且不能更換")
+	assert.Contains(t, serverInstructions(t), "沒帶到的會變空，先讀出原樣帶回再改")
 }
 
 // The script box tells the two entry points apart, because the one written for the
@@ -105,7 +101,7 @@ func TestTheScriptBoxTeachesBothEntryPoints(t *testing.T) {
 			box, isDeclared := boxNamed(abilityNamed(t, abilityName), "script")
 
 			require.True(t, isDeclared)
-			assert.Contains(t, box.Description, "吃 K 線的收 []indicator.KCandle")
+			assert.Contains(t, box.Description, "func Calculate(data []indicator.KCandle)")
 			assert.Contains(t, box.Description, "吃合約行情的收 []indicator.ContractKCandle")
 		})
 	}
@@ -113,86 +109,64 @@ func TestTheScriptBoxTeachesBothEntryPoints(t *testing.T) {
 
 // Every figure a contract bar carries, by the name a script reads it under.
 func TestTheContractScriptNoteNamesEveryFigure(t *testing.T) {
+	ability := abilityNamed(t, "trading_create_strategy_script")
 	for _, phrase := range []string{
-		"func Calculate(data []indicator.ContractKCandle)",
 		// The spot figures, under the same names.
-		"現貨 K 線有的每一項這裡都有、而且同名",
+		"現貨 K 線有的每一項都有且同名",
 		"Symbol、OpenTimeUnixSeconds、Open、High、Low、Close、Volume、QuoteVolume、TakerBuyBaseVolume、TakerBuyQuoteVolume",
 		// And what is added.
-		"TradeCount", "indicator.PriceLine", "Mark、Index、PremiumIndex", "Open／High／Low／Close",
-		"FundingRate", "FundingSettledInBar", "OpenInterest、OpenInterestValue",
-		"AccountLongShare、AccountShortShare、AccountLongShortRatio",
+		"TradeCount", "Mark、Index、PremiumIndex（各含 Open／High／Low／Close）",
+		"OpenInterest、OpenInterestValue", "AccountLongShare、AccountShortShare、AccountLongShortRatio",
 		"TopTraderPositionLongShare、TopTraderPositionShortShare、TopTraderPositionLongShortRatio",
-		// A missing value is a zero, in the three ways it happens.
+		// A missing value is a zero, and older statistics can be fetched.
 		"沒有值一律是零，分不出「沒錄到」與「真的是零」",
-		"舊資料沒有指數價格與溢價指數", "第一次結算之前沒有費率",
-		// A statistic exists wherever it was recorded or synced, not only for thirty days.
-		"持倉統計**只有錄到或同步過的那段才有值**", "trading_sync_contract_k_candle_history",
+		"較早的持倉統計用 trading_sync_contract_k_candle_history 補",
 		// A carried rate is not a payment.
-		"資金費率每一格都延續上一次結算的費率，只有 FundingSettledInBar 為真的那一格才是真的收付",
+		"FundingRate（延續上次結算）與 FundingSettledInBar（為真那一格才真的收付）",
 	} {
-		assert.Contains(t, contractKCandleScriptNote, phrase)
+		assert.Contains(t, ability.Description, phrase)
 	}
+	assert.Contains(t, boxDescription(t, "trading_create_strategy_script", "script"), "吃合約行情的收 []indicator.ContractKCandle")
 }
 
 // Where a contract script can go — a contract bot included — said before the assistant
 // takes it there, and never rewritten into a spot one to fit a spot bot.
 func TestTheContractScriptNoteSaysWhereItCanGo(t *testing.T) {
-	for _, phrase := range []string{
-		"trading_calculate_contract_indicator",
-		"trading_backtest_contract_strategy_script",
-		"當吃合約行情的交易策略的信號來源",
-		"掛上一台合約機器人",
-		"marketDataKind 給 contractKCandle",
-		"不要替使用者改寫成一支吃 K 線的",
-	} {
-		assert.Contains(t, contractKCandleScriptNote, phrase)
-	}
+	assert.Contains(t, abilityNamed(t, "trading_calculate_contract_indicator").Description, "算式須收 []indicator.ContractKCandle")
+	assert.Contains(t, abilityNamed(t, "trading_backtest_contract_strategy_script").Description, "一支吃合約行情的策略腳本")
+	assert.Contains(t, abilityNamed(t, "trading_create_trading_strategy").Description, "吃合約行情的掛合約機器人")
+
+	description := abilityNamed(t, "trading_create_strategy_script").Description
+	assert.Contains(t, description, "使用者要的是合約腳本時，不要改寫成吃 K 線的去湊")
 	// The old sentences would now turn a person away from things that work.
-	assert.NotContains(t, contractKCandleScriptNote, "持倉統計只留三十天")
-	assert.NotContains(t, contractKCandleScriptNote, "重演、交易策略、策略機器人還不能用它")
-	assert.NotContains(t, contractKCandleScriptNote, "策略機器人目前只跑 K 線")
-	assert.NotContains(t, contractKCandleScriptNote, "直接告訴他目前做不到")
+	for _, definition := range everyDefinition() {
+		for _, outdated := range []string{
+			"持倉統計只留三十天", "重演、交易策略、策略機器人還不能用它", "策略機器人目前只跑 K 線", "直接告訴他目前做不到",
+		} {
+			assert.NotContains(t, definition.Description, outdated, definition.Name)
+		}
+	}
 }
 
-// Every ability that has the assistant write or run a contract script reads the note
-// word for word, not a paraphrase of it: two wordings of one shape get a script that
-// fits only one of them.
+// The shape of a contract bar is taught in one place only, and every other ability that has
+// the assistant write or run a contract script points there: two wordings of one shape get
+// a script that fits only one of them.
 func TestTheContractScriptShapeIsTaughtOnceInBothPlaces(t *testing.T) {
-	assert.Contains(t, abilityNamed(t, "trading_create_strategy_script").Description, contractKCandleScriptNote)
-
-	for _, abilityName := range []string{
-		"trading_update_strategy_script",
-		"trading_calculate_contract_indicator",
-	} {
-		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
-			assert.Contains(t, description, "func Calculate(data []indicator.ContractKCandle)")
-			assert.Contains(t, description, "trading_create_strategy_script")
-		})
+	for _, definition := range everyDefinition() {
+		if definition.Name != "trading_create_strategy_script" {
+			assert.NotContains(t, definition.Description, "FundingSettledInBar", definition.Name)
+		}
 	}
+	assert.Contains(t, abilityNamed(t, "trading_create_strategy_script").Description, "FundingSettledInBar")
+	assert.Contains(t, abilityNamed(t, "trading_update_strategy_script").Description, "合約行情的欄位見 trading_create_strategy_script")
+	assert.Contains(t, abilityNamed(t, "trading_calculate_contract_indicator").Description, "算式須收 []indicator.ContractKCandle")
 }
 
-// Every read of a strategy script says the kind comes back with it, because the kind
-// decides which calculation the script can be handed to.
-//
-// The whole claim, not the bare word: a description that named marketDataKind only to
-// say something else about it would leave the assistant not looking for it.
+// The kind decides which calculation a script can be handed to, so what it means is said
+// before any script is read.
 func TestEveryStrategyScriptReadSaysItCarriesTheKind(t *testing.T) {
-	testCases := []struct {
-		abilityName string
-		mustSay     string
-	}{
-		{abilityName: "trading_list_strategy_scripts", mustSay: "每一支都帶著 marketDataKind"},
-		{abilityName: "trading_get_strategy_script", mustSay: "它吃哪一種行情（marketDataKind）"},
-		{abilityName: "trading_browse_marketplace", mustSay: "每一支都帶著 marketDataKind"},
-	}
-
-	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
-			assert.Contains(t, abilityNamed(t, testCase.abilityName).Description, testCase.mustSay)
-		})
-	}
+	// The answers carry marketDataKind on every script, so the word is explained once.
+	assert.Contains(t, serverInstructions(t), "marketDataKind：kCandle（現貨 K 線，建立時的預設）或 contractKCandle（永續合約）")
 }
 
 // aContractCalculation is one filled-in contract indicator calculation naming an
@@ -301,21 +275,18 @@ func TestTheContractIndicatorCalculationStopsAMissingBox(t *testing.T) {
 func TestTheContractIndicatorCalculationSaysWhatWillGetItRefused(t *testing.T) {
 	description := abilityNamed(t, "trading_calculate_contract_indicator").Description
 
-	assert.Contains(t, description, "會被拒絕的情況")
-	assert.Contains(t, description, "指名的那一支**吃的是 K 線**（那一支要用 trading_calculate_indicator 算）")
-	assert.Contains(t, description, "湊不出最少可算根數時整次拒絕")
-	assert.Contains(t, description, "**可用根數**與**最少可算根數**")
-	assert.Contains(t, description, "入口照現貨收 K 線")
-	assert.Contains(t, description, "與 trading_calculate_indicator 一模一樣")
+	assert.Contains(t, description, "現貨的用 trading_calculate_indicator")
+	assert.Contains(t, description, "算式須收 []indicator.ContractKCandle")
+	assert.Contains(t, description, "走完的格子不夠算時會被拒絕並說出可用根數")
+	assert.Contains(t, description, "先用 trading_backfill_contract_k_candles 補")
 }
 
 // The spot calculation refuses a contract strategy script, and says where it goes.
 func TestTheSpotCalculationSaysAContractScriptIsRefused(t *testing.T) {
 	description := abilityNamed(t, "trading_calculate_indicator").Description
 
-	assert.Contains(t, description, "這一支只算現貨 K 線")
-	assert.Contains(t, description, "指名一支吃合約行情（marketDataKind 為 contractKCandle）的策略腳本會被拒絕")
-	assert.Contains(t, description, "那一支要用 trading_calculate_contract_indicator 算")
+	assert.Contains(t, description, "用算式算一次**現貨**指標")
+	assert.Contains(t, description, "合約的用 trading_calculate_contract_indicator")
 }
 
 // Everything else about the spot calculation is as it was: the same address, the same
@@ -345,7 +316,7 @@ func TestTheSpotCalculationStillAsksWhereItAlwaysDid(t *testing.T) {
 
 	symbol, isDeclared := boxNamed(spot, "symbol")
 	require.True(t, isDeclared)
-	assert.Equal(t, "要算哪一個交易標的", symbol.Description)
+	assert.Equal(t, "交易標的", symbol.Description)
 
 	filledIn := aContractCalculation()
 	request, buildError := apiToolNamed(t, "trading_calculate_indicator").

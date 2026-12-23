@@ -137,22 +137,21 @@ func TestEverySpotAbilitySaysWhatWillGetItRefusedAndWhatToDo(t *testing.T) {
 		requiredPhrases []string
 	}{
 		{"trading_record_spot_trade", []string{
-			"只有先買後賣", "沒有做空、沒有槓桿", "不要送出", "先問現貨還是合約", "參考價不是成交價",
-			"同一標的已有持有中會被拒絕", "trading_add_spot_trade_fill", "沒有欄位可以指定擁有者", "編號", "股數說出來請使用者確認",
-			"多筆買進", "依序", "中途被拒就停下",
+			"只有先買後賣，沒有做空與槓桿", "同一標的已有持有中會被拒絕", "trading_add_spot_trade_fill", "說出編號與時間",
+			"多筆依序送", "中途被拒就停下",
 		}},
-		{"trading_add_spot_trade_fill", []string{"賣出超過目前持有會被拒絕", "已平倉", "報酬率", "可以寫檢討", "已平倉的交易不能再加買賣", "中途被拒就停下"}},
-		{"trading_update_spot_trade_fill", []string{"沒給的項目不會保留", "trading_get_spot_trade", "只有持有中的交易可以修正", "平倉後已鎖定", "刪除整筆重記"}},
-		{"trading_remove_spot_trade_fill", []string{"持有中才可刪", "不能刪到沒有買進", "trading_delete_spot_trade"}},
-		{"trading_update_spot_trade_plan", []string{"沒給的項目會被清空", "trading_get_spot_trade", "平倉後計畫已鎖定", "trading_add_spot_trade_note"}},
-		{"trading_add_spot_trade_note", []string{"任何狀態都能加", "附註不會改動原本的計畫"}},
-		{"trading_write_spot_trade_review", []string{"只能在平倉後寫", "持有中會被拒絕", "之後還能改", "沒給的項目會被清空", "與合約日誌共用"}},
+		{"trading_add_spot_trade_fill", []string{"賣出超過持有會被拒絕", "已平倉", "說出淨損益", "寫檢討"}},
+		{"trading_update_spot_trade_fill", []string{"整筆取代", "平倉後已鎖定", "刪除重記"}},
+		{"trading_remove_spot_trade_fill", []string{"持有中交易", "不能刪到沒有買進"}},
+		{"trading_update_spot_trade_plan", []string{"整份取代", "平倉後已鎖定", "trading_add_spot_trade_note"}},
+		{"trading_add_spot_trade_note", []string{"任何狀態都能加"}},
+		{"trading_write_spot_trade_review", []string{"平倉後才能寫", "寫或改", "整份取代"}},
 		{"trading_set_spot_trade_setup_tags", []string{"整組取代", "空陣列即全部拿掉"}},
-		{"trading_list_spot_trades", []string{"省略 limit 即最近 20 筆", "由新到舊", "說出總數", "status=closed", "market=taiwanStock"}},
-		{"trading_get_spot_trade", []string{"沒有資金費用與強平價", "不要說成 0", "估算", "找不到"}},
-		{"trading_delete_spot_trade", []string{"刪除前必須先向使用者確認是哪一筆", "先列出請他指定", "不要猜", "一併刪除"}},
-		{"trading_get_spot_trade_statistics", []string{"台股與加密貨幣分成兩組", "金額不跨幣別加總", "以幾筆計", "不是 0%", "只計期間內平倉"}},
-		{"trading_compare_spot_trades_with_backtest", []string{"重演不計成本", "需要時間", "實盤照常", "策略已刪除時說無法重演", "不要立刻重送"}},
+		{"trading_list_spot_trades", []string{"預設最近 20 筆", "由新到舊", "說出總數", "status=closed"}},
+		{"trading_get_spot_trade", []string{"算不出來的項目照原話說", "不要說成 0"}},
+		{"trading_delete_spot_trade", []string{"刪除前必須先向使用者確認是哪一筆", "不要猜", "全部紀錄"}},
+		{"trading_get_spot_trade_statistics", []string{"台股與加密貨幣分兩組", "金額不跨幣別加總", "以幾筆計", "不是 0%", "只計期間內平倉"}},
+		{"trading_compare_spot_trades_with_backtest", []string{"重演不計成本", "需要時間", "實盤照常", "不要立刻重送"}},
 	}
 	require.Len(t, testCases, len(everySpotTradeJournalAbility))
 
@@ -164,24 +163,28 @@ func TestEverySpotAbilitySaysWhatWillGetItRefusedAndWhatToDo(t *testing.T) {
 			}
 		})
 	}
+
+	instructions := serverInstructions(t)
+	assert.Contains(t, instructions, "同一代號可能有現貨與合約，沒說是哪一本時先問，得到回答前不要送出")
+	assert.Contains(t, instructions, "價格必須是使用者說的實際價，機器人的參考價不是")
+	assert.Contains(t, instructions, "「整份改寫」「整組取代」：沒帶到的會變空")
 }
 
 func TestSpotQuantitiesPricesAndFeesSayWhatTheAssistantMustKnow(t *testing.T) {
 	for _, abilityName := range []string{"trading_add_spot_trade_fill", "trading_update_spot_trade_fill"} {
-		for _, phrase := range []string{"台股以股計、必須是整數", "1,000 股", "請他確認"} {
+		for _, phrase := range []string{"台股以股計、須為整數", "1,000 股", "請他確認"} {
 			assert.Contains(t, boxDescription(t, abilityName, "quantity"), phrase, abilityName)
 		}
-		for _, phrase := range []string{"沒說即 0", "證交稅要併入手續費"} {
+		for _, phrase := range []string{"沒說即 0", "併入證交稅"} {
 			assert.Contains(t, boxDescription(t, abilityName, "fee"), phrase, abilityName)
 		}
-		assert.Contains(t, boxDescription(t, abilityName, "price"), "參考價不是成交價", abilityName)
-		for _, phrase := range []string{"省略即交易服務以現在記下", "台北時間", "RFC3339"} {
-			assert.Contains(t, boxDescription(t, abilityName, "filledAt"), phrase, abilityName)
-		}
+		assert.Contains(t, boxDescription(t, abilityName, "price"), "不是機器人參考價；沒說先問他", abilityName)
+		assert.Contains(t, boxDescription(t, abilityName, "filledAt"), "省略即以現在記下；回覆後說出時間請他確認", abilityName)
 	}
+	assert.Contains(t, serverInstructions(t), "交易日誌的 filledAt 帶使用者時區")
 
 	firstBuyFill := boxDescription(t, "trading_record_spot_trade", "firstBuyFill")
-	for _, phrase := range []string{"台股以股計、必須是整數", "沒說即 0", "參考價不是成交價", "省略即交易服務以現在記下", "kind 省略即買進"} {
+	for _, phrase := range []string{"台股以股計、須為整數", "沒說即 0", "使用者說的實際買進價", `"kind":"buy"`} {
 		assert.Contains(t, firstBuyFill, phrase)
 	}
 }
@@ -196,7 +199,7 @@ func TestASpotPlanSaysWhichSideTheStopBelongsOn(t *testing.T) {
 	}
 
 	for _, testCase := range testCases {
-		assert.Contains(t, boxDescription(t, testCase.abilityName, testCase.boxName), "止損必須低於第一筆買進價", testCase.abilityName)
+		assert.Contains(t, boxDescription(t, testCase.abilityName, testCase.boxName), "低於第一筆買進價", testCase.abilityName)
 	}
 }
 
@@ -211,9 +214,10 @@ func TestASpotTradeFollowsOnlyASpotStrategy(t *testing.T) {
 }
 
 func TestASpotStrategyBoxSaysOnlyASpotStrategyFits(t *testing.T) {
-	for _, phrase := range []string{"只能是使用者自己的 K 線（現貨）交易策略", "合約交易策略會被拒絕", "不給即自行判斷"} {
+	for _, phrase := range []string{"須為使用者自己的、同一種行情", "不給即自行判斷"} {
 		assert.Contains(t, boxDescription(t, "trading_record_spot_trade", "tradingStrategyId"), phrase)
 	}
+	assertRefusalReaches(t, "trading_record_spot_trade", "只能指名 K 線（現貨）交易策略")
 }
 
 func TestSpotDefaultsAreLeftToTheTradingService(t *testing.T) {

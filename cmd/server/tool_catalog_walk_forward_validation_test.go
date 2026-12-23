@@ -36,18 +36,20 @@ func TestEveryReplayCanSendAWalkForwardValidation(t *testing.T) {
 
 func TestLookingAtABacktestRunTeachesWalkForwardValidation(t *testing.T) {
 	description := apiToolNamed(t, "trading_get_backtest_run").ToDefinitionDto().Description
-
 	for _, taught := range []string{
 		"須搭 parameterSweep", "不可給 validationStartTime",
 		"tuningStretchDays", "validationStretchDays", "totalReturnRate", "maximumDrawdown", "winRate",
-		"最多 24 窗格", "窗格數 × 格數不超過掃描上限", "沒說兩段長度就先問",
-		"**回覆先講** walkForwardEfficiency 與 combinedValidationReturnRate", "「無法計算」照實說",
+		"最多 24 窗格", "窗格數 × 格數也受掃描上限限制", "沒說兩段長度就先問",
 	} {
 		assert.Contains(t, description, taught)
 	}
 
+	hint := readingHintOf(t, "trading_get_backtest_run", aWalkForwardReply)
+	assert.Contains(t, hint, "**回覆先講 walkForwardEfficiency 與 combinedValidationReturnRate**")
+	assert.Contains(t, hint, "「無法計算」照實說")
+
 	listing := apiToolNamed(t, "trading_list_backtest_runs").ToDefinitionDto().Description
-	assert.Contains(t, listing, "滾動驗證列另帶 walkForwardValidation")
+	assert.Contains(t, listing, "walkForwardValidation")
 }
 
 func TestARefusedWalkForwardValidationReachesTheAssistantInTheTradingServicesOwnWords(t *testing.T) {

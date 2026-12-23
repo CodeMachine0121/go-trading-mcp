@@ -45,28 +45,27 @@ func TestPeekingAtAContractSaysWhatItShowsAndWhatGetsItRefused(t *testing.T) {
 
 	for _, phrase := range []string{
 		// Its own market, apart from spot.
-		"**永續合約**", "與 trading_peek_live_k_candle 是兩件事", "這一件只看合約那一邊",
+		"**永續合約**",
 		// Last price, not mark.
-		"**最新價**", "**不含標記價格**", "trading_list_contract_k_candles",
-		// The three statuses.
-		"forming（這一根還在走，數字還會變，系統不存它",
-		"closed（這一根走完了，但**不是由即時更新存下**——每分鐘那一輪會在一分鐘內把完整的那一根存進來）",
-		"stalled（即時更新斷了，系統自己在重連，**等一下就好**）",
-		"**不會**出現 unavailable 或 marketClosed",
+		"最新價，不含標記價格",
+		// The three statuses, and what each asks of the assistant.
+		"forming（還在走）", "closed（走完了，一分鐘內存入）", "stalled（重連中，等一下就好）",
 		// Watched contracts only.
-		"**只看得到合約追蹤名單上的合約標的**", "trading_add_to_contract_watchlist", "系統不認得的代號回找不到",
+		"只看得到合約追蹤名單上的",
 		// A quiet wait is an answer.
-		"等滿沒有收到東西是正常結果，不是錯誤",
+		"等滿沒有更新是正常結果",
 	} {
 		assert.Contains(t, description, phrase)
 	}
+	assert.NotContains(t, description, "unavailable")
+	assert.NotContains(t, description, "marketClosed")
 }
 
-// The spot peek is word for word what it was: its five statuses and its watchlist rule.
+// The spot peek keeps its own two statuses and what each asks of the assistant.
 func TestPeekingAtSpotIsUnchangedByTheContractTwin(t *testing.T) {
 	description := abilityNamed(t, "trading_peek_live_k_candle").Description
 
-	assert.Contains(t, description, "unavailable（這一檔分不到這個市場的即時名額，**不會自己好**，要改觀察清單）")
-	assert.Contains(t, description, "marketClosed（這個市場現在休市，**什麼都別做**）")
+	assert.Contains(t, description, "unavailable（分不到即時名額，**不會自己好**，要改觀察清單）")
+	assert.Contains(t, description, "marketClosed（休市，什麼都別做）")
 	assert.NotContains(t, description, "合約")
 }

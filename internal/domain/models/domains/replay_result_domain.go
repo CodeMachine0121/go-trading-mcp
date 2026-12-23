@@ -31,7 +31,8 @@ const (
 // It is read as raw JSON fields rather than decoded into figures, which is what lets
 // the report card's exact decimals pass through untouched.
 //
-// A backtest run's detail carries its replay result under "result" and is condensed in place;
+// A backtest run's detail carries its replay result under "result" and is condensed in place,
+// and a finished one is handed on with how to read it (see ReplayReadingHintDomain);
 // a walk-forward validation's windows there are laid out as a short table by
 // WalkForwardValidationResultDomain, and a parameter sweep's matrix as tables by
 // ParameterSweepResultDomain.
@@ -44,12 +45,12 @@ func NewReplayResultDomain(content string) ReplayResultDomain {
 }
 
 // ToCondensedContent is the replay result an assistant is handed. A result with
-// nothing too long in it comes back exactly as it arrived, and so does anything that
-// is not a replay result at all — condensing must never be the reason an answer does
-// not reach the assistant.
+// nothing too long in it and nothing to explain comes back exactly as it arrived,
+// and so does anything that is not a replay result at all — condensing must never be the
+// reason an answer does not reach the assistant.
 func (replayResultDomain ReplayResultDomain) ToCondensedContent() string {
-	condensed, isShortened := replayResultDomain.condense([]byte(replayResultDomain.content))
-	if !isShortened {
+	condensed, isChanged := replayResultDomain.condense([]byte(replayResultDomain.content))
+	if !isChanged {
 		return replayResultDomain.content
 	}
 
@@ -105,7 +106,7 @@ func (replayResultDomain ReplayResultDomain) condense(raw []byte) ([]byte, bool)
 		joined.WriteByte(']')
 		fields[listName] = joined.Bytes()
 	}
-	isShortened := len(shortenedLists) > 0
+	isChanged := len(shortenedLists) > 0
 
 	for _, partName := range []string{"inSample", "validation", "result"} {
 		part, hasPart := fields[partName]
@@ -113,30 +114,35 @@ func (replayResultDomain ReplayResultDomain) condense(raw []byte) ([]byte, bool)
 			continue
 		}
 
-		// A finished walk-forward validation carries its windows, and a finished parameter sweep a matrix, where a report would be.
+		condensedPart, isPartChanged := part, false
 		if partName == "result" {
+			// A finished walk-forward validation carries its windows, and a finished parameter sweep a matrix, where a report would be.
 			if condensedWindows, isWalkForward := NewWalkForwardValidationResultDomain(part).ToCondensedContent(); isWalkForward {
-				fields[partName] = json.RawMessage(condensedWindows)
-				isShortened = true
-
-				continue
+				condensedPart, isPartChanged = []byte(condensedWindows), true
+			} else if condensedMatrix, isMatrix := NewParameterSweepResultDomain(part).ToCondensedContent(); isMatrix {
+				condensedPart, isPartChanged = []byte(condensedMatrix), true
 			}
-			if condensedMatrix, isMatrix := NewParameterSweepResultDomain(part).ToCondensedContent(); isMatrix {
-				fields[partName] = json.RawMessage(condensedMatrix)
-				isShortened = true
+		}
+		if !isPartChanged {
+			condensedPart, isPartChanged = replayResultDomain.condense(part)
+		}
 
-				continue
+		// The guide goes on the whole result once; its in-sample and validation parts are read by the same one.
+		if partName == "result" {
+			hint, isRecognised := NewReplayReadingHintDomain(condensedPart).Hint()
+			if isRecognised && NewReadingHintDomain(string(raw), hint).ExplainsFinishedReplyWith(partName) {
+				condensedPart = []byte(NewReadingHintDomain(string(condensedPart), hint).ToExplainedContent())
+				isPartChanged = true
 			}
 		}
 
-		condensedPart, partShortened := replayResultDomain.condense(part)
-		if partShortened {
+		if isPartChanged {
 			fields[partName] = json.RawMessage(condensedPart)
-			isShortened = true
+			isChanged = true
 		}
 	}
 
-	if !isShortened {
+	if !isChanged {
 		return raw, false
 	}
 

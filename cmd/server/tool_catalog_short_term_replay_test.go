@@ -126,25 +126,22 @@ func TestOnlyLookingAtABacktestRunCondensesWhatItHandsOn(t *testing.T) {
 }
 
 func TestEveryReplayTeachesShortTermReplaying(t *testing.T) {
-	canonical := apiToolNamed(t, "trading_backtest_strategy_script").ToDefinitionDto().Description
-	for _, taught := range []string{
-		"fillTiming 用 nextOpen",
-		"只拿 inSample 調參數，只拿 validation 判斷這支策略好不好",
-		"profitFactor", "expectancy", "averageHoldingSeconds", "maximumConsecutiveLossCount", "costToGrossProfitRatio",
-		"一筆都沒虧時是 null", "價差本身沒賺時是 null",
-		"不要數交易明細",
-	} {
-		assert.Contains(t, canonical, taught)
+	assert.Contains(t, abilityNamed(t, "trading_backtest_strategy_script").Description,
+		"研發策略時給 validationStartTime：只拿調參段調參數，只拿驗證段判斷好壞")
+	for _, abilityName := range replayAbilityNames {
+		assert.Contains(t, boxDescription(t, abilityName, "fillTiming"), "研發短線策略請用 nextOpen", abilityName)
+		assert.Contains(t, boxDescription(t, abilityName, "validationStartTime"), "兩段各自空手重演", abilityName)
 	}
 
-	for _, abilityName := range replayAbilityNames {
-		if abilityName == "trading_backtest_strategy_script" {
-			continue
+	for _, reply := range []string{aSpotReportReply, aContractReportReply} {
+		hint := readingHintOf(t, "trading_get_backtest_run", reply)
+		for _, taught := range []string{
+			"只拿 inSample 調參數，只拿 validation 判斷好壞",
+			"profitFactor 一筆都沒虧時是 null", "costToGrossProfitRatio 價差沒賺時是 null",
+			"不要數明細",
+		} {
+			assert.Contains(t, hint, taught)
 		}
-		description := apiToolNamed(t, abilityName).ToDefinitionDto().Description
-		assert.Contains(t, description, "fillTiming=nextOpen", abilityName)
-		assert.Contains(t, description, "validationStartTime", abilityName)
-		assert.Contains(t, description, "trading_backtest_strategy_script", abilityName)
 	}
 }
 
@@ -155,36 +152,30 @@ func TestTheSpotScriptReplayNoLongerSaysItHasNoEquityCurve(t *testing.T) {
 }
 
 func TestTheSpotScriptReplayTeachesRiskAdjustedReturns(t *testing.T) {
-	canonical := apiToolNamed(t, "trading_backtest_strategy_script").ToDefinitionDto().Description
+	hint := readingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
 	for _, taught := range []string{
-		"sharpeRatio", "sortinoRatio", "calmarRatio",
-		"日終權益的每日報酬", "台股一年 252 天、加密貨幣 365 天", "無風險利率 0",
-		"null 是不適用、不是 0", "說「不適用」、不要說 0", "每日報酬少於兩個時三格都是 null",
-		"期間很短時年化數字不可靠",
-		"比較策略請用 validation 的這三格",
+		"sharpeRatio／sortinoRatio／calmarRatio",
+		"每日報酬年化", "台股 252 天、加密貨幣與合約 365 天", "無風險利率 0",
+		"**null 是不適用，不是 0**",
+		"期間很短時不可靠",
 	} {
-		assert.Contains(t, canonical, taught)
+		assert.Contains(t, hint, taught)
 	}
 }
 
 func TestTheOtherReplaysPointBackToTheRiskAdjustedReturnRules(t *testing.T) {
-	for _, abilityName := range replayAbilityNames {
-		if abilityName == "trading_backtest_strategy_script" {
-			continue
-		}
-		description := apiToolNamed(t, abilityName).ToDefinitionDto().Description
-		for _, named := range []string{"sharpeRatio", "sortinoRatio", "calmarRatio", "讀法見 trading_backtest_strategy_script"} {
-			assert.Contains(t, description, named, abilityName)
-		}
-	}
+	// Every kind of replay is read at the same place, so the contract one gets the same rules.
+	assert.Contains(t, readingHintOf(t, "trading_get_backtest_run", aContractReportReply),
+		readingHintOf(t, "trading_get_backtest_run", aSpotReportReply))
+	assert.Contains(t, abilityNamed(t, "trading_get_backtest_run").Description, "怎麼讀成績單寫在 result.readingHint")
 }
 
 func TestLookingAtABacktestRunSaysTheRatiosCameFromTheFullCurve(t *testing.T) {
-	description := apiToolNamed(t, "trading_get_backtest_run").ToDefinitionDto().Description
+	hint := readingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
-	assert.Contains(t, description, "sharpeRatio／sortinoRatio／calmarRatio 是交易服務用**完整、未精簡的資金曲線**算的")
-	assert.Contains(t, description, "**不要用精簡後的 equityCurve 自己估**")
+	assert.Contains(t, hint, "以完整資金曲線")
+	assert.Contains(t, hint, "不要用精簡後的 equityCurve 自己估")
 }
 
 func TestCondensingABacktestRunLeavesTheRiskAdjustedReturnsAlone(t *testing.T) {
@@ -229,38 +220,22 @@ func TestCondensingABacktestRunLeavesTheRiskAdjustedReturnsAlone(t *testing.T) {
 }
 
 func TestTheSpotScriptReplayTeachesTheBuyAndHoldBenchmark(t *testing.T) {
-	canonical := apiToolNamed(t, "trading_backtest_strategy_script").ToDefinitionDto().Description
+	hint := readingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
 	for _, taught := range []string{
-		"buyAndHoldTotalReturnRate", "buyAndHoldMaximumDrawdown", "excessReturn",
-		"第一個成交時刻**全押做多、抱到最後**的總報酬率與最大回撤",
-		"付同樣的進場成本與滑點", "不跟倉位大小模式與交易模式",
-		"**合約為一倍做多、不計資金費率、不會強平**",
-		"excessReturn＝totalReturnRate−buyAndHoldTotalReturnRate", "以百分點表示", "-0.05 即落後 5 個百分點",
-		"**判斷策略好不好先看 excessReturn（尤其 validation）**", "與兩邊的最大回撤一起讀",
-		"**看不到這三格＝當時還沒算、不是 0**", "要比較就重跑",
+		"totalReturnRate−buyAndHoldTotalReturnRate", "-0.05 即落後 5 個百分點",
+		"買進持有是同標的同期間全押做多抱到最後", "付同樣的進場成本與滑點",
+		"合約為一倍做多、不計資金費率、不會強平",
+		"**判斷好壞先看 excessReturn**", "再與兩邊的最大回撤一起讀",
+		"整個欄位不存在表示當時還沒算，要比較就重跑",
 	} {
-		assert.Contains(t, canonical, taught)
-	}
-}
-
-func TestTheOtherReplaysPointBackToTheBuyAndHoldBenchmarkRules(t *testing.T) {
-	for _, abilityName := range replayAbilityNames {
-		if abilityName == "trading_backtest_strategy_script" {
-			continue
-		}
-		description := apiToolNamed(t, abilityName).ToDefinitionDto().Description
-		assert.Contains(t, description, "excessReturn 讀法見 trading_backtest_strategy_script", abilityName)
+		assert.Contains(t, hint, taught)
 	}
 }
 
 func TestLookingAtABacktestRunSaysAMissingBenchmarkWasNeverComputed(t *testing.T) {
-	description := apiToolNamed(t, "trading_get_backtest_run").ToDefinitionDto().Description
-
-	for _, said := range []string{
-		"buyAndHoldTotalReturnRate／buyAndHoldMaximumDrawdown／excessReturn 也原樣",
-		"**舊成績單沒有這三格＝當時還沒算、不是 0**", "要比較就重跑",
-	} {
-		assert.Contains(t, description, said)
-	}
+	assert.Contains(t, readingHintOf(t, "trading_get_backtest_run", aSpotReportReply),
+		"整個欄位不存在表示當時還沒算，要比較就重跑")
+	assert.Contains(t, readingHintOf(t, "trading_get_backtest_run", aFinishedSweepReply),
+		"缺少買進持有對照三格表示當時還沒算，不是 0")
 }

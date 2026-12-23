@@ -302,40 +302,36 @@ func TestTheContractAbilitiesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 	}{
 		// Who pays whom is the one fact about a funding rate that flips every result.
 		{abilityName: "trading_list_contract_funding_rate_settlements",
-			mustSay: []string{"費率為正時做多的人付給做空的人", "不要自行取整"}},
+			mustSay: []string{"費率為正時做多的付給做空的", "不要自行取整"}},
 		// An empty past is not a fault, and a history sync fills it in.
 		{abilityName: "trading_list_contract_position_statistics",
-			mustSay:    []string{"即時來源只留最近三十天", "更早的可以用 trading_sync_contract_k_candle_history 補"},
+			mustSay:    []string{"即時來源只留最近三十天", "更早的用 trading_sync_contract_k_candle_history 補"},
 			mustNotSay: []string{"從來沒有人錄"}},
-		// A history sync fills the statistics of the same stretch in after the candles,
-		// and the archive having nothing for a day is not a failure.
+		// A history sync fills the statistics of the same stretch in too.
 		{abilityName: "trading_sync_contract_k_candle_history",
-			mustSay: []string{"同一趟也補持倉統計", "先補完合約 K 線", "同一個回溯天數", "只存沒有的",
-				"沒有那一天的檔案不算失敗", "只停下持倉統計那一份"}},
+			mustSay: []string{"歷史 K 線與持倉統計", "只補缺漏"}},
 		// The statistics' progress is a group of its own, never added to the candles'.
 		{abilityName: "trading_get_contract_k_candle_history_sync",
-			mustSay: []string{"合約自己那一串", "positionStatistic",
-				"totalDays、completedDays", "storedCount、skippedCount、fetchFailureReason",
-				"兩組分開、不加總", "這趟仍算 succeeded"}},
+			mustSay: []string{"positionStatistic 是持倉統計", "兩組不加總", "fetchFailureReason 是來源不答話（仍算 succeeded）"}},
 		// The manual catch-up is the candles only; older statistics come from a sync.
 		{abilityName: "trading_backfill_contract_k_candles",
-			mustSay: []string{"它只補 K 線", "三十天以前**的持倉統計，用 trading_sync_contract_k_candle_history"}},
+			mustSay: []string{"只補 K 線", "持倉統計用 trading_sync_contract_k_candle_history"}},
 		// An empty ladder is not a fault either: no account key.
-		{abilityName: "trading_get_contract_maintenance_margin_tiers", mustSay: []string{"帳戶金鑰", "回空陣列", "不是錯誤"}},
+		{abilityName: "trading_get_contract_maintenance_margin_tiers", mustSay: []string{"沒設定金鑰", "空陣列", "不是錯誤"}},
 		// null on an old candle is not zero, and there is a way to fill it in.
 		{abilityName: "trading_list_contract_k_candles",
-			mustSay: []string{"舊資料", "trading_sync_contract_k_candle_history"}},
+			mustSay: []string{"null 是沒有資料，不是零", "trading_sync_contract_k_candle_history"}},
 		// The specification's rate is only the smallest tier.
 		{abilityName: "trading_list_contract_trading_symbols",
-			mustSay: []string{"最小那一級", "trading_get_contract_maintenance_margin_tiers"}},
+			mustSay: []string{"只含最小一級維持保證金率"}},
 		// A slow add is not a hung one, and the two venues' codes differ.
 		{abilityName: "trading_add_to_contract_watchlist", mustSay: []string{"二十秒", "1000SHIBUSDT"}},
 		// Leaving the watchlist loses nothing.
 		{abilityName: "trading_remove_from_contract_watchlist",
-			mustSay: []string{"只停止追蹤", "一筆都不刪", "現貨那邊完全不受影響"}},
+			mustSay: []string{"歷史不刪"}},
 		// Two ways of asking for an interval cannot both be given.
 		{abilityName: "trading_get_contract_k_candle_series",
-			mustSay: []string{"interval 與 displayableCandleCount 兩者只能給一個", "null"}},
+			mustSay: []string{"與 displayableCandleCount 擇一", "與 interval 擇一", "null"}},
 	}
 
 	for _, testCase := range testCases {
@@ -409,30 +405,13 @@ func TestTheContractSeriesAsksForAnIntervalTheWayTheSpotOneDoes(t *testing.T) {
 // Every contract ability that reads data says what will get it refused, so an
 // assistant learns it before sending rather than by being refused.
 func TestEveryContractReadSaysWhatWillGetItRefused(t *testing.T) {
-	testCases := []struct {
-		abilityName string
-		mustSay     []string
-	}{
-		{abilityName: "trading_list_contract_funding_rate_settlements",
-			mustSay: []string{"會被拒絕的情況", "結束早於開始", "單次筆數上限"}},
-		{abilityName: "trading_list_contract_position_statistics",
-			mustSay: []string{"會被拒絕的情況", "結束早於開始", "單次筆數上限"}},
-		{abilityName: "trading_list_contract_k_candles", mustSay: []string{"結束早於開始", "上限"}},
-		{abilityName: "trading_get_contract_k_candle_series", mustSay: []string{"超過單次上限會被拒絕"}},
-		{abilityName: "trading_delete_contract_k_candle", mustSay: []string{"404"}},
-		{abilityName: "trading_get_contract_k_candle", mustSay: []string{"404"}},
-		{abilityName: "trading_get_contract_maintenance_margin_tiers", mustSay: []string{"代號留白會被拒絕"}},
-	}
-
-	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
-			description := abilityNamed(t, testCase.abilityName).Description
-
-			for _, phrase := range testCase.mustSay {
-				assert.Contains(t, description, phrase)
-			}
-		})
-	}
+	// A refusal names its own limit, so the general rule is said once; what the refusal
+	// cannot say is which other ability takes the longer range.
+	assert.Contains(t, serverInstructions(t), "被拒絕是交易服務自己的說法，照它說的改一改再試，不要重送一樣的")
+	assert.Contains(t, abilityNamed(t, "trading_list_contract_k_candles").Description,
+		"長區間改用 trading_get_contract_k_candle_series")
+	assert.Contains(t, abilityNamed(t, "trading_get_contract_k_candle_series").Description,
+		"超過 200 根只留最新 200 根")
 }
 
 // A contract history sync now fills in position statistics too, and asks for nothing

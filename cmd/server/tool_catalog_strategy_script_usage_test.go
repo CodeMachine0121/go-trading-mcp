@@ -65,11 +65,9 @@ func TestCreatingAStrategyScriptSaysWhatTheUsageIs(t *testing.T) {
 	usage, isDeclared := boxNamed(ability, "usage")
 	require.True(t, isDeclared)
 	assert.False(t, usage.IsRequired)
-	for _, phrase := range []string{"chart（圖表用）", "calculation（計算用）", "**不給就是 calculation**", "其他值會被拒絕"} {
-		assert.Contains(t, usage.Description, phrase)
-	}
-	assert.Contains(t, ability.Description, "畫在圖上看的建立成 chart")
-	assert.Contains(t, ability.Description, "之後要改用 trading_switch_strategy_script_usage")
+	assert.Equal(t, "chart 或 calculation（預設）", usage.Description)
+	assert.Contains(t, ability.Description, "要畫在圖上看的給 chart，要組策略、篩選或回測的給 calculation")
+	assert.Contains(t, serverInstructions(t), "用 trading_switch_strategy_script_usage 切換")
 }
 
 // A rewrite never carries a usage: the trading service refuses a rewrite that does, so
@@ -79,8 +77,7 @@ func TestRewritingAStrategyScriptNeverCarriesAUsage(t *testing.T) {
 
 	_, isDeclared := boxNamed(ability, "usage")
 	assert.False(t, isDeclared)
-	assert.Contains(t, ability.Description, "**改寫不動它的用途（usage），這裡也沒有那一格**")
-	assert.Contains(t, ability.Description, "要改用途請用 trading_switch_strategy_script_usage")
+	assert.Contains(t, ability.Description, "改用途用 trading_switch_strategy_script_usage")
 
 	request, buildError := apiToolNamed(t, "trading_update_strategy_script").BuildRequest(
 		aScriptWriteForm(map[string]json.RawMessage{"usage": json.RawMessage(`"chart"`)}))
@@ -120,12 +117,10 @@ func TestSwitchingAStrategyScriptsUsageSaysWhenItIsRefusedAndWhatItKeeps(t *test
 	description := abilityNamed(t, "trading_switch_strategy_script_usage").Description
 
 	for _, phrase := range []string{
-		"**從市集加入的副本也能切**", "副本的算式仍然看不到、改不動", "回覆是切換後的那一支策略腳本",
-		"**切成 chart 時，這一支正被任何一份交易策略或標的篩選設定用著就會被拒絕**",
-		"reason 為 strategyScriptUsageInUse", "拒絕的話會說出是哪幾份在用",
-		"請他先把它從那些交易策略或篩選設定換掉，**不要重送同一個切換**",
-		"切成 calculation 沒有限制", "切成它原本的用途不算失敗，什麼也不變", "不是你的（或不存在的）回「找不到」",
-		"trading_update_strategy_script 改寫內容時不能順便改用途",
+		"含市集副本",
+		"**切成 chart 時，正被交易策略或篩選設定用著就會被拒絕**",
+		"strategyScriptUsageInUse", "會說出是哪幾份",
+		"照原話告訴使用者先把它換掉，不要重送",
 	} {
 		assert.Contains(t, description, phrase)
 	}
@@ -134,44 +129,26 @@ func TestSwitchingAStrategyScriptsUsageSaysWhenItIsRefusedAndWhatItKeeps(t *test
 func TestEveryAbilityAboutAScriptsUsageSaysWhereEachUsageGoes(t *testing.T) {
 	instructions := serverInstructions(t)
 	for _, phrase := range []string{
-		"只有 calculation 能當交易策略信號來源、標的篩選腳本或直接回測指名",
-		"網頁圖表指標選單只列這種", "單純算指標兩種皆可",
-		"升級前既有腳本含市集副本一律為此", "「圖表上找不到我寫的指標」",
+		"chart（圖表用，網頁指標選單只列這種）",
+		"calculation（計算用；只有它能當信號來源、篩選腳本或直接回測）",
+		"圖表上找不到指標時，徵得同意後用 trading_switch_strategy_script_usage 切換",
 	} {
 		assert.Contains(t, instructions, phrase)
-	}
-
-	for _, abilityName := range []string{
-		"trading_create_strategy_script", "trading_list_strategy_scripts",
-		"trading_get_strategy_script", "trading_switch_strategy_script_usage",
-	} {
-		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
-
-			for _, phrase := range []string{
-				"chart（圖表用", "calculation（計算用", "系統說明",
-			} {
-				assert.Contains(t, description, phrase)
-			}
-		})
 	}
 }
 
 func TestTheMarketplaceSaysScriptsCarryTheirUsageIntoCopies(t *testing.T) {
-	assert.Contains(t, abilityNamed(t, "trading_browse_marketplace").Description, "也帶著 usage")
-
-	adopt := abilityNamed(t, "trading_adopt_strategy_script").Description
-	assert.Contains(t, adopt, "**副本帶著加入當下那一支的用途（usage）**，之後作者切換用途不影響副本")
-	assert.Contains(t, adopt, "trading_switch_strategy_script_usage")
+	assert.Contains(t, abilityNamed(t, "trading_adopt_strategy_script").Description, "作者之後的改動不會影響它")
+	assert.Contains(t, abilityNamed(t, "trading_switch_strategy_script_usage").Description, "含市集副本")
 }
 
 func TestBothTradingStrategyWritesSayOnlyCalculationScriptsMayBeSignalSources(t *testing.T) {
 	for _, abilityName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
 		t.Run(abilityName, func(t *testing.T) {
-			description := abilityNamed(t, abilityName).Description
+			signalSources, isDeclared := boxNamed(abilityNamed(t, abilityName), "signalSources")
 
-			assert.Contains(t, description, "**信號來源只能指名計算用（usage 為 calculation）的策略腳本**；圖表用的會整份被拒絕")
-			assert.Contains(t, description, "用 trading_switch_strategy_script_usage 切成計算用")
+			require.True(t, isDeclared)
+			assert.Contains(t, signalSources.Description, "只能指名你自己的（含市集副本）、計算用的策略腳本")
 		})
 	}
 }
@@ -182,8 +159,8 @@ func TestBothScriptReplaysSayTheNamedScriptMustBeACalculationOne(t *testing.T) {
 			strategyScriptID, isDeclared := boxNamed(abilityNamed(t, abilityName), "strategyScriptId")
 
 			require.True(t, isDeclared)
-			assert.Contains(t, strategyScriptID.Description, "**指名的必須是計算用（usage 為 calculation）**，圖表用的會被拒絕")
-			assert.Contains(t, strategyScriptID.Description, "自帶一段還沒存的算式不受用途影響")
+			assert.Contains(t, strategyScriptID.Description, "既有的計算用策略腳本")
+			assert.Contains(t, strategyScriptID.Description, "與 script 擇一")
 		})
 	}
 }
@@ -193,7 +170,7 @@ func TestBothScreeningProfileWritesSayTheScriptMustBeACalculationOne(t *testing.
 		t.Run(abilityName, func(t *testing.T) {
 			strategyScriptID, _ := boxNamed(abilityNamed(t, abilityName), "strategyScriptId")
 
-			assert.Contains(t, strategyScriptID.Description, "**是計算用（usage 為 calculation）**——圖表用的會被拒絕")
+			assert.Contains(t, strategyScriptID.Description, "計算用策略腳本")
 		})
 	}
 }
@@ -203,7 +180,7 @@ func TestBothIndicatorCalculationsSayEitherUsageCalculates(t *testing.T) {
 		t.Run(abilityName, func(t *testing.T) {
 			strategyScriptID, _ := boxNamed(abilityNamed(t, abilityName), "strategyScriptId")
 
-			assert.Contains(t, strategyScriptID.Description, "**圖表用、計算用的都能算**——單純算一次指標不看用途")
+			assert.Contains(t, strategyScriptID.Description, "兩種用途都能算")
 		})
 	}
 }
@@ -222,8 +199,7 @@ func TestEveryUsageBoxSpellsTheSameTwoUsages(t *testing.T) {
 
 			require.True(t, isDeclared)
 			assert.Equal(t, testCase.isRequired, usage.IsRequired)
-			assert.Contains(t, usage.Description, "二選一：chart（圖表用）或 calculation（計算用）")
-			assert.Contains(t, usage.Description, "其他值會被拒絕")
+			assert.Contains(t, usage.Description, "chart 或 calculation")
 		})
 	}
 }
