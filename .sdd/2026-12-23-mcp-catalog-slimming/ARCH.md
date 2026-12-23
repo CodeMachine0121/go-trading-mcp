@@ -73,7 +73,7 @@ All 114 names, parameter names, types and required lists were compared and are i
 | `trading_get_symbol_screening_run` | `candidates`, and `status` is neither `queued` nor `running` | Screening |
 
 - For backtests the hint goes **inside `result`**, once. `inSample` and `validation` do not get their own.
-- Bots and screenings get it at the top level. They declare it on the catalogue entry with one new step, `ExplainedBy(hint, recognisedByField)`, beside `Waiting` and the `Condensing…` steps. The queued/running check applies to every hinted reply.
+- Bots and screenings get it at the top level. They declare it on the catalogue entry with one new step beside `Waiting` and the `Condensing…` steps: `ExplainedBy(hint, recognisedByField)` for a bot, `ExplainedOnceFinishedBy(hint, recognisedByField)` for a screening. The queued/running check applies only to run replies (backtests and screenings); a bot is explained in every state.
 - `Relayed` condenses first, then attaches. It already returns early on a refusal, so refusals never get a hint.
 - **Plain arrays get no hint** (`trading_list_strategy_bots`, short `trading_list_strategy_bot_runs`), because a wrapper would change their shape. Their short explanation stays in the description.
 - `trading_start_strategy_bot` and `trading_stop_strategy_bot` get none, to avoid repeating about 500 tokens on every switch.
@@ -195,7 +195,7 @@ How to update each one: keep what it protects, and assert it where the text now 
 | `tool_catalog_contract_script_test.go` (8) | `TestEveryStrategyScriptReadSaysItCarriesTheKind`<br>`TestRewritingAStrategyScriptSaysTheKindIsKept`<br>`TestTheContractIndicatorCalculationSaysWhatWillGetItRefused`<br>`TestTheContractScriptShapeIsTaughtOnceInBothPlaces`<br>`TestTheMarketKindBoxSaysWhatLeavingItOutMeans`<br>`TestTheScriptBoxTeachesBothEntryPoints`<br>`TestTheSpotCalculationSaysAContractScriptIsRefused`<br>`TestTheSpotCalculationStillAsksWhereItAlwaysDid` | Instructions (market kinds); `trading_create_strategy_script` |
 | `tool_catalog_contract_strategy_bot_test.go` (8) | `TestCreatingABotNamesTheReplayEachKindReconcilesWith`<br>`TestCreatingATradingStrategySaysAContractOneFitsAContractBot`<br>`TestListingStrategyBotsCanAskForOneKind`<br>`TestReadingABotsRoundsSaysAContractBotsHoldsMayBeSkippedRounds`<br>`TestReadingAStrategyBotSaysItCarriesItsKind`<br>`TestRemovingAContractFromTheWatchlistWarnsOfTheBotsWatchingIt`<br>`TestRewritingAStrategyBotSaysTheKindIsKept`<br>`TestWritingAStrategyBotSaysWhichKindItIs` | Instructions, bot hint, same tools |
 | `tool_catalog_market_history_sync_test.go` (1) | `TestTheSpotHistorySyncAbilitiesSayWhatAPresumedClosedDayIs` | `trading_get_k_candle_history_sync` |
-| `tool_catalog_multi_symbol_strategy_bot_test.go` (8) | `TestASkippedContractRoundIsOnlyThatSymbols`<br>`TestCreatingAStrategyBotSaysItWatchesUpToTenSymbols`<br>`TestEveryAbilityAnsweringWithABotSaysHowToReadEachWatchedSymbol`<br>`TestReadingABotsRoundsCanAskForOneSymbol`<br>`TestReadingABotsRoundsSaysEachRecordNamesItsSymbol`<br>`TestRemovingAContractFromTheWatchlistBlindsOnlyThatWatchedSymbol`<br>`TestRewritingAStrategyBotSaysTheListIsCompleteAndWhyARemovalIsRefused`<br>`TestWritingAStrategyBotAsksForARequiredListOfSymbols` | Bot hint for reading; `symbols` for writing |
+| `tool_catalog_multi_symbol_strategy_bot_test.go` (8) | `TestASkippedContractRoundIsOnlyThatSymbols`<br>`TestCreatingAStrategyBotSaysItWatchesUpToTenSymbols`<br>`TestEveryAbilityAnsweringWithABotSaysHowToReadEachWatchedSymbol`<br>`TestReadingABotsRoundsCanAskForOneSymbol`<br>`TestReadingABotsRoundsSaysTheirOrderAndHowManyAreKept`<br>`TestRemovingAContractFromTheWatchlistBlindsOnlyThatWatchedSymbol`<br>`TestRewritingAStrategyBotSaysTheListIsCompleteAndWhyARemovalIsRefused`<br>`TestWritingAStrategyBotAsksForARequiredListOfSymbols` | Bot hint for reading; `symbols` for writing |
 | `tool_catalog_order_flow_test.go` (4) | `TestEveryParameterBoxNamesTheFourKindsTheSameWay`<br>`TestOnlyARunsParameterBoxTalksAboutThisTimesValues`<br>`TestTheOrderFlowReachIsExplainedWhereverItCanRefuse`<br>`TestTheTradeComparisonSaysWhereAnOrderFlowLimitShowsUp` | Instructions (parameter kinds); `trading_backtest_contract_strategy_script` |
 | `tool_catalog_parameter_sweep_test.go` (2) | `TestEveryReplayCanSendAParameterSweep`<br>`TestLookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest` | Sweep hint; the shape stays on `trading_get_backtest_run` |
 | `tool_catalog_short_term_replay_test.go` (7) | `TestEveryReplayTeachesShortTermReplaying`<br>`TestLookingAtABacktestRunSaysAMissingBenchmarkWasNeverComputed`<br>`TestLookingAtABacktestRunSaysTheRatiosCameFromTheFullCurve`<br>`TestTheOtherReplaysPointBackToTheBuyAndHoldBenchmarkRules`<br>`TestTheOtherReplaysPointBackToTheRiskAdjustedReturnRules`<br>`TestTheSpotScriptReplayTeachesRiskAdjustedReturns`<br>`TestTheSpotScriptReplayTeachesTheBuyAndHoldBenchmark` | Ordinary hint |
@@ -230,7 +230,7 @@ How to update each one: keep what it protects, and assert it where the text now 
 | `tool_catalog_trade_journal_test.go` | `TestEveryPriceBoxWarnsThatAReferencePriceIsNotTheRecordedPrice` | `price` and `firstEntryFill` boxes; instructions |
 | `tool_catalog_trade_journal_test.go` | `TestJournalAbilitiesThatNameASymbolAskWhichJournalFirst` | Instructions |
 | `tool_catalog_trade_journal_test.go` | `TestEveryAbilitySaysWhatWillGetItRefused` | Same tools; instructions (whole rewrites); closed trade and tag in use: **refusal relayed** |
-| `tool_catalog_trade_journal_test.go` | `TestRecordingATradeSaysAnUnlabelledFirstRecordOpensThePosition` | `firstEntryFill` example shows `"kind":"entry"` |
+| `tool_catalog_trade_journal_test.go` | `TestRecordingATradeShowsAnEntryRecordAndItsRequiredFields` | `firstEntryFill` example shows `"kind":"entry"` |
 | `tool_catalog_trade_journal_test.go` | `TestLeavingLiquidityOutIsSaidToMeanTaker` | `liquidity` and `firstEntryFill` boxes |
 
 Facts no longer stated anywhere, following `WORDING.md`: that a missing `kind` on the first record means an opening, that leaving `filledAt` out of `firstEntryFill` means now, the pointer to `trading_delete_strategy_script` when an adopted name is taken, that order flow is not stored, and the five default mistake tags.
@@ -275,7 +275,7 @@ flowchart TD
     Relayed --> Replay[ReplayResultDomain]
     Replay --> Pick[ReplayReadingHintDomain]
     Pick --> Hint[ReadingHintDomain]
-    Relayed -->|ExplainedBy| Hint
+    Relayed -->|ExplainedBy, ExplainedOnceFinishedBy| Hint
     Hint -->|figures + readingHint| Assistant
 ```
 
@@ -285,7 +285,7 @@ flowchart TD
 
 - **Most likely next requirement:** another backtest setting and another report figure.
 - **Where it lands:** the setting is a parameter with one sentence; the figure is a sentence in a replay hint, with no cost in `tools/list`.
-- **Another kind of report:** a new case in `ReplayReadingHintDomain`. **Another reply that needs explaining:** `ExplainedBy` on its entry.
+- **Another kind of report:** a new case in `ReplayReadingHintDomain`. **Another reply that needs explaining:** `ExplainedBy` on its entry, or `ExplainedOnceFinishedBy` when the reply is a run that can still be queued or running.
 - **Suggested order of work:** hints first (nothing is lost while the old text is still there), then instructions, then tool texts file by file with their tests, then the new limits, README and `REVIEW.md`.
 - **Do not hardcode:** figure names beyond the recognition keys in §3.
 - **Known debt:** the four backtest tools each repeat about 1 KB of shared parameter text. Removing it means merging tools (§5).
@@ -304,7 +304,7 @@ flowchart TD
 | US-02 Refusals | Early return in `Relayed` |
 | US-02 Real money and credentials | Instructions, `trading_get_binance_trading_key_status`, bot hint (§4) |
 | US-03 A finished backtest; A finished contract backtest | `ReplayReadingHintDomain`, `ReplayResultDomain` |
-| US-03 Other kinds of result carry their own guide | `ReplayReadingHintDomain`; `ExplainedBy` for screening |
+| US-03 Other kinds of result carry their own guide | `ReplayReadingHintDomain`; `ExplainedOnceFinishedBy` for screening |
 | US-03 A strategy bot | `ExplainedBy` with the bot hint |
 | US-03 Not finished yet | Status check (§3); a `null` result is not recognised |
 | US-03 An answer the connector does not recognise | `ReadingHintDomain`, `ReplayReadingHintDomain` returning `false` |
