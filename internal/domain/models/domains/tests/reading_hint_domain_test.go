@@ -29,6 +29,29 @@ func TestAReadingHintIsTheLastKeyAndNothingElseMoves(t *testing.T) {
 	}
 }
 
+func TestAReplyThatIsNotARunIsExplainedInAnyState(t *testing.T) {
+	testCases := []struct {
+		name     string
+		content  string
+		expected bool
+	}{
+		{name: "says no state", content: `{"watchedSymbols":[]}`, expected: true},
+		{name: "running", content: `{"status":"running","watchedSymbols":[]}`, expected: true},
+		{name: "queued", content: `{"status":"queued","watchedSymbols":[]}`, expected: true},
+		{name: "field missing", content: `{"status":"running"}`, expected: false},
+		{name: "field empty", content: `{"watchedSymbols":null}`, expected: false},
+		{name: "a list", content: `[{"watchedSymbols":[]}]`, expected: false},
+		{name: "a sentence", content: "已完成", expected: false},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			assert.Equal(t, testCase.expected,
+				domains.NewReadingHintDomain(testCase.content, "讀法").ExplainsReplyWith("watchedSymbols"))
+		})
+	}
+}
+
 func TestOnlyAFinishedReplyOfTheRightKindIsExplained(t *testing.T) {
 	testCases := []struct {
 		name     string

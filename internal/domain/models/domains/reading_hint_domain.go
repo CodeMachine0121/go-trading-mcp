@@ -24,8 +24,20 @@ func NewReadingHintDomain(content string, hint string) ReadingHintDomain {
 	return ReadingHintDomain{content: content, hint: hint}
 }
 
-// ExplainsFinishedReplyWith is whether the reply is an object that has this field filled
-// in and is not still queued or running: there is nothing to read in an unfinished one.
+// ExplainsReplyWith is whether the reply is an object that has this field filled in,
+// whatever state it says it is in.
+func (readingHintDomain ReadingHintDomain) ExplainsReplyWith(fieldName string) bool {
+	fields := map[string]json.RawMessage{}
+	if json.Unmarshal([]byte(readingHintDomain.content), &fields) != nil {
+		return false
+	}
+	field, hasField := fields[fieldName]
+
+	return hasField && string(field) != "null"
+}
+
+// ExplainsFinishedReplyWith is the same for a run that is asked for now and finishes
+// later: while it is still queued or running there is nothing in it to read.
 func (readingHintDomain ReadingHintDomain) ExplainsFinishedReplyWith(fieldName string) bool {
 	fields := map[string]json.RawMessage{}
 	if json.Unmarshal([]byte(readingHintDomain.content), &fields) != nil {
@@ -36,9 +48,8 @@ func (readingHintDomain ReadingHintDomain) ExplainsFinishedReplyWith(fieldName s
 	case `"queued"`, `"running"`:
 		return false
 	}
-	field, hasField := fields[fieldName]
 
-	return hasField && string(field) != "null"
+	return readingHintDomain.ExplainsReplyWith(fieldName)
 }
 
 // ToExplainedContent is the reply with its guide as the last key.

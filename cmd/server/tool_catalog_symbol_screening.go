@@ -81,7 +81,7 @@ func symbolScreeningApiTools(replayWaitLimit time.Duration) []domains.ApiToolDom
 			vo.RequestVerbRead, "/symbol-screening-runs/{id}",
 			pathParameter("id", "標的篩選 ID"),
 			queryParameter("waitSeconds", vo.ToolParameterKindInteger, "最多等幾秒（0 到 60，預設不等）", false),
-		).ExplainedBy(symbolScreeningReadingHint, "candidates").Waiting(replayWaitLimit),
+		).ExplainedOnceFinishedBy(symbolScreeningReadingHint, "candidates").Waiting(replayWaitLimit),
 		domains.NewApiToolDomain(
 			"trading_cancel_symbol_screening_run",
 			"【管理員】取消排隊中或進行中的標的篩選；已處理完的標的保留結果。",

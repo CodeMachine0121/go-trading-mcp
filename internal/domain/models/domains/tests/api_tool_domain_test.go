@@ -226,9 +226,9 @@ func TestEveryCondensationKindCondensesOnlyWhenSucceeded(t *testing.T) {
 	}
 }
 
-func TestAnAbilityExplainsOnlyItsFinishedSuccessfulAnswers(t *testing.T) {
+func TestAnAbilityAnsweringWithARunExplainsOnlyFinishedSuccessfulAnswers(t *testing.T) {
 	explained := domains.NewApiToolDomain("screening", "篩選", vo.RequestVerbRead, "/s").
-		ExplainedBy("通過不是買賣建議", "candidates")
+		ExplainedOnceFinishedBy("通過不是買賣建議", "candidates")
 	testCases := []struct {
 		name     string
 		outcome  vo.TradingServiceOutcome

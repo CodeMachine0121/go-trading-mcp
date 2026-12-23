@@ -48,6 +48,9 @@ type ApiToolDomain struct {
 	// explains. Both empty for an ability whose answer needs no explaining.
 	readingHint                  string
 	readingHintRecognisedByField string
+	// readingHintWaitsForFinish is whether the answer is a run that may still be queued
+	// or running, which is handed on without the guide until it finishes.
+	readingHintWaitsForFinish bool
 }
 
 // NewApiToolDomain declares one ability.
@@ -130,9 +133,9 @@ func (apiToolDomain ApiToolDomain) CondensingChartDrawingBoard() ApiToolDomain {
 	return apiToolDomain
 }
 
-// ExplainedBy marks this ability's successful, finished answers as arriving with how they
-// are to be read. The field says which answers those are: one without it is handed on
-// without a guide (see ReadingHintDomain).
+// ExplainedBy marks this ability's successful answers as arriving with how they are to be
+// read. The field says which answers those are: one without it is handed on without a
+// guide (see ReadingHintDomain).
 func (apiToolDomain ApiToolDomain) ExplainedBy(
 	readingHint string, recognisedByField string,
 ) ApiToolDomain {
@@ -140,6 +143,18 @@ func (apiToolDomain ApiToolDomain) ExplainedBy(
 	apiToolDomain.readingHintRecognisedByField = recognisedByField
 
 	return apiToolDomain
+}
+
+// ExplainedOnceFinishedBy is ExplainedBy for an ability that answers with a run: one still
+// queued or running is handed on without a guide. Anything that keeps running by nature,
+// such as a strategy bot, is ExplainedBy instead, or its warnings would never arrive.
+func (apiToolDomain ApiToolDomain) ExplainedOnceFinishedBy(
+	readingHint string, recognisedByField string,
+) ApiToolDomain {
+	explainedApiToolDomain := apiToolDomain.ExplainedBy(readingHint, recognisedByField)
+	explainedApiToolDomain.readingHintWaitsForFinish = true
+
+	return explainedApiToolDomain
 }
 
 // Relayed is the trading service's answer as this ability hands it on. Only a
@@ -169,7 +184,11 @@ func (apiToolDomain ApiToolDomain) Relayed(
 
 	if apiToolDomain.readingHint != "" {
 		explained := NewReadingHintDomain(response.Content, apiToolDomain.readingHint)
-		if explained.ExplainsFinishedReplyWith(apiToolDomain.readingHintRecognisedByField) {
+		isExplained := explained.ExplainsReplyWith(apiToolDomain.readingHintRecognisedByField)
+		if apiToolDomain.readingHintWaitsForFinish {
+			isExplained = explained.ExplainsFinishedReplyWith(apiToolDomain.readingHintRecognisedByField)
+		}
+		if isExplained {
 			response.Content = explained.ToExplainedContent()
 		}
 	}

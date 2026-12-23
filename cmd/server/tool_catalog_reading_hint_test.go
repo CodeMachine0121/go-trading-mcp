@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	aStrategyBotReply       = `{"id":7,"watchedSymbols":[{"symbol":"BTCUSDT"}],"autoOrderEnabled":true}`
+	aStrategyBotReply       = `{"id":7,"watchedSymbols":[{"symbol":"BTCUSDT","allocationPercentage":"100","conflicting":false,"haltReason":"scriptFailed"}],"runState":"running","autoOrderEnabled":true}`
 	aSpotReportReply        = `{"id":40,"status":"succeeded","result":{"summary":{"totalReturnRate":0.1}}}`
 	aContractReportReply    = `{"id":41,"status":"succeeded","result":{"summary":{"totalReturnRate":0.1,"liquidationExitCount":0}}}`
 	aFinishedSweepReply     = `{"id":42,"status":"succeeded","result":{"axes":[{"label":"槓桿","values":["2"]}],"cells":[{"values":["2"],"summary":{"winRate":0.5}}]}}`
@@ -107,6 +107,24 @@ func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
 			assert.JSONEq(t, testCase.reply, string(unexplained))
 			assert.LessOrEqual(t, utf8.RuneCountInString(readingHintOf(t, testCase.abilityName, testCase.reply)), maximumReadingHintCharacters)
 		})
+	}
+}
+
+// A bot is not a run that finishes: whatever state it is in, what stopped a symbol and
+// whether real money is at stake have to reach the assistant.
+func TestAStrategyBotIsExplainedWhateverStateItIsIn(t *testing.T) {
+	for _, state := range []string{
+		`"runState":"running"`, `"runState":"stopped"`, `"status":"running"`, `"status":"queued"`,
+	} {
+		for _, abilityName := range everyAbilityThatExplainsAStrategyBot {
+			t.Run(abilityName+" "+state, func(t *testing.T) {
+				hint := readingHintOf(t, abilityName,
+					`{"id":7,`+state+`,"watchedSymbols":[{"symbol":"BTCUSDT","haltReason":"scriptFailed"}],"autoOrderEnabled":true}`)
+
+				assert.Contains(t, hint, "haltReason")
+				assert.Contains(t, hint, "autoOrderEnabled")
+			})
+		}
 	}
 }
 
