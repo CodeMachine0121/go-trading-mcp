@@ -21,7 +21,9 @@ import (
 func replayStrategyScript() domains.ApiToolDomain {
 	return domains.NewApiToolDomain(
 		"trading_backtest_strategy_script", "重演", vo.RequestVerbSubmit, "/backtests",
-	).Waiting(120 * time.Second).CondensingReplayResults()
+	).Waiting(120 * time.Second).CondensedBy(func(content string) string {
+		return domains.NewReplayResultDomain(content).ToCondensedContent()
+	})
 }
 
 func aLongReplayResult() string {

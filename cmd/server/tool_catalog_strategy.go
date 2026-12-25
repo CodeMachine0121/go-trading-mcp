@@ -24,7 +24,9 @@ func strategyScriptApiTools() []domains.ApiToolDomain {
 			"trading_list_strategy_scripts",
 			"列出你用得到的策略腳本：自己寫的（mine）與市集副本（adopted，看不到算式）。清單不含原始碼，要讀算式用 trading_get_strategy_script。",
 			vo.RequestVerbRead, "/strategy-scripts",
-		).CondensingStrategyScriptList(),
+		).CondensedBy(func(content string) string {
+			return domains.NewStrategyScriptListResponseDomain(content).ToCondensedContent()
+		}),
 		domains.NewApiToolDomain(
 			"trading_get_strategy_script",
 			"讀一支策略腳本的完整內容，含算式與旋鈕；市集副本沒有算式。",
@@ -142,7 +144,9 @@ func backtestRunApiTools(replayWaitLimit time.Duration) []domains.ApiToolDomain 
 			pathParameter("id", "四件重演能力回的那個輪次 id"),
 			queryParameter("waitSeconds", vo.ToolParameterKindInteger,
 				"最多等幾秒（0 到 60，預設不等）", false),
-		).Waiting(replayWaitLimit).CondensingReplayResults(),
+		).Waiting(replayWaitLimit).CondensedBy(func(content string) string {
+			return domains.NewReplayResultDomain(content).ToCondensedContent()
+		}),
 		domains.NewApiToolDomain(
 			"trading_list_backtest_runs",
 			"列出自己的回測輪次，新到舊；回覆時說出 totalCount。使用者問起過去的回測時用這一件找，不要憑記憶重跑。參數掃描與滾動驗證的列沒有單一報酬率，改看 parameterSweep 與 walkForwardValidation。executionMode 為 dcaAccumulation 的是定期定額累積，報酬率已扣掉入金影響；投資組合的 symbol 是各標的以逗號相連。",

@@ -35,7 +35,7 @@ func kCandleApiTools(liveUpdateWaitLimit time.Duration, longRequestWaitLimit tim
 			queryParameter("endTime", vo.ToolParameterKindString, "訖（含）", true),
 			queryParameter("interval", vo.ToolParameterKindString, "與 displayableCandleCount 擇一", false),
 			queryParameter("displayableCandleCount", vo.ToolParameterKindInteger, "可顯示根數，與 interval 擇一", false),
-		).CondensingKCandleSeries(),
+		).CondensedBy(condensedKCandleSeries),
 		domains.NewApiToolDomain(
 			"trading_get_k_candle",
 			"讀一根指定的現貨 K 線。",

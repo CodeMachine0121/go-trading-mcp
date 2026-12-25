@@ -66,7 +66,7 @@ func contractApiTools(liveUpdateWaitLimit time.Duration, longRequestWaitLimit ti
 				queryParameter("interval", vo.ToolParameterKindString, "與 displayableCandleCount 擇一", false),
 				queryParameter("displayableCandleCount", vo.ToolParameterKindInteger, "可顯示根數，與 interval 擇一", false),
 			)...,
-		).CondensingKCandleSeries(),
+		).CondensedBy(condensedKCandleSeries),
 		domains.NewApiToolDomain(
 			"trading_get_contract_k_candle",
 			"讀一根指定的永續合約 K 線。",

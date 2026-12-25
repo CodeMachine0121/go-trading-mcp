@@ -212,7 +212,9 @@ func TestAReplayAbilityWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) {
 	longContent := aReplayResultWith(500, 0, "")
 	replay := domains.NewApiToolDomain(
 		"trading_backtest_strategy_script", "重演", vo.RequestVerbSubmit, "/backtests",
-	).Waiting(120 * time.Second).CondensingReplayResults()
+	).Waiting(120 * time.Second).CondensedBy(func(content string) string {
+		return domains.NewReplayResultDomain(content).ToCondensedContent()
+	})
 
 	request, buildError := replay.BuildRequest(argumentsOf(t, map[string]any{}))
 	require.NoError(t, buildError)
@@ -246,32 +248,42 @@ func TestEveryCondensationKindCondensesOnlyWhenSucceeded(t *testing.T) {
 		expectedMarkerJson string
 	}{
 		{
-			name:               "replay result",
-			tool:               domains.NewApiToolDomain("replay", "重演", vo.RequestVerbRead, "/r").CondensingReplayResults(),
+			name: "replay result",
+			tool: domains.NewApiToolDomain("replay", "重演", vo.RequestVerbRead, "/r").CondensedBy(func(content string) string {
+				return domains.NewReplayResultDomain(content).ToCondensedContent()
+			}),
 			largePayload:       aReplayResultWith(300, 0, ""),
 			expectedMarkerJson: `"equityCurvePointTotalCount":300`,
 		},
 		{
-			name:               "strategy script list",
-			tool:               domains.NewApiToolDomain("scripts", "清單", vo.RequestVerbRead, "/s").CondensingStrategyScriptList(),
+			name: "strategy script list",
+			tool: domains.NewApiToolDomain("scripts", "清單", vo.RequestVerbRead, "/s").CondensedBy(func(content string) string {
+				return domains.NewStrategyScriptListResponseDomain(content).ToCondensedContent()
+			}),
 			largePayload:       `{"mine":[{"id":1,"script":"package main"}],"adopted":[]}`,
 			expectedMarkerJson: `"scriptOmitted":true`,
 		},
 		{
-			name:               "strategy bot runs",
-			tool:               domains.NewApiToolDomain("runs", "紀錄", vo.RequestVerbRead, "/b").CondensingStrategyBotRuns(),
+			name: "strategy bot runs",
+			tool: domains.NewApiToolDomain("runs", "紀錄", vo.RequestVerbRead, "/b").CondensedBy(func(content string) string {
+				return domains.NewStrategyBotRunsResponseDomain(content).ToCondensedContent()
+			}),
 			largePayload:       aBotRunsArrayWith(55),
 			expectedMarkerJson: `"totalCount":55`,
 		},
 		{
-			name:               "k candle series",
-			tool:               domains.NewApiToolDomain("series", "序列", vo.RequestVerbRead, "/k").CondensingKCandleSeries(),
+			name: "k candle series",
+			tool: domains.NewApiToolDomain("series", "序列", vo.RequestVerbRead, "/k").CondensedBy(func(content string) string {
+				return domains.NewKCandleSeriesResponseDomain(content).ToCondensedContent()
+			}),
 			largePayload:       aKCandleSeriesWith(250),
 			expectedMarkerJson: `"kCandleTotalCount":250`,
 		},
 		{
-			name:               "chart drawing board",
-			tool:               domains.NewApiToolDomain("board", "繪圖板", vo.RequestVerbRead, "/d").CondensingChartDrawingBoard(),
+			name: "chart drawing board",
+			tool: domains.NewApiToolDomain("board", "繪圖板", vo.RequestVerbRead, "/d").CondensedBy(func(content string) string {
+				return domains.NewChartDrawingBoardResponseDomain(content).ToCondensedContent()
+			}),
 			largePayload:       `{"market":"spot","symbol":"BTCUSDT","revision":1,"drawings":[` + aBrushDrawingWith(1, 30) + `]}`,
 			expectedMarkerJson: `"anchorTotalCount":30`,
 		},

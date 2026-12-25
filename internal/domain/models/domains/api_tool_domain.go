@@ -45,9 +45,9 @@ type ApiToolDomain struct {
 	// responseWaitLimit is how long to wait for an answer when this ability waits
 	// longer than the connector's usual. Zero for every ordinary one.
 	responseWaitLimit time.Duration
-	// condensationKind says which large-response condensation rule applies when this
-	// ability succeeds. ResponseCondensationNone hands the answer on untouched.
-	condensationKind vo.ResponseCondensationKind
+	// condense makes a successful answer small enough to read. Nil hands the answer on
+	// untouched.
+	condense func(content string) string
 	// readingHint is how a successful answer is to be read, and
 	// readingHintRecognisedByField the field that tells the answer is the kind it
 	// explains. Both empty for an ability whose answer needs no explaining.
@@ -98,42 +98,10 @@ func (apiToolDomain ApiToolDomain) Waiting(responseWaitLimit time.Duration) ApiT
 	return apiToolDomain
 }
 
-// CondensingReplayResults marks this ability as answering with a replay result, so
-// that a long one is condensed before an assistant reads it (see ReplayResultDomain).
-func (apiToolDomain ApiToolDomain) CondensingReplayResults() ApiToolDomain {
-	apiToolDomain.condensationKind = vo.ResponseCondensationReplayResult
-
-	return apiToolDomain
-}
-
-// CondensingStrategyScriptList marks this ability as answering with a strategy-script
-// list whose inline source code is omitted before an assistant reads it.
-func (apiToolDomain ApiToolDomain) CondensingStrategyScriptList() ApiToolDomain {
-	apiToolDomain.condensationKind = vo.ResponseCondensationStrategyScriptList
-
-	return apiToolDomain
-}
-
-// CondensingStrategyBotRuns marks this ability as answering with a strategy-bot run
-// list that is capped to the newest runs when long.
-func (apiToolDomain ApiToolDomain) CondensingStrategyBotRuns() ApiToolDomain {
-	apiToolDomain.condensationKind = vo.ResponseCondensationStrategyBotRuns
-
-	return apiToolDomain
-}
-
-// CondensingKCandleSeries marks this ability as answering with a K-candle series that
-// keeps only the latest contiguous candles when long.
-func (apiToolDomain ApiToolDomain) CondensingKCandleSeries() ApiToolDomain {
-	apiToolDomain.condensationKind = vo.ResponseCondensationKCandleSeries
-
-	return apiToolDomain
-}
-
-// CondensingChartDrawingBoard marks this ability as answering with a chart drawing
-// board whose dense brush strokes are sampled down before an assistant reads it.
-func (apiToolDomain ApiToolDomain) CondensingChartDrawingBoard() ApiToolDomain {
-	apiToolDomain.condensationKind = vo.ResponseCondensationChartDrawingBoard
+// CondensedBy gives this ability the rule that makes a successful answer small enough for an assistant to read. The rule
+// must hand on whatever it does not recognise as it arrived: condensing is never the reason an answer gets lost.
+func (apiToolDomain ApiToolDomain) CondensedBy(condense func(content string) string) ApiToolDomain {
+	apiToolDomain.condense = condense
 
 	return apiToolDomain
 }
@@ -163,7 +131,7 @@ func (apiToolDomain ApiToolDomain) ExplainedOnceFinishedBy(
 }
 
 // Relayed is the trading service's answer as this ability hands it on. Only a
-// successful answer from an ability with a declared condensation kind is condensed, and
+// successful answer from an ability that declares how is condensed, and
 // only a successful one from an ability that explains its answers gets a guide; a
 // refusal is the trading service's own sentence and always reaches the assistant
 // exactly as it was said.
@@ -174,17 +142,8 @@ func (apiToolDomain ApiToolDomain) Relayed(
 		return response
 	}
 
-	switch apiToolDomain.condensationKind {
-	case vo.ResponseCondensationReplayResult:
-		response.Content = NewReplayResultDomain(response.Content).ToCondensedContent()
-	case vo.ResponseCondensationStrategyScriptList:
-		response.Content = NewStrategyScriptListResponseDomain(response.Content).ToCondensedContent()
-	case vo.ResponseCondensationStrategyBotRuns:
-		response.Content = NewStrategyBotRunsResponseDomain(response.Content).ToCondensedContent()
-	case vo.ResponseCondensationKCandleSeries:
-		response.Content = NewKCandleSeriesResponseDomain(response.Content).ToCondensedContent()
-	case vo.ResponseCondensationChartDrawingBoard:
-		response.Content = NewChartDrawingBoardResponseDomain(response.Content).ToCondensedContent()
+	if apiToolDomain.condense != nil {
+		response.Content = apiToolDomain.condense(response.Content)
 	}
 
 	if apiToolDomain.readingHint != "" {

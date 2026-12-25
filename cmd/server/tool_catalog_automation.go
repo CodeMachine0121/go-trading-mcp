@@ -104,7 +104,9 @@ func strategyBotApiTools(longRequestWaitLimit time.Duration) []domains.ApiToolDo
 			pathParameter("id", "要看哪一台"),
 			queryParameter("symbol", vo.ToolParameterKindString,
 				"只看這個監聽標的", false),
-		).CondensingStrategyBotRuns(),
+		).CondensedBy(func(content string) string {
+			return domains.NewStrategyBotRunsResponseDomain(content).ToCondensedContent()
+		}),
 		domains.NewApiToolDomain(
 			"trading_run_strategy_bot_now",
 			"叫策略機器人立刻跑一輪（已停止時，停擺的標的也會跑）。回覆是機器人最新狀態；這一輪的紀錄用 trading_list_strategy_bot_runs 讀。",

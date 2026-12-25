@@ -19,7 +19,9 @@ func chartDrawingApiTools() []domains.ApiToolDomain {
 			"看一份繪圖板，**畫線或移除前先讀一次**。source 為 assistant 的是助手畫的，manual 的是使用者手畫的。brush（奇異筆）是手畫曲線，錨點時間不一定對得上 K 線，過密時只回取樣的 20 點。",
 			vo.RequestVerbRead, "/users/me/chart-drawings/{market}/{symbol}",
 			chartDrawingBoardParameters()...,
-		).CondensingChartDrawingBoard(),
+		).CondensedBy(func(content string) string {
+			return domains.NewChartDrawingBoardResponseDomain(content).ToCondensedContent()
+		}),
 		domains.NewApiToolDomain(
 			"trading_add_chart_drawings",
 			"在繪圖板上新增一批助手繪圖，不必先問使用者。整批檢查，一個不合就整批拒絕；每板最多 200 個。\n\n"+

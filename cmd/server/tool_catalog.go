@@ -53,6 +53,11 @@ func kCandlePriceParameters() []vo.ToolParameterVo {
 	}
 }
 
+// condensedKCandleSeries is the one rule for a long series, of spot and contract candles alike.
+func condensedKCandleSeries(content string) string {
+	return domains.NewKCandleSeriesResponseDomain(content).ToCondensedContent()
+}
+
 func strategyScriptWriteParameters() []vo.ToolParameterVo {
 	return []vo.ToolParameterVo{
 		bodyParameter("name", vo.ToolParameterKindString, "策略腳本名稱", true),
