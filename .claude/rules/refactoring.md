@@ -1,9 +1,7 @@
 # 重構
 
 重構是**只改寫法、不改行為**。程式碼該長什麼樣子寫在 [architecture.md](architecture.md)、[naming.md](naming.md)、
-[code-style.md](code-style.md)；本檔規定怎麼從現況走到那裡。本專案正在依此搬到 Package-by-Feature，哪些資料夾還沒搬見
-[architecture/go-package-by-feature.md](architecture/go-package-by-feature.md) 的「遷移狀態」。新寫的程式碼一開始就要符合
-同一套標準，不留給下一次重構。
+[code-style.md](code-style.md)；本檔規定怎麼從現況走到那裡。新寫的程式碼一開始就要符合同一套標準，不留給下一次重構。
 
 ## 什麼不能變
 

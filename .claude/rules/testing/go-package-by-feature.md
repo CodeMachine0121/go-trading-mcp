@@ -3,27 +3,29 @@
 > 先讀 [../testing.md](../testing.md) 的共用原則。本檔只寫這個架構特有的部分。
 > 架構本身見 [../architecture/go-package-by-feature.md](../architecture/go-package-by-feature.md)。
 
-> **程式碼正在搬。** 未搬的資料夾裡，測試仍放該層的 `tests/`、用外部 `<pkg>_test` package。本檔的檔案擺放只適用於已搬的 feature；其餘規則兩邊都適用。
-> 怎麼分辨見架構檔的「遷移狀態」。
-
 ## 測試重心
 
-- **重兵部署在 `UseCase` 層**：正常流程（happy path）與邊界錯誤（edge cases）都要測。未搬的資料夾裡，對應的是
-  Application 的測試。
+- **重兵部署在 `UseCase` 層**：正常流程（happy path）與邊界錯誤（edge cases）都要測。
 - **Domain Model（`domain.go`）直接單元測試**：不需要 mock，給輸入、驗結果。
 - 顆粒度是**元件級（component-level）**：
   - 對外依賴（`Repository` / `Proxy`）→ **mock**，模擬各種回應與錯誤。
   - 內部無狀態業務元件 → **真實實例**直接注入。
-- 只宣告能力的 feature 測它宣告了什麼：名稱、參數、送出的請求、說明的長度。
+- 只宣告能力的 feature 測它宣告了什麼：名稱、參數、送出的請求、說明的內容。用 `internal/apitool/apitooltest` 把該 feature 的
+  `Register` 接到一個助理上，照助理的方式去列出與呼叫，不直接讀宣告的表格。
 
 ## 工具
 
 - 斷言：`github.com/stretchr/testify` 的 `assert` / `require`。
-- Mock：`go.uber.org/mock`（gomock），由 `mockgen` 產生，不手改；介面改了就跑 `make mock` 並一起 commit，CI 會檢查。
-  **Phase 7 才一次改成 `testify/mock`**，在那之前不要在同一個 repo 混用兩套，也不要在搬移的 PR 裡順手改。
+- Mock：`testify/mock`，由 mockery 產生（設定在 `.mockery.yml`），不手改；介面改了就跑 `make mock` 並一起 commit，CI 會檢查。
+  另一個 feature 有了 `repository.go`，就把它加進 `.mockery.yml` 的 `packages`。
+- **每個預期都要寫次數**：`Once()` 或 `Times(n)`。testify 不寫次數就是「幾次都可以」。順序有關係時用 `mock.InOrder`；
+  不該發生的呼叫就不寫預期，發生了測試會失敗。
+- 用 `NewMockXxx(t)` 建立，測試結束時會自己檢查預期都發生了。
+- 不靠時間：等別的 goroutine 用 `testing/synctest`，慢的對方用 channel 扣住，不用 `time.Sleep`。
+- 測試名稱是 `Test<主角>_<行為>`；只宣告能力的測試，主角寫 `Tools`。名稱與子測試的名稱用英文。
 - 寫法：**Table-Driven Tests** + `t.Run()` 子測試。每個子測試自己 new 一份 mock。
 
-## 檔案擺放（已搬的 feature）
+## 檔案擺放
 
 | 檔案 | 位置 | 說明 |
 | :--- | :--- | :--- |
@@ -40,7 +42,7 @@ make acceptance   # 驗收測試：編譯外掛、啟動它、透過 HTTP 呼叫
 ```
 
 - **開發中只跑相關的測試**；全部的一輪在交出去之前跑一次，CI 會再跑一次。
-- 搬移前後用 `go test -list . ./...` 比對測試數量：一個不少才算搬完。
+- 搬測試的前後用 `go test -list . ./...` 比對測試數量：一個不少才算搬完。
 
 驗收測試的規則：
 
@@ -85,14 +87,13 @@ JSON tag，合併之前就先跑 `-check`。它只在錄製時的 `GOARCH` 上�
 | 共用規則 | 本架構改成 |
 | :--- | :--- |
 | 整合 / E2E 測試放 `test/` | 放 `test/acceptance/` 並用 build tag 隔離，與單元測試分開執行 |
-| 測試用外部 `<pkg>_test` package（黑箱） | 已搬的 feature：測試與原始碼**同一個 package**，方便直接取用同目錄的 mock。未搬的資料夾維持外部 package |
-| mock 用 testify/mock | Phase 7 之前用 gomock，由 `mockgen` 產生。之後改 testify/mock，手動建立的必須嵌入 `mock.Mock`、方法內只呼叫 `m.Called(...)` |
+| 測試用外部 `<pkg>_test` package（黑箱） | 測試與原始碼**同一個 package**，方便直接取用同目錄的 mock |
 
 同 package 只是為了方便取用，**仍然只呼叫公開 method、只驗業務結果**，不碰私有欄位。
 
 ## 範本
 
-以「精簡機器人的執行紀錄」為例。這是**搬完之後的樣子**，該資料夾現在還不存在。
+以「精簡機器人的執行紀錄」為例。
 
 ### `internal/strategybot/domain_test.go`
 
@@ -105,7 +106,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestStrategyBotRunsDomain_Condense(t *testing.T) {
+func TestStrategyBotRunsResponseDomain_Condense(t *testing.T) {
 	tests := []struct {
 		name    string
 		content string
@@ -125,7 +126,7 @@ func TestStrategyBotRunsDomain_Condense(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, NewStrategyBotRunsDomain(tt.content).Condense())
+			assert.Equal(t, tt.want, NewStrategyBotRunsResponseDomain(tt.content).Condense())
 		})
 	}
 }

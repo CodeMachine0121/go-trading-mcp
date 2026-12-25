@@ -7,36 +7,6 @@
 
 **同一個業務模組的資料模型、商業邏輯、介面定義與測試集中在同一個資料夾**。高內聚、低耦合，不用跨資料夾跳轉，也避免循環依賴。
 
-## 遷移狀態
-
-> **每個 feature 的程式碼都搬完了。** 還沒搬的只剩能力宣告的測試，在 `cmd/server/tool_catalog*_test.go`。命名、寫法、測試斷言與
-> 重構規則**現在就適用**於所有新寫的程式碼。每搬完一個 feature，就從這段刪掉它。
-
-**怎麼判斷一段程式碼搬了沒：看路徑。** 在 `internal/<feature>/`（下面目錄結構列出的 feature）裡就是已搬；在舊的資料夾裡就是未搬。
-
-| 規則 | 未搬的資料夾 | 已搬的資料夾 |
-| :--- | :--- | :--- |
-| 能力的宣告 | 沒有了，都搬走了 | feature 自己的 `delivery.go` |
-| 角色後綴 | 沒有了，都搬走了 | `UseCase`、`Handler` |
-| 介面 | 沒有了，都搬走了 | 消費它的 feature 的 `repository.go` |
-| mock | 沒有了，都搬走了 | gomock，同資料夾的 `repository_mock.go`（Phase 7 改 testify/mock） |
-| 測試 | 能力宣告的測試在 `cmd/server/` | 同資料夾、同一個 package |
-| 其他共用規則（命名、寫法、註解、五件事、`private` 門檻） | 新寫與改到的程式碼照做；沒碰到的舊程式碼不順手改 | 全部照做 |
-
-未搬的資料夾裡，新檔案放這裡：
-
-| 東西 | 位置 |
-| :--- | :--- |
-| 授權確認結果的短暫記憶 | `internal/infrastructure/memory/` |
-| 呼叫交易服務 | `internal/infrastructure/tradingservice/` |
-
-搬遷期間的規則：
-
-- **舊的層可以 import 已搬的 feature；已搬的 feature 絕不 import 舊的層。** 所以先搬引擎（`apitool`、`connectorauthorization`），再搬其他 feature。
-- 搬的 PR 只搬：程式碼、測試、mock、註冊與 `.sdd/REVIEW.md` 的路徑一起走。行為整理留在另外的 commit。
-- 搬動時 `test/acceptance/testdata/golden/` 一個位元組都不能變。
-- 全部搬完就刪掉本節。
-
 ## 目錄結構
 
 ```text
@@ -48,6 +18,7 @@ go-trading-mcp/
 │   └── instructions.go         系統說明（三個以上 feature 共用的規則）
 ├── internal/
 │   ├── apitool/                引擎：宣告一個能力、組出請求、轉交回答
+│   │   └── apitooltest/        只給測試用：把能力接到一個助理上
 │   ├── connectorauthorization/ 確認外掛授權、授權說明的端點、記住的結果
 │   ├── health/                 外掛自己的 GET /health 與 trading_health
 │   ├── user/                   目前的使用者、改密碼
@@ -140,7 +111,6 @@ delivery.go 收到呼叫 → apitool 的 UseCase 檢查參數、組出請求 →
 | 給人看的文字用英文 | 能力說明、回覆與日誌訊息用繁體中文；交易服務的回答原文照轉 |
 | 對外名稱指 CLI 參數、proto | 對外名稱是能力名稱、輸入 schema、外掛加進回答的欄位、環境變數、HTTP 路徑與標頭、日誌鍵 |
 | 金額用精確小數 | 不計算金額；數字以原文轉交，不經過 `float64` |
-| mock 用 testify/mock | 搬移期間沿用 gomock，Phase 7 一次換掉 |
 | `utilities/plural`、`utilities/terminaltext` | 本專案沒有，不適用 |
 | Code First、背景 job | 沒有資料庫也沒有背景 job；[../persistence.md](../persistence.md) 與 [../background-jobs.md](../background-jobs.md) 目前沒有適用的地方 |
 | 測試替身、測試檔位置 | 見 [../testing/go-package-by-feature.md](../testing/go-package-by-feature.md) |
