@@ -490,3 +490,96 @@ Two comparisons by script, not in the repository:
 - **Nit:** 1 (1 in Wave 4, 0 in Wave 5)
 - **Pre-existing:** 0
 - **Spec gaps:** none
+
+## Wave 6: tests
+
+- **Commits:** `713d8a1..dd10fb2` (28, first and last included)
+- **Author's status:** done, waiting for review
+- **Behaviour:** `test/acceptance/testdata` is untouched in every commit
+
+The first two commits are what was left over: `ApiTool…` is spelled `APITool…` (`713d8a1`), and `BuildRequest` no longer
+decodes an argument that goes into the body as it is (`28cfa9f`, W4-N1).
+
+### What changed
+
+| Subject | Result |
+|---|---|
+| Tests of the tools | beside their feature, through `internal/apitool/apitooltest`: a test registers one feature and lists and calls its tools as an assistant does. Tests about several features or the whole catalogue stay in `cmd/server` |
+| Every test, old and new name | `TESTS.md`: none removed, none merged |
+| W2-N1 | the helper hands on the text and the mark `IsError`. It no longer turns every error into `TradingServiceRefused` |
+| The three files outside their package | in their package, with mocks. `tradingservice` and `memory` import the feature, so the real ones would be an import cycle |
+| Mocks | mockery v3.9.2, `.mockery.yml`; `make mock` and the CI step run the same command. `go.uber.org/mock` is gone |
+| Clock | no `time.Sleep` and no `time.Since` in any test: `testing/synctest` or a channel. A wait limit of 20 s remains as a guard against hanging |
+| Names | `Test<Subject>_<Behaviour>`; tool and parameter instead of ability and box; names of cases in English |
+
+### Does a translated expectation check as much as before?
+
+gomock and testify differ in one dangerous way: **an expectation without a count means exactly one call in gomock and any
+number in testify.** The translation, applied to every expectation:
+
+| gomock | testify | Same because |
+|---|---|---|
+| no count, or `Times(1)` | `Once()` | a second call fails; a missing one fails at the end, because `NewMock…(t)` asserts the expectations |
+| `Times(n)` | `Times(n)` | the same |
+| `InOrder` | `mock.InOrder` | the one pair whose order matters |
+| `AnyTimes` | `Maybe()` | only in `apitooltest`, where a test may make no call |
+| no expectation | no expectation | an unexpected call fails the test |
+| a token or value as argument | the same value | only `gomock.Any()` became `mock.Anything` |
+
+Breaking the code in a copy shows that the tests notice:
+
+| Break | Noticed by |
+|---|---|
+| a request is sent twice; the token is dropped | five tests; three tests |
+| a failure to get a verdict is remembered; a verdict is not remembered | `…NotBeingAbleToAskIsNeverRemembered`; three tests of the use case |
+| callers no longer share one inspection; one that gives up ends it for the others | the two `synctest` tests |
+| the address of the trading service reaches the caller; unreachable reads as a rejection | the two tests of `Handler` |
+| any `Authorization` scheme is forwarded | the test hangs until its time limit instead of failing at once: testify stops the goroutine of the HTTP handler, and the client waits |
+| the rest of an endless body is read; the longer wait is ignored | the two tests of the proxy |
+
+A verdict that is never saved made one test hang with gomock too; since the memory is mocked it fails at once.
+
+**Where a check moved:** that a 401, a 403, a 503 or a cut connection is read correctly was seen through the real proxy by
+the tests of the two handlers. The proxy's own tests check it: 503 and the cut connection were added there, for
+`Inspect`. That a verdict is asked for again after a minute needs the real memory, so that test lives in `memory`.
+
+### Checked by the author
+
+| Check | Result |
+|---|---|
+| Commits with code | build, vet, lint, `singleuse`, unit tests with `-race` and acceptance tests green |
+| Unit and acceptance test functions | 428 → 432, 24 → 24 |
+| `go test -race ./... -count=3` | green |
+| Uncovered statements in code people write | 18 → **17**, of 826 (97.9% covered) |
+| Uncovered statements with the generated mocks | 33 → **73**, of 962 (92.4% covered) |
+| `govulncheck` | nothing found |
+| `singleuse` exceptions | unchanged, one |
+
+**The total with mocks misses the 95.6% of `DESIGN.md`.** mockery writes more code per method (`Run`, `Return`,
+`RunAndReturn`, nil checks) than mockgen, and nobody calls most of it. Nothing people wrote lost coverage.
+
+### For the reviewer
+
+- The moves were made by a script that copies a test with its comment and the helpers it needs. `git diff --color-moved`
+  shows what differs beyond the move.
+- Every sentence of the instructions that a tool test checked is now in `cmd/server/instructions_test.go`.
+- Neighbouring tests that differ in input only were **not merged**: that keeps every old test traceable by name.
+
+## Wave 7: documents
+
+- **Commits:** `79be219..2bd754e` (5, first and last included), and the one that adds this section
+- **Author's status:** done, waiting for review. No Go file changed
+
+| Document | Result |
+|---|---|
+| `.claude/rules/`, `CLAUDE.md` | 「遷移狀態」 and every "not moved" sentence are gone; mockery, call counts, no waiting by the clock, test names |
+| `.sdd/REVIEW.md` | conditions name the files of today; `internal/infrastructure/tradingservice/**`, `cmd/server/dependencies.go` and `.mockery.yml` are Sensitive. Every listed path exists |
+| `.sdd/UL-MAP.md` | `apiToolCatalog`, `contractApiTools` and the renamed test |
+| `README.md` | the tree of today, `config.go` → `server_settings.go`, where to add a tool, 114 tools |
+
+### Checked by the author
+
+| Check | Result |
+|---|---|
+| `git grep` for the old folders, `gomock`, 「遷移狀態」, 「未搬」 outside `.sdd/2026-*` | only `cmd/server/tool_catalog*_test.go`, and the line in `REVIEW.md` that says why mock counts matter |
+| `tools/backendanswers -check` with `d97d9bc`, `main` of go-trading on 2026-12-26 | all 23 answers equal the kept ones |
