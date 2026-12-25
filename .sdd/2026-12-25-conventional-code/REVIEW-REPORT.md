@@ -329,3 +329,69 @@ Each break was made in a copy of the sources.
 - **Nit:** 2 (1 in 3a, 0 in 3b, 1 in 3c)
 - **Pre-existing:** 0
 - **Spec gaps:** none
+
+## Wave 4: function shape
+
+**Range:** `0b768b5..` up to the commit that adds this section. **Review:** not done yet.
+
+The first two commits fix the nits of waves 3a and 3c. The rest is wave 4 in the order of `DESIGN.md` §5.
+
+### Checked by the author
+
+| Check | Result |
+|---|---|
+| Every commit | build, vet, lint, `singleuse`, unit tests with `-race` and acceptance tests green; `test/acceptance/testdata` identical to `c751ce0` |
+| Unit test functions | 427 → 428: two new ones, for the nit of 3a and for comparing recordings; the test of the baseline's ceiling went with the baseline |
+| Acceptance test functions | 24 → 24 |
+| Uncovered statements (§3.3) | 33 → 33, of 771 → 770 |
+| `singleuse` | baseline 1 → gone; one agreed exception, `cmd/server.registerFeatures` |
+| Changed expected values | none |
+
+Two comparisons go beyond the goldens. They were run by hand and are not in the repository:
+
+- **Requests, refusals and the proxy:** `b0212d7` and `fddfd9b` got the same random input: 60,000 tools and arguments for
+  `BuildRequest`, 196 chains of errors for `FailureReasonDomain`, 4,000 calls each of `Send` and `Inspect` against a
+  stand-in that answers with random statuses and bodies. What went over the wire and what came back is the same, byte for
+  byte.
+- **`tools/backendanswers -check`** with `4065d8e`, after its walk was split: all 23 answers equal the kept ones, and the
+  container is gone afterwards.
+
+### Functions with more than five outermost statements
+
+Counted by script over `cmd`, `internal` and `tools`, without tests and mocks. No function has more than five parameters
+or three results, or is nested deeper than 3. Error handling is not counted as a thing.
+
+| Function | Statements | Things it does |
+|---|---|---|
+| `cmd/server` `registerFeatures` | 18 | one: a list of registrations of the same kind |
+| `cmd/server` `newConnector` | 8 | proxy; guard; server with its features; MCP entrance; listener |
+| `cmd/server` `main` | 12 | assemble; listen for the signal; serve; wait; drain |
+| `apitool` `CallApiTool` | 8 | find the tool; build the request; send it; explain a failure; relay the answer |
+| `apitool` `EncodedSubset` | 6 | choose the values; encode them |
+| `backtest` `replayPart.Condense` | 8 | shorten the lists; the two parts; the result of a run; encode |
+| `backtest` `ToCondensedContent` of the matrix and of the windows | 7, 9 | read; lay out the parts (two or three); write them in order |
+| `backtest` `Segments`, `Hint` | 6, 6 | collect and choose; read and choose |
+| `chartdrawing`, `kcandle`, `strategyscript`: `ToCondensedContent`, `Sampled`, `WithoutSource` | 7–10 | read; hand back what is short enough; shorten; note how long it was; encode |
+| `memory` `Save` | 7 | make the entry; put it in one bucket and take it out of the other |
+| `tradingservice` `Send` | 9 | describe the question; watch, or choose the wait; ask; read the answer |
+| `tradingservice` `Inspect` | 9 | ask; refuse another status; read the judgement |
+| `tradingservice` `ask` | 12 | address; request; headers; send |
+| `tradingservice` `FirstUpdate` | 6 | refusal; first update; broken stream; quiet market |
+| `httpgzip` `WriteHeader` | 8 | let an interim status pass; once only; decide; start compressing; write |
+| `rawjson` `ParseFields`, `AppendField` | 6, 6 | check the shape; walk or join |
+| `backendanswers` `Record`, `Check`, `answers` | 9, 12, 13 | record, clear, write, manifest, report; read, refuse another machine, record, compare, report; commit, backend, start, walk |
+| `backendanswers` `Take`, `requestDto.Send` | 9, 11 | dispatch, send, check, remember, keep; build, send, read |
+| `backendanswers` `backendProgram.Start`, `Build`, `Migrate`, `Stop` | 17, 6, 7, 6 | port, command, watch its end, wait until healthy; the others at most three |
+| `backendanswers` `newThrowawayDatabase`, `throwawayBackend.Start`, `DifferenceTo`, `Step`, `main` | 9, 7, 8, 6, 12 | at most five each |
+| `singleuse` `Run`, `List`, `Load` | 11, 9, 6 | find the root, load per system, report; run and read `go list`; parse and check each package |
+
+### For the reviewer
+
+- **`internal/infrastructure/tradingservice/whole_answer.go` is new and Sensitive.** It holds the reading half of `Send`,
+  word for word, beside `live_answer.go`. `Inspect` goes through the same `ask` as the tools now; it still sends no
+  `Authorization` header.
+- **`ErrReconnectRequired` stays outside the table of `FailureReasonDomain`.** It is the one failure of which only the
+  sentence itself is said, without what is wrapped around it.
+- `inputSchemaDto` lists its keys in the order a map gave them: `properties`, `required`, `type`.
+- `singleuse.Add` was nested four deep. It walks one list of declarations now.
+- `contractkcandle.Register` panics without `CondenseKCandleSeries`, at start, as a repeated tool name does.
