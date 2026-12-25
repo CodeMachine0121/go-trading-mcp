@@ -87,11 +87,50 @@ Each break was made in a copy of the sources.
 
 | ID | Grade | Tags | Location | Failing scenario | Status |
 |---|---|---|---|---|---|
-| W1-N1 | Nit | | `cmd/server/tool_catalog_waiting_test.go:51-55` | Given a future edit that adds an entry with a misspelled or removed tool name to `waitLimitsOfTheSlowTools` (without modifying an existing slow tool), the loop over `everyAbilityTheTradingServiceOffers` silently ignores the unknown key instead of failing the test. All 13 current keys match real tools, so all 114 tools are pinned today. | open |
-| W1-N2 | Nit | | `internal/utilities/rawjson/rawjson.go:92-104` | Given a `json.RawMessage` not pre-trimmed by `json.Unmarshal` (e.g. `json.RawMessage(" null ")` or `json.RawMessage("   ")`), `IsPresent` returns `true` instead of `false`, and `OrNull` returns whitespace instead of `"null"` (emitting invalid JSON if passed to `Fields.Encode()`). Safe today because every current caller passes `json.Unmarshal` output, which Go's `encoding/json` already trims. | open |
+| W1-N1 | Nit | | `cmd/server/tool_catalog_waiting_test.go:51-55` | Given a future edit that adds an entry with a misspelled or removed tool name to `waitLimitsOfTheSlowTools` (without modifying an existing slow tool), the loop over `everyAbilityTheTradingServiceOffers` silently ignores the unknown key instead of failing the test. All 13 current keys match real tools, so all 114 tools are pinned today. | fixed in `c23bbaf` |
+| W1-N2 | Nit | | `internal/utilities/rawjson/rawjson.go:92-104` | Given a `json.RawMessage` not pre-trimmed by `json.Unmarshal` (e.g. `json.RawMessage(" null ")` or `json.RawMessage("   ")`), `IsPresent` returns `true` instead of `false`, and `OrNull` returns whitespace instead of `"null"` (emitting invalid JSON if passed to `Fields.Encode()`). Safe today because every current caller passes `json.Unmarshal` output, which Go's `encoding/json` already trims. | fixed in `4055bf6` |
 
 - **Important:** 0 (0 security)
 - **Nit:** 2
 - **Pre-existing:** 0
 - **Spec gaps:** none
 
+## Wave 2: the engine
+
+**Range:** `4917487..` up to the commit that adds this section. **Review:** not done yet.
+
+The first two commits fix the nits of wave 1 (W1-N1, W1-N2). The rest is wave 2 in the order of `DESIGN.md` §5.
+
+### Checked by the author
+
+| Check | Result |
+|---|---|
+| Every commit with code | build, vet, lint, `singleuse`, unit tests with `-race` and acceptance tests green, mocks up to date; `test/acceptance/testdata` identical to `c751ce0` |
+| End of the wave | `go test -race -count=5 ./...` green; `go generate ./...` changes nothing |
+| Unit test functions | 420 → 423. One was replaced: `TestToDefinitionDtoTells…` tested the deleted `ToolDefinitionDto`, `TestToMcpToolTells…` checks the same in the MCP tool |
+| Acceptance test functions | 24 → 24 |
+| Coverage (§3.3) | **95.9% → 95.5%, lower than the rule allows**, see below |
+| `singleuse` baseline | 29 → 5, planned were 24 |
+| Changed expected values | none in the refactoring commits |
+
+**Coverage.** Less is uncovered than before: 34 → 33 statements. The percentage falls because the tables are data now and
+no longer count as (covered) statements: 824 → 738. Of the 33, 16 are in `main` and 15 in the generated mock of the
+verdict repository, which no test uses before wave 6. Without mocks: 97.6% → 97.4%.
+
+**Do the guards still bite?** In a copy of the sources: with the wait tier taken off `trading_add_to_watchlist`,
+`TestEveryToolWaitsAsLongAsWrittenHere` fails and the goldens stay green, as in wave 1. With one name in two tables the
+connector does not start: `api tool "trading_health" is declared twice`.
+
+### Where the code differs from the design
+
+- **Commit 5 already declares the three interfaces in `connectorauthorization/repository.go`.** The feature may not
+  import the old interface folder, which imports the feature. Commit 6 then narrows and names the proxy.
+- **The baseline is 5, not 24.** A table that is a variable is no function that is used once. Waves 3a and 3b have no
+  entries left to remove; §3.3 and §5 have the new numbers.
+- **The table commits follow the subject, not the file:** the Binance key is in the automation commit, both journals
+  share one, and system and account are in the market commit. The order also differs, so that no parameter helper was
+  left with a single use on the way.
+- **The replay tests of the application and three condensing tests of the engine** are parked in
+  `internal/domain/models/domains/tests/replay_relay_test.go` until `backtest` exists (3b). They need condensers, which
+  `apitool` may not import.
+- `Handler.Register` hands each tool to `ApiToolUseCase.Declare`, which knows the names and panics.

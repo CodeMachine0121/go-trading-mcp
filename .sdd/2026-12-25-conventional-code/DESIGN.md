@@ -243,7 +243,7 @@ written table.
 | Unit test functions | 404 | Never fewer, except merges of wave 6 (listed by name) and tests of deleted types (named in the commit) |
 | Acceptance test functions | 24 | Never fewer |
 | Coverage: `go test ./cmd/... ./internal/... -coverpkg=./cmd/...,./internal/...` | 95.6% | Not lower at the end of a wave |
-| `singleuse` baseline and its ceiling | 31 | 29 → 24 → 17 → 10 → 1 → 0, after waves 1, 2, 3a, 3b, 3c, 4 |
+| `singleuse` baseline and its ceiling | 31 | 29 → 5 → 5 → 5 → 1 → 0, after waves 1, 2, 3a, 3b, 3c, 4 |
 
 An expected value in a test changes only in a `fix` commit. Constructor calls, imports and helpers of a test may change
 in a refactoring commit; its assertions may not.
@@ -351,7 +351,7 @@ Commits 5 and 11 are large but pure moves. In commit 13 the check for repeated n
 `Handler.Register`; its test registers two features with one name.
 
 **Done when:** `internal/{application,controller,domain}`, `infrastructure/{clock,persistence}` hold nothing but the
-seven condensers, the backtest hint and their tests; baseline 24; every Sensitive path in `REVIEW.md` exists; `go test
+seven condensers, the backtest hint and their tests; baseline 5; every Sensitive path in `REVIEW.md` exists; `go test
 -race` green.
 
 ### Waves 3a, 3b, 3c: the tools
@@ -361,8 +361,8 @@ line joins the composition root. Message: `refactor(<feature>): move it to its f
 
 | Wave | Commits | Done when |
 |---|---|---|
-| 3a, market | `health`, `user`, `kcandle`, `contractkcandle`, `contractmarketdata`, `tradingsymbol`, `watchlist`, `indicator`, `chartdrawing` | `tool_catalog_{market,contract,chart_drawing}.go` are gone; baseline 17 |
-| 3b, strategies | `strategyscript`, `tradingstrategy`, `backtest`, `strategybot`, `symbolscreening` | `tool_catalog_{strategy,symbol_screening}.go` and `internal/domain` are gone; baseline 10 |
+| 3a, market | `health`, `user`, `kcandle`, `contractkcandle`, `contractmarketdata`, `tradingsymbol`, `watchlist`, `indicator`, `chartdrawing` | `tool_catalog_{market,contract,chart_drawing}.go` are gone; baseline 5 |
+| 3b, strategies | `strategyscript`, `tradingstrategy`, `backtest`, `strategybot`, `symbolscreening` | `tool_catalog_{strategy,symbol_screening}.go` and `internal/domain` are gone; baseline 5 |
 | 3c, journal and settings | `tradejournal`, `telegramdelivery`, `binancetradingkey`, then the two below | no `tool_catalog*.go` in production; baseline 1 |
 
 The last commits of 3c:
