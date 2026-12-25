@@ -11,6 +11,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/health"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/memory"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/user"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/httpgzip"
 )
 
@@ -102,6 +103,7 @@ func buildMcpServer(
 	}))
 	toolHandler.Register(server, apiToolCatalog()...)
 	health.Register(server, router, health.Deps{ToolHandler: toolHandler})
+	user.Register(server, user.Deps{ToolHandler: toolHandler})
 
 	return server
 }

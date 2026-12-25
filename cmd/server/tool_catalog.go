@@ -110,7 +110,6 @@ var backtestParameters = []apitool.ToolParameterVo{
 // connector cutting the ask off and having it read as a retryable outage.
 func apiToolCatalog() []apitool.ApiToolVo {
 	return slices.Concat(
-		accountApiTools,
 		kCandleApiTools,
 		tradingSymbolApiTools,
 		contractApiTools,
@@ -128,23 +127,4 @@ func apiToolCatalog() []apitool.ApiToolVo {
 		symbolScreeningApiTools,
 		chartDrawingApiTools,
 	)
-}
-
-var accountApiTools = []apitool.ApiToolVo{
-	{
-		Name:        "trading_get_current_user",
-		Description: "查目前帳號的識別碼、電子郵件與是否為管理員（isAdmin）。",
-		Verb:        apitool.RequestVerbRead,
-		Path:        "/users/me",
-	},
-	{
-		Name:        "trading_change_password",
-		Description: "更換密碼。**改完會收回全部登入，包含這個外掛的授權**，需到 /mcp 選單重新連線；改前先告知使用者。",
-		Verb:        apitool.RequestVerbSubmit,
-		Path:        "/users/me/password",
-		Parameters: []apitool.ToolParameterVo{
-			apitool.NewRequiredBodyParameterVo("currentPassword", apitool.ToolParameterKindString, "目前密碼"),
-			apitool.NewRequiredBodyParameterVo("newPassword", apitool.ToolParameterKindString, "新密碼"),
-		},
-	},
 }
