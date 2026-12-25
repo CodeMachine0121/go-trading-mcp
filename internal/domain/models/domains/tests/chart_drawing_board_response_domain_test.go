@@ -106,6 +106,7 @@ func TestChartDrawingBoardHandsBackUntouchedWhenNoBrushExceedsLimitOrUnrecognize
 		{name: "empty board", content: `{"market":"spot","symbol":"BTCUSDT","revision":0,"drawings":[]}`},
 		{name: "brush at exact limit", content: `{"market":"spot","symbol":"BTCUSDT","revision":1,"drawings":[` + aBrushDrawingWith(1, 20) + `]}`},
 		{name: "non-brush with many anchors", content: `{"market":"spot","symbol":"BTCUSDT","revision":1,"drawings":[{"id":1,"kind":"rectangle","anchors":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]}]}`},
+		{name: "drawings that are not objects", content: `{"market":"spot","symbol":"BTCUSDT","revision":1,"drawings":[null,"brush",7]}`},
 		{name: "missing drawings", content: `{"market":"spot","symbol":"BTCUSDT","revision":0}`},
 		{name: "json array", content: `[]`},
 		{name: "json null", content: `null`},

@@ -71,6 +71,9 @@ func TestCompressGzipPassesThroughUncompressedWhenClientRejectsOrOmitsGzip(t *te
 		{name: "gzip q=0", acceptEncoding: "gzip;q=0"},
 		{name: "gzip q=0.000 with spaces", acceptEncoding: "br, gzip; q=0.000"},
 		{name: "gzip q=0 overrides wildcard", acceptEncoding: "gzip;q=0, *;q=1"},
+		{name: "gzip with a quality that cannot be read", acceptEncoding: "gzip;q=high"},
+		{name: "gzip with a quality above 1", acceptEncoding: "gzip;q=1.5"},
+		{name: "gzip named twice, the last one counts", acceptEncoding: "gzip, gzip;q=0"},
 	}
 
 	for _, testCase := range testCases {
@@ -209,6 +212,28 @@ func TestCompressGzipSupportsFlusherAndUnwrap(t *testing.T) {
 	assert.True(t, flushed)
 	assert.True(t, unwrappedMatched)
 	assert.Equal(t, "gzip", recorder.Header().Get("Content-Encoding"))
+}
+
+func TestCompressGzipCommitsTheFirstStatusAndNamesTheContentType(t *testing.T) {
+	handler := controller.CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Link", "</style.css>; rel=preload")
+		writer.WriteHeader(http.StatusEarlyHints)
+		_, _ = writer.Write([]byte("plain words"))
+		writer.WriteHeader(http.StatusTeapot)
+	}))
+	connector := httptest.NewServer(handler)
+	t.Cleanup(connector.Close)
+
+	response, requestError := http.Get(connector.URL)
+	require.NoError(t, requestError)
+	t.Cleanup(func() { _ = response.Body.Close() })
+	body, readError := io.ReadAll(response.Body)
+
+	require.NoError(t, readError)
+	assert.Equal(t, http.StatusOK, response.StatusCode)
+	assert.Equal(t, "text/plain; charset=utf-8", response.Header.Get("Content-Type"))
+	assert.True(t, response.Uncompressed, "the answer must have travelled compressed")
+	assert.Equal(t, "plain words", string(body))
 }
 
 func TestCompressGzipDoesNotDuplicateVaryAcceptEncoding(t *testing.T) {

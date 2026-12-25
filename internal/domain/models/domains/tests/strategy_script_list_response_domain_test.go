@@ -60,6 +60,7 @@ func TestStrategyScriptListHandsBackUntouchedWhenNothingToOmitOrUnrecognized(t *
 		{name: "empty lists", content: `{"mine":[],"adopted":[]}`},
 		{name: "only empty or absent scripts", content: `{"mine":[{"id":1,"script":""}],"adopted":[{"id":2,"name":"市集副本"}]}`},
 		{name: "null script", content: `{"mine":[{"id":1,"script":null}],"adopted":[]}`},
+		{name: "entries that are not objects", content: `{"mine":[null,"package main",7],"adopted":[]}`},
 		{name: "json array", content: `[{"id":1,"script":"package main"}]`},
 		{name: "json null", content: `null`},
 		{name: "plain text", content: `not json`},
