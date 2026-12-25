@@ -70,7 +70,7 @@ func (p replayPart) Condense() (json.RawMessage, bool) {
 			isChanged = true
 		}
 	}
-	if condensed, isCondensed := (runResult{content: fields["result"], run: p.content}).Condense(); isCondensed {
+	if condensed, isCondensed := newRunResult(fields).Condense(); isCondensed {
 		fields["result"] = condensed
 		isChanged = true
 	}
@@ -85,7 +85,14 @@ func (p replayPart) Condense() (json.RawMessage, bool) {
 // walk-forward validation or the matrix of a parameter sweep.
 type runResult struct {
 	content json.RawMessage
-	run     json.RawMessage
+	// isFinished is false while the run is queued or running: there is nothing in the result to read yet.
+	isFinished bool
+}
+
+func newRunResult(run rawjson.Object) runResult {
+	status := string(run["status"])
+
+	return runResult{content: run["result"], isFinished: status != `"queued"` && status != `"running"`}
 }
 
 // Condense is the result laid out for reading, with how to read it once the run has finished. The guide goes on the
@@ -101,9 +108,9 @@ func (r runResult) Condense() (json.RawMessage, bool) {
 	}
 
 	hint, isRecognised := NewReplayReadingHintDomain(condensed).Hint()
-	if !isRecognised || !NewReadingHintDomain(string(r.run), hint).ExplainsFinishedReplyWith("result") {
+	if !isRecognised || !r.isFinished {
 		return condensed, isChanged
 	}
 
-	return json.RawMessage(NewReadingHintDomain(string(condensed), hint).ToExplainedContent()), true
+	return rawjson.AppendField(condensed, readingHintFieldName, rawjson.Text(hint)), true
 }

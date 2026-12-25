@@ -1,10 +1,6 @@
 package domains
 
-import (
-	"bytes"
-	"encoding/json"
-	"strings"
-)
+import "github.com/CodeMachine0121/go-trading-mcp/internal/utilities/rawjson"
 
 // readingHintFieldName is where every reply says how it is to be read.
 const readingHintFieldName = "readingHint"
@@ -27,53 +23,25 @@ func NewReadingHintDomain(content string, hint string) ReadingHintDomain {
 // ExplainsReplyWith is whether the reply is an object that has this field filled in,
 // whatever state it says it is in.
 func (readingHintDomain ReadingHintDomain) ExplainsReplyWith(fieldName string) bool {
-	fields := map[string]json.RawMessage{}
-	if json.Unmarshal([]byte(readingHintDomain.content), &fields) != nil {
-		return false
-	}
-	field, hasField := fields[fieldName]
+	reply, _ := rawjson.ParseObject([]byte(readingHintDomain.content))
 
-	return hasField && string(field) != "null"
+	return rawjson.IsPresent(reply[fieldName])
 }
 
 // ExplainsFinishedReplyWith is the same for a run that is asked for now and finishes
 // later: while it is still queued or running there is nothing in it to read.
 func (readingHintDomain ReadingHintDomain) ExplainsFinishedReplyWith(fieldName string) bool {
-	fields := map[string]json.RawMessage{}
-	if json.Unmarshal([]byte(readingHintDomain.content), &fields) != nil {
-		return false
-	}
-
-	switch string(fields["status"]) {
+	reply, _ := rawjson.ParseObject([]byte(readingHintDomain.content))
+	switch string(reply["status"]) {
 	case `"queued"`, `"running"`:
 		return false
 	}
 
-	return readingHintDomain.ExplainsReplyWith(fieldName)
+	return rawjson.IsPresent(reply[fieldName])
 }
 
 // ToExplainedContent is the reply with its guide as the last key.
 func (readingHintDomain ReadingHintDomain) ToExplainedContent() string {
-	fields := map[string]json.RawMessage{}
-	if json.Unmarshal([]byte(readingHintDomain.content), &fields) != nil || fields == nil {
-		return readingHintDomain.content
-	}
-
-	// The content was read whole as an object, so its last brace is the one closing it.
-	closingBraceIndex := strings.LastIndexByte(readingHintDomain.content, '}')
-	explained := bytes.Buffer{}
-	explained.Grow(len(readingHintDomain.content) + len(readingHintDomain.hint) + 32)
-	explained.WriteString(readingHintDomain.content[:closingBraceIndex])
-	if len(fields) > 0 {
-		explained.WriteByte(',')
-	}
-	explained.WriteString(`"` + readingHintFieldName + `":`)
-	encoder := json.NewEncoder(&explained)
-	encoder.SetEscapeHTML(false)
-	_ = encoder.Encode(readingHintDomain.hint)
-	// The encoder ends every value with a line break of its own.
-	explained.Truncate(explained.Len() - 1)
-	explained.WriteString(readingHintDomain.content[closingBraceIndex:])
-
-	return explained.String()
+	return string(rawjson.AppendField(
+		[]byte(readingHintDomain.content), readingHintFieldName, rawjson.Text(readingHintDomain.hint)))
 }
