@@ -1,0 +1,14 @@
+package main
+
+import "indicator"
+
+func Calculate(data []indicator.KCandle) indicator.Signal {
+	hour := data[len(data)-1].OpenTimeUnixSeconds / 3600
+	if hour%8 == 0 {
+		return indicator.Buy
+	}
+	if hour%8 == 4 {
+		return indicator.Sell
+	}
+	return indicator.Hold
+}
