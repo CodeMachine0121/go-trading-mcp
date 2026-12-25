@@ -89,7 +89,7 @@ Used by `/pr-prep`. Counted on changed lines outside Ignore paths.
 | Level | Rule |
 |---|---|
 | High | Touches a Sensitive path, **or** more than 800 changed lines |
-| Medium | Changes an interface a feature declares (`internal/*/repository.go`), MCP tool catalog schema (`internal/*/delivery.go`), `go.mod`, or configuration, **or** more than 300 changed lines |
+| Medium | Changes an interface a feature declares (`internal/*/repository.go`), MCP tool catalog schema (`internal/*/*delivery.go`), `go.mod`, or configuration, **or** more than 300 changed lines |
 | Low | Everything else |
 
 ---
