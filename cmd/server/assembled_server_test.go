@@ -17,9 +17,10 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 )
 
-// assembledServer is the MCP server as the program puts it together, with an assistant connected to it. Only the trading
+// assembledServer is an MCP server with every feature the program registers, with an assistant connected to it. Only the trading
 // service is a mock: it remembers what it was asked and answers what the test wants.
 type assembledServer struct {
 	session *mcp.ClientSession
@@ -40,11 +41,15 @@ var sharedAssembledServer = sync.OnceValues(func() (*assembledServer, error) {
 
 			return assembled.response, nil
 		})
-	server := buildMcpServer(ApplicationConfig{
+	waitLimits := ApplicationConfig{
 		LiveUpdateWaitLimit:              10 * time.Second,
 		TradingServiceLongRequestTimeout: 210 * time.Second,
 		TradingServiceReplayTimeout:      300 * time.Second,
-	}, http.NewServeMux(), toolRequestProxy)
+	}.WaitLimits()
+	server := mcp.NewServer(&mcp.Implementation{Name: "connector", Version: "test"}, nil)
+	registerFeatures(server, http.NewServeMux(),
+		apitool.NewHandler(apitool.NewApiToolUseCase(toolRequestProxy, waitLimits)),
+		connectorauthorization.Deps{Handler: connectorauthorization.NewHandler(nil, "", "", "")})
 
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()
 	if _, err := server.Connect(context.Background(), serverTransport, nil); err != nil {

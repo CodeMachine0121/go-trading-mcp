@@ -7,7 +7,7 @@ import (
 )
 
 // baselineCeiling is lowered in every commit that removes entries, and never raised.
-const baselineCeiling = 4
+const baselineCeiling = 1
 
 func TestBaselineExceptions_OnlyGetFewer(t *testing.T) {
 	assert.LessOrEqual(t, len(baselineExceptions), baselineCeiling)

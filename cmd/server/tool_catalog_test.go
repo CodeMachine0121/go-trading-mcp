@@ -719,7 +719,7 @@ func TestChangingThePasswordWarnsThatThisConnectorMustBeReconnected(t *testing.T
 func serverInstructions(t *testing.T) string {
 	t.Helper()
 
-	return connectedServer(t).session.InitializeResult().Instructions
+	return assistantSessionOn(t, assembledConnector(t)).InitializeResult().Instructions
 }
 
 func TestTheCatalogStaysWithinPayloadSizeBudgets(t *testing.T) {

@@ -30,7 +30,13 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/watchlist"
 )
 
-func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
+// newConnector puts the whole connector together, from the trading service up to the listener. Nothing listens yet.
+//
+// The listener has the guards a public-facing process needs. ReadHeaderTimeout and IdleTimeout protect against
+// slow-header and abandoned connections. There is deliberately NO WriteTimeout: it is a deadline on the whole response,
+// so it would cut off Streamable HTTP SSE replies and the 210–300 second tools mid-answer. How long a request may take is
+// bounded per request by the proxy's own wait limits, not by the listener.
+func newConnector(applicationConfig ApplicationConfig) *http.Server {
 	tradingServiceProxy := tradingservice.NewTradingServiceProxy(
 		applicationConfig.TradingServiceBaseUrl, applicationConfig.TradingServiceRequestTimeout)
 	connectorAuthorizationHandler := connectorauthorization.NewHandler(
@@ -45,8 +51,21 @@ func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
 		applicationConfig.TradingServicePublicUrl,
 	)
 
-	router := http.NewServeMux()
-	server := buildMcpServer(applicationConfig, router, tradingServiceProxy)
+	server := mcp.NewServer(&mcp.Implementation{
+		Name:    "go-trading-mcp",
+		Version: "1.0.0",
+		Title:   "交易助理外掛",
+	}, &mcp.ServerOptions{
+		Instructions: connectorInstructions,
+	})
+	mux := http.NewServeMux()
+	registerFeatures(server, mux,
+		apitool.NewHandler(apitool.NewApiToolUseCase(tradingServiceProxy, applicationConfig.WaitLimits())),
+		connectorauthorization.Deps{
+			Handler:       connectorAuthorizationHandler,
+			MetadataPaths: []string{resourceMetadataPath, resourceMetadataPath + applicationConfig.McpPath},
+		})
+
 	// Stateless: every call carries its own bearer, so any replica can answer any call.
 	// JSONResponse: single-shot MCP calls return application/json so HTTP compression
 	// applies cleanly without SSE framing overhead.
@@ -59,15 +78,15 @@ func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
 			JSONResponse:                 true,
 			PropagateRequestCancellation: true,
 		})
-
-	router.Handle(applicationConfig.McpPath,
+	mux.Handle(applicationConfig.McpPath,
 		connectorAuthorizationHandler.Guard(httpgzip.CompressGzip(mcpHandler)))
-	connectorauthorization.Register(router, connectorauthorization.Deps{
-		Handler:       connectorAuthorizationHandler,
-		MetadataPaths: []string{resourceMetadataPath, resourceMetadataPath + applicationConfig.McpPath},
-	})
 
-	return router
+	return &http.Server{
+		Addr:              applicationConfig.ServerBindAddress + ":" + applicationConfig.ServerPort,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
 }
 
 // connectorInstructions are the rules three or more abilities need. They are paid for in
@@ -98,7 +117,7 @@ const connectorInstructions = "這個外掛讓你代使用者操作交易服務�
 	"\n" +
 	"**畫線**：只能動助手畫的，使用者手畫的動不了。"
 
-// buildMcpServer offers every feature, one statement each. A new tool is an entry in the table of its feature, and a new
+// registerFeatures offers every feature, one statement each. A new tool is an entry in the table of its feature, and a new
 // feature is one statement here: no handler, no branch, because every tool takes the same way through the connector.
 //
 // **One thing the trading service offers is deliberately not here: its own chat assistant.** Relaying it would let one
@@ -113,25 +132,14 @@ const connectorInstructions = "這個外掛讓你代使用者操作交易服務�
 // The two longer waits, WaitTierLong and WaitTierBacktest, are deliberately longer than the trading service's own
 // limits. It then answers or refuses first, rather than this connector cutting the request off and having it read as an
 // outage worth another try.
-func buildMcpServer(
-	applicationConfig ApplicationConfig,
-	router *http.ServeMux,
-	toolRequestProxy apitool.IToolRequestProxy,
-) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{
-		Name:    "go-trading-mcp",
-		Version: "1.0.0",
-		Title:   "交易助理外掛",
-	}, &mcp.ServerOptions{
-		Instructions: connectorInstructions,
-	})
-
-	toolHandler := apitool.NewHandler(apitool.NewApiToolUseCase(toolRequestProxy, apitool.WaitLimitsVo{
-		Long:       applicationConfig.TradingServiceLongRequestTimeout,
-		Backtest:   applicationConfig.TradingServiceReplayTimeout,
-		LiveUpdate: applicationConfig.LiveUpdateWaitLimit,
-	}))
-	health.Register(server, router, health.Deps{ToolHandler: toolHandler})
+func registerFeatures(
+	server *mcp.Server,
+	mux *http.ServeMux,
+	toolHandler *apitool.Handler,
+	connectorAuthorizationDeps connectorauthorization.Deps,
+) {
+	connectorauthorization.Register(mux, connectorAuthorizationDeps)
+	health.Register(server, mux, health.Deps{ToolHandler: toolHandler})
 	user.Register(server, user.Deps{ToolHandler: toolHandler})
 	kcandle.Register(server, kcandle.Deps{ToolHandler: toolHandler})
 	contractkcandle.Register(server, contractkcandle.Deps{
@@ -153,6 +161,4 @@ func buildMcpServer(
 	tradejournal.Register(server, tradejournal.Deps{ToolHandler: toolHandler})
 	telegramdelivery.Register(server, telegramdelivery.Deps{ToolHandler: toolHandler})
 	binancetradingkey.Register(server, binancetradingkey.Deps{ToolHandler: toolHandler})
-
-	return server
 }

@@ -7,6 +7,11 @@ type exceptionVo struct {
 	reason   string
 }
 
-// agreedExceptions are those the owner agreed to for good; there is none yet. A new one needs the owner's word; one that
-// is no longer needed fails the check. Those that only wait for their package to move are in baseline.go.
-var agreedExceptions = []exceptionVo{}
+// agreedExceptions are those the owner agreed to for good. A new one needs the owner's word; one that is no longer needed
+// fails the check. Those that only wait for their package to move are in baseline.go.
+var agreedExceptions = []exceptionVo{
+	{
+		function: "cmd/server.registerFeatures",
+		reason:   "the one list of the features; the tests register them through it, with the trading service mocked",
+	},
+}

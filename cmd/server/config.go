@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 const resourceMetadataPath = "/.well-known/oauth-protected-resource"
@@ -59,6 +61,15 @@ func (applicationConfig ApplicationConfig) ProtectedResourceUrl() string {
 
 func (applicationConfig ApplicationConfig) ResourceMetadataUrl() string {
 	return applicationConfig.PublicBaseUrl + resourceMetadataPath + applicationConfig.McpPath
+}
+
+// WaitLimits is how long each tier of the slow tools waits.
+func (applicationConfig ApplicationConfig) WaitLimits() apitool.WaitLimitsVo {
+	return apitool.WaitLimitsVo{
+		Long:       applicationConfig.TradingServiceLongRequestTimeout,
+		Backtest:   applicationConfig.TradingServiceReplayTimeout,
+		LiveUpdate: applicationConfig.LiveUpdateWaitLimit,
+	}
 }
 
 func textWithDefault(name string, fallback string) string {
