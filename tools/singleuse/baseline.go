@@ -17,7 +17,6 @@ var baselineExceptions = []exceptionVo{
 	{function: "cmd/server.spotTradeJournalApiTools", reason: "wave 3c moves the journals and settings"},
 	{function: "cmd/server.strategyBotApiTools", reason: "wave 3b moves the strategy features"},
 	{function: "cmd/server.strategyScriptApiTools", reason: "wave 3b moves the strategy features"},
-	{function: "cmd/server.symbolScreeningApiTools", reason: "wave 3b moves the strategy features"},
 	{function: "cmd/server.telegramDeliveryApiTools", reason: "wave 3c moves the journals and settings"},
 	{function: "cmd/server.tradeJournalApiTools", reason: "wave 3c moves the journals and settings"},
 	{function: "cmd/server.tradingStrategyApiTools", reason: "wave 3b moves the strategy features"},

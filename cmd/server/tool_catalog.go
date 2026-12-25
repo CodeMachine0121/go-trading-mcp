@@ -158,6 +158,7 @@ func apiToolCatalog(
 		indicatorApiTools,
 		contractApiTools,
 		chartDrawingApiTools,
+		symbolScreeningApiTools,
 	)
 	built = slices.Concat(
 		strategyScriptApiTools(),
@@ -170,7 +171,6 @@ func apiToolCatalog(
 		binanceTradingKeyApiTools(),
 		tradeJournalApiTools(replayWaitLimit),
 		spotTradeJournalApiTools(replayWaitLimit),
-		symbolScreeningApiTools(replayWaitLimit),
 	)
 
 	return declared, built
