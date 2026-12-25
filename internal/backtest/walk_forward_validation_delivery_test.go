@@ -1,4 +1,4 @@
-package main
+package backtest
 
 import (
 	"encoding/json"
@@ -35,6 +35,8 @@ func TestEveryBacktestCanSendAWalkForwardValidation(t *testing.T) {
 		})
 	}
 }
+
+const aWalkForwardReply = `{"id":43,"status":"succeeded","result":{"axes":[{"label":"槓桿"}],"windows":[]}}`
 
 func TestLookingAtABacktestRunTeachesWalkForwardValidation(t *testing.T) {
 	assistant := newAssistant(t)

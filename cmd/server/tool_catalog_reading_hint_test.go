@@ -15,8 +15,6 @@ const (
 	aStrategyBotReply       = `{"id":7,"watchedSymbols":[{"symbol":"BTCUSDT","allocationPercentage":"100","conflicting":false,"haltReason":"scriptFailed"}],"runState":"running","autoOrderEnabled":true}`
 	aSpotReportReply        = `{"id":40,"status":"succeeded","result":{"summary":{"totalReturnRate":0.1}}}`
 	aContractReportReply    = `{"id":41,"status":"succeeded","result":{"summary":{"totalReturnRate":0.1,"liquidationExitCount":0}}}`
-	aFinishedSweepReply     = `{"id":42,"status":"succeeded","result":{"axes":[{"label":"槓桿","values":["2"]}],"cells":[{"values":["2"],"summary":{"winRate":0.5}}]}}`
-	aWalkForwardReply       = `{"id":43,"status":"succeeded","result":{"axes":[{"label":"槓桿"}],"windows":[]}}`
 	aFinishedScreeningReply = `{"id":9,"status":"succeeded","candidates":[{"symbol":"BTCUSDT","status":"passed"}]}`
 )
 

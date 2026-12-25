@@ -1,4 +1,4 @@
-package main
+package backtest
 
 import (
 	"encoding/json"
@@ -40,6 +40,8 @@ func TestEveryBacktestCanSendAParameterSweep(t *testing.T) {
 		})
 	}
 }
+
+const aFinishedSweepReply = `{"id":42,"status":"succeeded","result":{"axes":[{"label":"槓桿","values":["2"]}],"cells":[{"values":["2"],"summary":{"winRate":0.5}}]}}`
 
 func TestLookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest(t *testing.T) {
 	assistant := newAssistant(t)

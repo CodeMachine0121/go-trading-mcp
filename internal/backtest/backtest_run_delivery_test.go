@@ -1,4 +1,4 @@
-package main
+package backtest
 
 import (
 	"encoding/json"
@@ -10,6 +10,15 @@ import (
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
+
+// backtestAbilityNames are the four tools that backtest, spot and contract, a script
+// and a trading strategy.
+var backtestAbilityNames = []string{
+	"trading_backtest_strategy_script",
+	"trading_backtest_trading_strategy",
+	"trading_backtest_contract_strategy_script",
+	"trading_backtest_contract_trading_strategy",
+}
 
 func TestEveryBacktestTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
 	assistant := newAssistant(t)
@@ -36,6 +45,22 @@ func TestEveryBacktestTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
 			}
 		})
 	}
+}
+
+func backtestArgumentsWith(extra map[string]json.RawMessage) map[string]json.RawMessage {
+	arguments := map[string]json.RawMessage{
+		"id":             json.RawMessage(`11`),
+		"script":         json.RawMessage(`"package main"`),
+		"symbol":         json.RawMessage(`"BTCUSDT"`),
+		"startTime":      json.RawMessage(`"2026-01-01T00:00:00Z"`),
+		"endTime":        json.RawMessage(`"2026-02-01T00:00:00Z"`),
+		"initialCapital": json.RawMessage(`"10000"`),
+	}
+	for name, value := range extra {
+		arguments[name] = value
+	}
+
+	return arguments
 }
 
 func TestEveryBacktestStillSendsWhatItSentBefore(t *testing.T) {
@@ -153,5 +178,18 @@ func TestCancellingABacktestRunNamesTheRun(t *testing.T) {
 
 	for _, taught := range []string{"排隊中", "進行中", "已經結束"} {
 		assert.Contains(t, ability.Description, taught)
+	}
+}
+
+func TestBothScriptBacktestsSayTheNamedScriptMustBeACalculationOne(t *testing.T) {
+	assistant := newAssistant(t)
+	for _, abilityName := range []string{"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script"} {
+		t.Run(abilityName, func(t *testing.T) {
+			strategyScriptID, isDeclared := assistant.Tool(t, abilityName).Parameter("strategyScriptId")
+
+			require.True(t, isDeclared)
+			assert.Contains(t, strategyScriptID.Description, "既有的計算用策略腳本")
+			assert.Contains(t, strategyScriptID.Description, "與 script 擇一")
+		})
 	}
 }

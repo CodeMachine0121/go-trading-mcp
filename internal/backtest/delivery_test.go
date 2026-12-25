@@ -8,12 +8,23 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool/apitooltest"
 )
+
+// newAssistant is offered the tools of this feature.
+func newAssistant(t *testing.T) *apitooltest.Assistant {
+	t.Helper()
+
+	return apitooltest.NewAssistant(t, apitooltest.WaitLimits, func(server *mcp.Server, toolHandler *apitool.Handler) {
+		Register(server, Deps{ToolHandler: toolHandler})
+	})
+}
 
 const jamesAccessToken = "james-token"
 
