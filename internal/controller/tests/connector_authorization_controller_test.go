@@ -9,15 +9,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/auth"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/controller"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/service"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/clock"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/persistence"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
-	"github.com/modelcontextprotocol/go-sdk/auth"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 const (

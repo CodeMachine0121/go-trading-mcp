@@ -4,9 +4,10 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 func TestStrategyScriptListOmitsNonEmptyScriptsAndAddsMetadata(t *testing.T) {

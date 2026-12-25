@@ -1,8 +1,9 @@
 package controller
 
 import (
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
 )
 
 // replyTo is how anything this connector has to say reaches the assistant — and, on

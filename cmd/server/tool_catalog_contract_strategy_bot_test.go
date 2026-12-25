@@ -4,9 +4,10 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 // aBotWriteForm is the least a bot can be written with, plus whatever this case adds.

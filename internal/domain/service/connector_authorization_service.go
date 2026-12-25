@@ -5,10 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 
+	"golang.org/x/sync/singleflight"
+
 	_interface "github.com/CodeMachine0121/go-trading-mcp/internal/domain/interface"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
-	"golang.org/x/sync/singleflight"
 )
 
 type ConnectorAuthorizationService struct {

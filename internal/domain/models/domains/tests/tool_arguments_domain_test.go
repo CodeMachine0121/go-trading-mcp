@@ -4,8 +4,9 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 func TestAValueReadsInAnAddressTheWayAPersonWroteIt(t *testing.T) {

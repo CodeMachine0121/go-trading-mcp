@@ -4,9 +4,10 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // ApiToolController puts every ability in front of the assistant and turns one call
