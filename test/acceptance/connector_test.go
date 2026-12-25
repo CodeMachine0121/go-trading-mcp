@@ -88,6 +88,18 @@ func TestConnector_RefusesAnEmptyPathValueWithoutAskingTheTradingService(t *test
 	}
 }
 
+func TestConnector_RefusesAToolItDoesNotOfferWithoutAskingTheTradingService(t *testing.T) {
+	backend := startBackendStandIn(t, answerWith(http.StatusOK, []byte(`{}`)))
+	connector := startConnector(t, backend.URL)
+
+	answer := connector.Ask(t, callToolMessage(t, "trading_place_an_order", json.RawMessage(`{}`)))
+
+	assert.JSONEq(t, `{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"unknown tool \"trading_place_an_order\""}}`,
+		string(answer.body))
+	assert.Empty(t, backend.Received())
+	assert.NotContains(t, connector.output.String(), "trading_place_an_order", "the call never reaches the code of the connector")
+}
+
 func TestConnector_SaysWhenAnAnswerIsTooLargeToHandOn(t *testing.T) {
 	tooLarge := []byte(`["` + strings.Repeat("x", 16<<20) + `"]`)
 	backend := startBackendStandIn(t, answerWith(http.StatusOK, tooLarge))

@@ -96,7 +96,7 @@
 | BR-4 | 過期與失效是兩句不同的話 | 兩者絕不共用同一句 | `failure_reason_domain.go:37`/`:42` | `failure_reason_domain_test.go:14` | ✅ conforms |
 | BR-5 | 拒絕與連不上是兩句不同的話 | 兩者絕不共用同一句 | `failure_reason_domain.go:47`、`trading_service_response_vo.go` | `failure_reason_domain_test.go:45` | ✅ conforms |
 | BR-6 | 密碼用完即丟；憑證不出現在回答裡 | 回答不含密碼與兩份憑證 | `signed_in_session_domain.go:74`、`authentication_controller.go:100` | `mcp_controller_test.go:196`、`signed_in_session_domain_test.go:77` | ✅ conforms |
-| BR-7 | 外掛不重複交易服務的規則 | 只判斷「會不會做這件事」與「有沒有身分」 | `api_tool_service.go:64`（僅未知能力、必填欄位、身分三種自判） | `api_tool_application_test.go:281`、`:290` | ✅ conforms |
+| BR-7 | 外掛不重複交易服務的規則 | 只判斷「會不會做這件事」與「有沒有身分」 | `api_tool_service.go:64`（僅必填欄位、身分兩種自判；未知能力由 MCP SDK 先拒絕） | `api_tool_application_test.go:281`、`:290` | ✅ conforms |
 | BR-8 | 清單說的是外掛真的做得到的 | 未宣告即不在清單上 | `tool_catalog*.go` | `tool_catalog_test.go:83` | ✅ conforms |
 | BR-9 | 即時更新只看一眼 | 第一則即回、最長等上限 | `trading_service_proxy.go:156` | `trading_service_proxy_test.go:238`、`:258` | ✅ conforms |
 

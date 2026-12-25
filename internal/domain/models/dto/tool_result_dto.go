@@ -21,8 +21,6 @@ const (
 	ToolOutcomeTradingServiceAnswerTooLarge ToolOutcome = "tradingServiceAnswerTooLarge"
 	// ToolOutcomeReconnectRequired means the person must reconnect from Claude Code.
 	ToolOutcomeReconnectRequired ToolOutcome = "reconnectRequired"
-	// ToolOutcomeUnknownTool means this connector does not do that.
-	ToolOutcomeUnknownTool ToolOutcome = "unknownTool"
 	// ToolOutcomeInvalidArguments means a required box was left empty, and Content
 	// says which one.
 	ToolOutcomeInvalidArguments ToolOutcome = "invalidArguments"
