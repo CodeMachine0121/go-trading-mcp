@@ -2,7 +2,7 @@
 # 唯一留下的非必要東西是 busybox 的 wget——健康檢查要有人打得了 /health，
 # 而「容器活著」與「外掛答得出話」是兩件事。
 
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27.5-alpine AS builder
 
 WORKDIR /src
 

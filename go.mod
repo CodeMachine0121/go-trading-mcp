@@ -1,6 +1,8 @@
 module github.com/CodeMachine0121/go-trading-mcp
 
-go 1.26.1
+go 1.27.4
+
+toolchain go1.27.5
 
 require (
 	github.com/joho/godotenv v1.5.1
