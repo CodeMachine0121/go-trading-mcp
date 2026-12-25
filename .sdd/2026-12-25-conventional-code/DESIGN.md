@@ -75,7 +75,7 @@ No feature imports another feature. The one rule two share, shortening a candle 
 
 ```go
 // internal/watchlist/delivery.go
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name: "trading_add_to_watchlist", Description: "…",
 		Verb: apitool.RequestVerbSubmit, Path: "/watchlist", WaitTier: apitool.WaitTierLong,
@@ -96,14 +96,14 @@ func Register(server *mcp.Server, deps Deps) {
 }
 ```
 
-| Field of `ApiToolVo` | Replaces |
+| Field of `APIToolVo` | Replaces |
 |---|---|
 | `Name`, `Description`, `Verb`, `Path`, `Parameters` | the constructor's five arguments |
 | `WaitTier`: `Usual` (zero value), `Long`, `Backtest`, `LiveUpdate` | `Waiting(limit)`, `Watching(limit)` |
 | `Condense func(content string) string`; `nil` hands the answer on untouched | `CondensingXxx()`, `ResponseCondensationKind` and the switch in `Relayed` |
 | `ReadingHint ReadingHintVo{Text, RecognisedByField, NeedsFinishedRun}` | `ExplainedBy`, `ExplainedOnceFinishedBy` |
 
-- `apitool.NewApiToolUseCase(proxy, WaitLimitsVo{Long, Backtest, LiveUpdate})` turns a tier into a duration.
+- `apitool.NewAPIToolUseCase(proxy, WaitLimitsVo{Long, Backtest, LiveUpdate})` turns a tier into a duration.
 - `apitool.Handler.Register(server, tools...)` is called once per feature. The use case remembers every name, so a name
   **another feature** already used is noticed too (required by Phase 0, §7). It panics at start, as today.
 - Declaring ends before the server listens; after that the names are only read. This is written on the method.
@@ -165,7 +165,7 @@ func Register(server *mcp.Server, deps Deps) {
 | `models/domains/replay_result_domain.go` | `backtest/domain.go`, `backtest/record_list_domain.go` | 1, 3b |
 | `models/domains/replay_reading_hint_domain.go` | `backtest/reading_hint_domain.go` | 3b |
 | `models/domains/{parameter_sweep,walk_forward_validation}_result_domain.go` | `backtest/{parameter_sweep,walk_forward_validation}_domain.go` | 3b |
-| `models/dto/tool_*.go` (3) | `apitool/dto.go`; `ToolDefinitionDto` is deleted once `ApiToolVo` is what gets listed | 2 |
+| `models/dto/tool_*.go` (3) | `apitool/dto.go`; `ToolDefinitionDto` is deleted once `APIToolVo` is what gets listed | 2 |
 | `models/dto/connector_authorization_dto.go` | `connectorauthorization/dto.go` | 2 |
 | `models/vo/{request_verb,tool_parameter,trading_service_request,trading_service_response}_vo.go` | `apitool/vo.go` | 2 |
 | `models/vo/response_condensation_kind_vo.go` | deleted, replaced by `Condense` | 1 |
@@ -338,8 +338,8 @@ names; baseline 29; goldens untouched.
 | 10 | `refactor(gzip): move the middleware to utilities` | `httpgzip` |
 | 11 | `refactor(api-tool): move the engine to its feature folder` | domain, dto, vo, service, controller parts, tests |
 | 12 | `refactor(api-tool): declare the proxy where it is used` | `IToolRequestProxy`; the old interface and mock folders go |
-| 13 | `refactor(api-tool): merge the layers into one use case and one handler` | inlines `handle`, `callerOn`, `recordAttempt`, `firstMissingRequiredName`; `toMcpTool` → `ApiToolVo.ToMcpTool` in `delivery.go` |
-| 14 | `refactor(api-tool): describe a tool as data with a wait tier` | `ApiToolVo`, `WaitLimitsVo`, `ReadingHintVo`; the builder methods stay for the tables not yet converted |
+| 13 | `refactor(api-tool): merge the layers into one use case and one handler` | inlines `handle`, `callerOn`, `recordAttempt`, `firstMissingRequiredName`; `toMcpTool` → `APIToolVo.ToMcpTool` in `delivery.go` |
+| 14 | `refactor(api-tool): describe a tool as data with a wait tier` | `APIToolVo`, `WaitLimitsVo`, `ReadingHintVo`; the builder methods stay for the tables not yet converted |
 | 15–21 | `refactor(<subject>): declare the tools as data` | one commit per `tool_catalog*.go` table file, in place. Parameter constructors with a name replace the `true` / `false` argument here, so each line changes once |
 | 22 | `refactor(api-tool): drop the builder methods` | nothing uses them any more |
 

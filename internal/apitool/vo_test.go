@@ -33,7 +33,7 @@ func TestToMCPToolTellsTheAssistantEverythingItHasToKnowToChoose(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			mcpTool := ApiToolVo{
+			mcpTool := APIToolVo{
 				Name: "trading_add_to_watchlist", Description: "加進觀察清單", Parameters: testCase.parameters,
 			}.ToMCPTool()
 
@@ -86,7 +86,7 @@ func TestEachWaitTierWaitsAsLongAsTheConnectorWasSetUpTo(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			apiTool := ApiToolVo{Name: "a", Path: "/a", WaitTier: testCase.waitTier}.ToDomain(waitLimits)
+			apiTool := APIToolVo{Name: "a", Path: "/a", WaitTier: testCase.waitTier}.ToDomain(waitLimits)
 
 			request, err := apiTool.BuildRequest(NewToolArgumentsDomain(nil))
 

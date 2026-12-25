@@ -48,7 +48,7 @@ var sharedAssembledServer = sync.OnceValues(func() (*assembledServer, error) {
 	}.WaitLimits()
 	server := mcp.NewServer(&mcp.Implementation{Name: "connector", Version: "test"}, nil)
 	registerFeatures(server, http.NewServeMux(),
-		apitool.NewHandler(apitool.NewApiToolUseCase(toolRequestProxy, waitLimits)),
+		apitool.NewHandler(apitool.NewAPIToolUseCase(toolRequestProxy, waitLimits)),
 		connectorauthorization.Deps{Handler: connectorauthorization.NewHandler(nil, "", "", "")})
 
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()

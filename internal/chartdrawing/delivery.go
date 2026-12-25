@@ -13,7 +13,7 @@ var chartDrawingBoardParameters = []apitool.ToolParameterVo{
 	apitool.NewPathParameterVo("symbol", "交易標的"),
 }
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name:        "trading_get_chart_drawings",
 		Description: "看一份繪圖板，**畫線或移除前先讀一次**。source 為 assistant 的是助手畫的，manual 的是使用者手畫的。brush（奇異筆）是手畫曲線，錨點時間不一定對得上 K 線，過密時只回取樣的 20 點。",

@@ -72,7 +72,7 @@ var contractBacktestParameters = slices.Concat(
 	},
 )
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name: "trading_backtest_strategy_script",
 		Description: "拿**一支策略腳本**重演一段**現貨**行情。\n\n" +

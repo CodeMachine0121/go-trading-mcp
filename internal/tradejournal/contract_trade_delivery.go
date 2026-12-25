@@ -24,7 +24,7 @@ var contractTradePlanParameters = []apitool.ToolParameterVo{
 
 var contractTradeIdentifierParameter = apitool.NewPathParameterVo("id", "交易編號")
 
-var contractTradeTools = []apitool.ApiToolVo{
+var contractTradeTools = []apitool.APIToolVo{
 	{
 		Name:        "trading_record_contract_trade",
 		Description: "記一筆使用者手動下的永續合約交易（不下單）。回覆時說出編號、開倉均價、計畫風險與時間。同一標的同一方向已有持倉中會被拒絕，改用 trading_add_contract_trade_fill。多筆依序送，中途被拒就停下。",

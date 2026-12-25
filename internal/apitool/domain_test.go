@@ -22,7 +22,7 @@ func argumentsOf(t *testing.T, filledIn map[string]any) ToolArgumentsDomain {
 }
 
 func TestBuildRequestPlacesEachValueWhereItsDeclarationSays(t *testing.T) {
-	apiTool := ApiToolVo{
+	apiTool := APIToolVo{
 		Name: "trading_update_k_candle", Description: "改一根 K 線",
 		Verb: RequestVerbReplace, Path: "/k-candles/{symbol}/{openTime}",
 		Parameters: []ToolParameterVo{
@@ -48,7 +48,7 @@ func TestBuildRequestPlacesEachValueWhereItsDeclarationSays(t *testing.T) {
 }
 
 func TestBuildRequestEscapesAValueThatWouldOtherwiseNameSomethingElse(t *testing.T) {
-	apiTool := ApiToolVo{
+	apiTool := APIToolVo{
 		Name: "trading_remove_from_watchlist", Description: "移出觀察清單",
 		Verb: RequestVerbRemove, Path: "/watchlist/{symbol}",
 		Parameters: []ToolParameterVo{
@@ -78,7 +78,7 @@ func TestBuildRequestEscapesAValueThatWouldOtherwiseNameSomethingElse(t *testing
 }
 
 func TestBuildRequestRefusesAPathValueThatWouldNameSomethingElse(t *testing.T) {
-	apiTool := ApiToolVo{
+	apiTool := APIToolVo{
 		Name: "trading_delete_strategy_script", Description: "刪策略腳本",
 		Verb: RequestVerbRemove, Path: "/strategy-scripts/{id}",
 		Parameters: []ToolParameterVo{
@@ -96,7 +96,7 @@ func TestBuildRequestRefusesAPathValueThatWouldNameSomethingElse(t *testing.T) {
 }
 
 func TestBuildRequestLeavesOutBoxesThatWereNotFilledIn(t *testing.T) {
-	apiTool := ApiToolVo{
+	apiTool := APIToolVo{
 		Name: "trading_list_k_candles", Description: "查 K 線",
 		Verb: RequestVerbRead, Path: "/k-candles",
 		Parameters: []ToolParameterVo{
@@ -112,7 +112,7 @@ func TestBuildRequestLeavesOutBoxesThatWereNotFilledIn(t *testing.T) {
 }
 
 func TestBuildRequestSendsNoContentsWhenNothingBelongsInside(t *testing.T) {
-	apiTool := ApiToolVo{
+	apiTool := APIToolVo{
 		Name: "trading_list_trading_symbols", Description: "列出交易標的",
 		Verb: RequestVerbRead, Path: "/trading-symbols",
 	}.ToDomain(WaitLimitsVo{})
@@ -124,7 +124,7 @@ func TestBuildRequestSendsNoContentsWhenNothingBelongsInside(t *testing.T) {
 }
 
 func TestBuildRequestNamesTheRequiredBoxThatWasLeftEmpty(t *testing.T) {
-	apiTool := ApiToolVo{
+	apiTool := APIToolVo{
 		Name: "trading_sync_k_candle_history", Description: "同步歷史",
 		Verb: RequestVerbSubmit, Path: "/k-candles/history",
 		Parameters: []ToolParameterVo{
@@ -140,7 +140,7 @@ func TestBuildRequestNamesTheRequiredBoxThatWasLeftEmpty(t *testing.T) {
 }
 
 func TestBuildRequestRefusesARequiredPathValueThatWouldLeaveTheAddressUnfinished(t *testing.T) {
-	apiTool := ApiToolVo{
+	apiTool := APIToolVo{
 		Name: "trading_update_strategy_script", Description: "改策略腳本",
 		Verb: RequestVerbReplace, Path: "/strategy-scripts/{id}",
 		Parameters: []ToolParameterVo{
@@ -180,7 +180,7 @@ func TestBuildRequestRefusesARequiredPathValueThatWouldLeaveTheAddressUnfinished
 }
 
 func TestBuildRequestWritesNumbersAndTextIntoTheAddressTheSameWayTheyRead(t *testing.T) {
-	apiTool := ApiToolVo{
+	apiTool := APIToolVo{
 		Name: "trading_get_strategy_script", Description: "讀策略腳本",
 		Verb: RequestVerbRead, Path: "/strategy-scripts/{id}",
 		Parameters: []ToolParameterVo{
@@ -196,7 +196,7 @@ func TestBuildRequestWritesNumbersAndTextIntoTheAddressTheSameWayTheyRead(t *tes
 }
 
 func TestWatchingSetsHowLongToStayOnTheLine(t *testing.T) {
-	apiTool := ApiToolVo{
+	apiTool := APIToolVo{
 		Name: "trading_peek_live_k_candle", Description: "看一眼",
 		Verb: RequestVerbRead, Path: "/k-candles/live",
 		WaitTier: WaitTierLiveUpdate,
@@ -209,7 +209,7 @@ func TestWatchingSetsHowLongToStayOnTheLine(t *testing.T) {
 }
 
 func TestAnAbilityAnsweringWithARunExplainsOnlyFinishedSuccessfulAnswers(t *testing.T) {
-	explained := ApiToolVo{
+	explained := APIToolVo{
 		Name: "screening", Description: "篩選",
 		Verb: RequestVerbRead, Path: "/s",
 		ReadingHint: ReadingHintVo{Text: "通過不是買賣建議", RecognisedByField: "candidates", NeedsFinishedRun: true},

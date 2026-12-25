@@ -23,7 +23,7 @@ func TestRegister_NeedsTheRuleForALongSeries(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			register := func() {
 				Register(mcp.NewServer(&mcp.Implementation{Name: "connector", Version: "test"}, nil), Deps{
-					ToolHandler:           apitool.NewHandler(apitool.NewApiToolUseCase(nil, apitool.WaitLimitsVo{})),
+					ToolHandler:           apitool.NewHandler(apitool.NewAPIToolUseCase(nil, apitool.WaitLimitsVo{})),
 					CondenseKCandleSeries: tt.condense,
 				})
 			}

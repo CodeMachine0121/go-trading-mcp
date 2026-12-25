@@ -123,7 +123,7 @@ func TestChartDrawingBoardHandsBackUntouchedWhenNoBrushExceedsLimitOrUnrecognize
 
 func TestChartDrawingBoardIsCondensedOnlyWhenSucceeded(t *testing.T) {
 	largePayload := `{"market":"spot","symbol":"BTCUSDT","revision":1,"drawings":[` + aBrushDrawingWith(1, 30) + `]}`
-	tool := apitool.ApiToolVo{
+	tool := apitool.APIToolVo{
 		Name: "board", Description: "繪圖板",
 		Verb: apitool.RequestVerbRead, Path: "/d",
 		Condense: func(content string) string {

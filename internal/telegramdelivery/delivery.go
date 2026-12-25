@@ -6,7 +6,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name:        "trading_get_telegram_delivery",
 		Description: "讀目前的電報通知設定。",

@@ -23,7 +23,7 @@ var strategyScriptWriteParameters = []apitool.ToolParameterVo{
 		"算式宣告的旋鈕（見系統說明）"),
 }
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name: "trading_create_strategy_script",
 		Description: "建立一支策略腳本。marketDataKind 建立後不得更換。usage：要畫在圖上看的給 chart，要組策略、篩選或回測的給 calculation。\n\n" +

@@ -12,7 +12,7 @@ var contractRangeParameters = []apitool.ToolParameterVo{
 	apitool.NewRequiredQueryParameterVo("endTime", apitool.ToolParameterKindString, "訖（含）"),
 }
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name:        "trading_list_contract_funding_rate_settlements",
 		Description: "查區間的資金費率結算。費率為正時做多的付給做空的；結算時間不要自行取整；markPrice 為 null 是沒記到，不是零。",

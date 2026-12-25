@@ -20,7 +20,7 @@ var kCandlePriceParameters = []apitool.ToolParameterVo{
 	apitool.NewOptionalBodyParameterVo("takerBuyQuoteVolume", apitool.ToolParameterKindString, "主動買入額（台股請省略）"),
 }
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name:        "trading_create_k_candle",
 		Description: "新增或覆蓋一根現貨 1m K 線（一般由系統自抓）。",

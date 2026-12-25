@@ -94,7 +94,7 @@ func mustInt(t *testing.T, raw json.RawMessage) int {
 
 func TestStrategyScriptListIsCondensedOnlyWhenSucceeded(t *testing.T) {
 	largePayload := `{"mine":[{"id":1,"script":"package main"}],"adopted":[]}`
-	tool := apitool.ApiToolVo{
+	tool := apitool.APIToolVo{
 		Name: "scripts", Description: "清單",
 		Verb: apitool.RequestVerbRead, Path: "/s",
 		Condense: func(content string) string {

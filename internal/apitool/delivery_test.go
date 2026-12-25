@@ -34,16 +34,16 @@ func connectedAssistant(
 	tradingServiceProxy := tradingservice.NewTradingServiceProxy(
 		tradingServiceStandIn.URL, 5*time.Second)
 	server := mcp.NewServer(&mcp.Implementation{Name: "go-trading-mcp", Version: "test"}, nil)
-	apitool.NewHandler(apitool.NewApiToolUseCase(tradingServiceProxy, apitool.WaitLimitsVo{LiveUpdate: time.Second})).Register(server,
-		apitool.ApiToolVo{
+	apitool.NewHandler(apitool.NewAPIToolUseCase(tradingServiceProxy, apitool.WaitLimitsVo{LiveUpdate: time.Second})).Register(server,
+		apitool.APIToolVo{
 			Name: "trading_health", Description: "確認交易服務活著",
 			Verb: apitool.RequestVerbRead, Path: "/health",
 		},
-		apitool.ApiToolVo{
+		apitool.APIToolVo{
 			Name: "trading_list_strategy_scripts", Description: "列出你的策略腳本",
 			Verb: apitool.RequestVerbRead, Path: "/strategy-scripts",
 		},
-		apitool.ApiToolVo{
+		apitool.APIToolVo{
 			Name: "trading_peek_live_k_candle", Description: "看一眼即時更新。unavailable 表示分不到名額，**不會自己好**，要改觀察清單",
 			Verb: apitool.RequestVerbRead, Path: "/k-candles/live",
 			Parameters: []apitool.ToolParameterVo{
@@ -51,7 +51,7 @@ func connectedAssistant(
 			},
 			WaitTier: apitool.WaitTierLiveUpdate,
 		},
-		apitool.ApiToolVo{
+		apitool.APIToolVo{
 			Name: "trading_get_k_candle", Description: "讀一根 K 線",
 			Verb: apitool.RequestVerbRead, Path: "/k-candles/{symbol}/{openTime}",
 			Parameters: []apitool.ToolParameterVo{

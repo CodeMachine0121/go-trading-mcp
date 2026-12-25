@@ -38,7 +38,7 @@ var contractRangeParameters = []apitool.ToolParameterVo{
 	apitool.NewRequiredQueryParameterVo("endTime", apitool.ToolParameterKindString, "訖（含）"),
 }
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name:        "trading_create_contract_k_candle",
 		Description: "新增或覆蓋一根**永續合約** 1m K 線（一般由系統自抓）。",
@@ -135,7 +135,7 @@ var tools = []apitool.ApiToolVo{
 
 // kCandleSeriesTool lacks how a long series is shortened. That rule belongs to the spot K candles and comes in with
 // Deps.
-var kCandleSeriesTool = apitool.ApiToolVo{
+var kCandleSeriesTool = apitool.APIToolVo{
 	Name:        "trading_get_contract_k_candle_series",
 	Description: "查區間的**永續合約**彙總 K 線序列（含標記／指數／溢價；null 是沒有資料，不是零）。都不給刻度時由系統挑，照抄回覆的實際刻度。超過 200 根只留最新 200 根。",
 	Verb:        apitool.RequestVerbRead,
@@ -165,5 +165,5 @@ func Register(server *mcp.Server, deps Deps) {
 	seriesTool := kCandleSeriesTool
 	seriesTool.Condense = deps.CondenseKCandleSeries
 
-	deps.ToolHandler.Register(server, slices.Concat(tools, []apitool.ApiToolVo{seriesTool})...)
+	deps.ToolHandler.Register(server, slices.Concat(tools, []apitool.APIToolVo{seriesTool})...)
 }

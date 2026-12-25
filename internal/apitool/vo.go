@@ -136,12 +136,12 @@ type ReadingHintVo struct {
 	NeedsFinishedRun bool
 }
 
-// ApiToolVo is the declaration of one tool: everything in which it differs from the others. The way through the
+// APIToolVo is the declaration of one tool: everything in which it differs from the others. The way through the
 // connector is the same for all of them.
 //
 // It holds no rule about what the values mean. That belongs to the trading service, and a copy kept here would one day
 // disagree with the original.
-type ApiToolVo struct {
+type APIToolVo struct {
 	// Name is what the assistant calls. It occurs once in the whole connector.
 	Name string
 	// Description says what the tool does and when to use it. It is paid for in every conversation.
@@ -158,8 +158,8 @@ type ApiToolVo struct {
 }
 
 // ToDomain is the declared tool with the waits of this connector.
-func (a ApiToolVo) ToDomain(waitLimits WaitLimitsVo) ApiToolDomain {
-	apiTool := ApiToolDomain{tool: a}
+func (a APIToolVo) ToDomain(waitLimits WaitLimitsVo) APIToolDomain {
+	apiTool := APIToolDomain{tool: a}
 	switch a.WaitTier {
 	case WaitTierLong:
 		apiTool.responseWaitLimit = waitLimits.Long

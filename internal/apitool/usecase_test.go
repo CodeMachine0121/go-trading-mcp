@@ -17,18 +17,18 @@ import (
 const jamesAccessToken = "james-token"
 
 type connector struct {
-	apiTools       *ApiToolUseCase
+	apiTools       *APIToolUseCase
 	handler        *Handler
 	server         *mcp.Server
 	tradingService *MockToolRequestProxy
 }
 
-func newConnector(t *testing.T, apiTools ...ApiToolVo) *connector {
+func newConnector(t *testing.T, apiTools ...APIToolVo) *connector {
 	t.Helper()
 
 	toolRequestProxy := NewMockToolRequestProxy(gomock.NewController(t))
 
-	apiToolUseCase := NewApiToolUseCase(toolRequestProxy, WaitLimitsVo{})
+	apiToolUseCase := NewAPIToolUseCase(toolRequestProxy, WaitLimitsVo{})
 	connector := &connector{
 		apiTools:       apiToolUseCase,
 		handler:        NewHandler(apiToolUseCase),
@@ -57,15 +57,15 @@ func (c *connector) offered(t *testing.T) []*mcp.Tool {
 	return listed.Tools
 }
 
-func listStrategyScripts() ApiToolVo {
-	return ApiToolVo{
+func listStrategyScripts() APIToolVo {
+	return APIToolVo{
 		Name: "trading_list_strategy_scripts", Description: "列出策略腳本",
 		Verb: RequestVerbRead, Path: "/strategy-scripts",
 	}
 }
 
-func checkHealth() ApiToolVo {
-	return ApiToolVo{
+func checkHealth() APIToolVo {
+	return APIToolVo{
 		Name: "trading_health", Description: "確認活著",
 		Verb: RequestVerbRead, Path: "/health",
 	}
@@ -96,7 +96,7 @@ func (c *connector) call(toolName string, accessToken string) ToolResultDto {
 func TestEveryAbilityTravelsUnderTheConnectorAuthorizationTheCallerBrought(t *testing.T) {
 	testCases := []struct {
 		name     string
-		apiTool  ApiToolVo
+		apiTool  APIToolVo
 		toolName string
 	}{
 		{"個人資源的事", listStrategyScripts(), "trading_list_strategy_scripts"},
@@ -158,7 +158,7 @@ func TestNotReachingTheTradingServiceIsNotToldAsTheCallersMistake(t *testing.T) 
 }
 
 func TestAHalfFilledFormNamesTheMissingBoxAndIsNotSent(t *testing.T) {
-	connector := newConnector(t, ApiToolVo{
+	connector := newConnector(t, APIToolVo{
 		Name: "trading_sync_k_candle_history", Description: "同步歷史",
 		Verb: RequestVerbSubmit, Path: "/k-candles/history",
 		Parameters: []ToolParameterVo{

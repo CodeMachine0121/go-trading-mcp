@@ -6,7 +6,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name:        "trading_add_to_watchlist",
 		Description: "把現貨標的加進觀察清單並補齊歷史。",

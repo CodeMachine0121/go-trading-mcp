@@ -40,7 +40,7 @@ const strategyBotReadingHint = "各標的狀態在 watchedSymbols：lastSentSign
 	"tradingDirections 是交易方向（只有合約有）；notifications 只管寄不寄訊息，不影響下單。\n" +
 	"合約訊息裡的建議照交易所規則取整，預估強平價與資金費率成本是估算；交易所不收時只寫原因，請調整 capital、倉位大小或槓桿。"
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name: "trading_create_strategy_bot",
 		Description: "建立策略機器人，在 1 到 10 個監聽標的上定時自己跑。建立不等於啟動，用 trading_start_strategy_bot 啟動；**新建的自動下單一律是關的**，只能由使用者在網頁打開，打開後會真的下單。\n\n" +

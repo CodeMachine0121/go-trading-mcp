@@ -60,7 +60,7 @@ func newConnector(settings serverSettings) *http.Server {
 	})
 	mux := http.NewServeMux()
 	registerFeatures(server, mux,
-		apitool.NewHandler(apitool.NewApiToolUseCase(tradingServiceProxy, settings.WaitLimits())),
+		apitool.NewHandler(apitool.NewAPIToolUseCase(tradingServiceProxy, settings.WaitLimits())),
 		connectorauthorization.Deps{
 			Handler:       connectorAuthorizationHandler,
 			MetadataPaths: []string{resourceMetadataPath, resourceMetadataPath + settings.MCPPath},

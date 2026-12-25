@@ -18,16 +18,16 @@ import (
 const jamesAccessToken = "james-token"
 
 type connector struct {
-	apiTools       *apitool.ApiToolUseCase
+	apiTools       *apitool.APIToolUseCase
 	tradingService *apitool.MockToolRequestProxy
 }
 
-func newConnector(t *testing.T, apiTools ...apitool.ApiToolVo) *connector {
+func newConnector(t *testing.T, apiTools ...apitool.APIToolVo) *connector {
 	t.Helper()
 
 	toolRequestProxy := apitool.NewMockToolRequestProxy(gomock.NewController(t))
 
-	apiToolUseCase := apitool.NewApiToolUseCase(toolRequestProxy, apitool.WaitLimitsVo{Backtest: 120 * time.Second})
+	apiToolUseCase := apitool.NewAPIToolUseCase(toolRequestProxy, apitool.WaitLimitsVo{Backtest: 120 * time.Second})
 	for _, apiTool := range apiTools {
 		apiToolUseCase.Declare(apiTool)
 	}
@@ -49,8 +49,8 @@ func refusedWith(content string) apitool.TradingServiceResponseVo {
 }
 
 // backtestStrategyScript is a backtest tool, which waits longer and condenses.
-func backtestStrategyScript() apitool.ApiToolVo {
-	return apitool.ApiToolVo{
+func backtestStrategyScript() apitool.APIToolVo {
+	return apitool.APIToolVo{
 		Name: "trading_backtest_strategy_script", Description: "重演",
 		Verb: apitool.RequestVerbSubmit, Path: "/backtests",
 		WaitTier: apitool.WaitTierBacktest,
@@ -103,7 +103,7 @@ func TestARefusedBacktestReachesTheAssistantInTheTradingServicesWords(t *testing
 func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing.T) {
 	const refusal = `{"message":"backtest validation failed: 滑點不得為負——負的滑點等於每一筆都成交得比市價好","field":"slippage"}`
 
-	for _, spotBacktest := range []apitool.ApiToolVo{
+	for _, spotBacktest := range []apitool.APIToolVo{
 		{
 			Name: "trading_backtest_strategy_script", Description: "重演",
 			Verb: apitool.RequestVerbSubmit, Path: "/backtests",
@@ -147,7 +147,7 @@ func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing
 
 func TestABacktestAbilityWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) {
 	longContent := aBacktestResultWith(500, 0, "")
-	backtest := apitool.ApiToolVo{
+	backtest := apitool.APIToolVo{
 		Name: "trading_backtest_strategy_script", Description: "重演",
 		Verb: apitool.RequestVerbSubmit, Path: "/backtests",
 		WaitTier: apitool.WaitTierBacktest,
@@ -170,7 +170,7 @@ func TestABacktestAbilityWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) 
 
 func TestAnOrdinaryAbilityNeitherWaitsLongerNorCondenses(t *testing.T) {
 	longContent := aBacktestResultWith(500, 0, "")
-	ordinary := apitool.ApiToolVo{
+	ordinary := apitool.APIToolVo{
 		Name: "trading_list_k_candles", Description: "查 K 線",
 		Verb: apitool.RequestVerbRead, Path: "/k-candles",
 	}.ToDomain(apitool.WaitLimitsVo{})

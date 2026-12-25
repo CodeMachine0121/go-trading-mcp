@@ -28,7 +28,7 @@ var symbolScreeningProfileWriteParameters = []apitool.ToolParameterVo{
 // symbolScreeningReadingHint arrives with a finished screening.
 const symbolScreeningReadingHint = "candidates 依推薦序排列，recommendationRank 1 最值得考慮。status：passed、rejected（reason 照原話說；stage 是 basicCondition 或 portability）、unfinished（無法完成，不是標的不好）、cancelled、waiting、processing。contribution 只有設了現有組合才有：gapReductionDays 是加入後最長空窗縮短了幾天。**通過只代表經得起分段檢查，不是買賣建議**，回覆時務必帶到。"
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name:        "trading_list_symbol_screening_profiles",
 		Description: "【管理員】列出自己的標的篩選設定。",

@@ -15,10 +15,10 @@ var ErrRequiredArgumentMissing = errors.New("必填欄位沒有填")
 // escaped "/" as a "/" when it looks for the route.
 var ErrPathValueNotAllowed = errors.New("放進網址的欄位不能是「.」或「..」，也不能含有「/」")
 
-// ApiToolDomain is one declared tool at work: how one filled-in form turns into a request the trading service
+// APIToolDomain is one declared tool at work: how one filled-in form turns into a request the trading service
 // understands, and how its answer is handed on.
-type ApiToolDomain struct {
-	tool ApiToolVo
+type APIToolDomain struct {
+	tool APIToolVo
 	// liveUpdateWaitLimit is how long to stay on the line for a live update. Zero for a tool that takes one answer.
 	liveUpdateWaitLimit time.Duration
 	// responseWaitLimit is how long to wait for an answer. Zero for the connector's usual wait.
@@ -27,7 +27,7 @@ type ApiToolDomain struct {
 
 // Relay hands the trading service's answer on. Only a successful one is condensed or gets a guide, and only when the
 // tool declares so. A refusal always reaches the assistant word for word.
-func (a ApiToolDomain) Relay(
+func (a APIToolDomain) Relay(
 	response TradingServiceResponseVo,
 ) TradingServiceResponseVo {
 	if response.Outcome != TradingServiceSucceeded {
@@ -54,7 +54,7 @@ func (a ApiToolDomain) Relay(
 
 // BuildRequest checks the arguments against the declaration and puts each value where its parameter says. An error
 // means that nothing may be sent.
-func (a ApiToolDomain) BuildRequest(
+func (a APIToolDomain) BuildRequest(
 	arguments ToolArgumentsDomain,
 ) (TradingServiceRequestVo, error) {
 	// Only the first missing one is named: they are filled in one at a time.

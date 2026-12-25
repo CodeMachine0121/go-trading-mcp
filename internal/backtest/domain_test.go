@@ -284,7 +284,7 @@ func TestCondensingLeavesEveryPartsBuyAndHoldBenchmarkAlone(t *testing.T) {
 
 func TestBacktestResultIsCondensedOnlyWhenSucceeded(t *testing.T) {
 	largePayload := aBacktestResultWith(300, 0, "")
-	tool := apitool.ApiToolVo{
+	tool := apitool.APIToolVo{
 		Name: "backtest", Description: "重演",
 		Verb: apitool.RequestVerbRead, Path: "/r",
 		Condense: func(content string) string {

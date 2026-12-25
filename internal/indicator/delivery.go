@@ -22,7 +22,7 @@ var indicatorCalculationParameters = []apitool.ToolParameterVo{
 		"本次旋鈕值"),
 }
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name:        "trading_calculate_indicator",
 		Description: "用算式算一次**現貨**指標（strategyScriptId 與 script 擇一）；合約的用 trading_calculate_contract_indicator。只採用走完的刻度區間、不補洞；與交易時段沒有重疊會被拒絕。",

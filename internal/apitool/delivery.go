@@ -13,11 +13,11 @@ const bearerScheme = "bearer "
 
 // Handler puts the tools in front of the assistant and turns one call into one request.
 type Handler struct {
-	apiToolUseCase *ApiToolUseCase
+	apiToolUseCase *APIToolUseCase
 }
 
 // NewHandler takes the use case that carries out the calls.
-func NewHandler(apiToolUseCase *ApiToolUseCase) *Handler {
+func NewHandler(apiToolUseCase *APIToolUseCase) *Handler {
 	return &Handler{apiToolUseCase: apiToolUseCase}
 }
 
@@ -27,7 +27,7 @@ func NewHandler(apiToolUseCase *ApiToolUseCase) *Handler {
 // Describing and declaring are one act: the form the assistant is shown comes from the declaration that later places
 // the values, so the two cannot drift apart. The raw AddTool is on purpose: the generic one would write its own schemas
 // and refusals.
-func (h *Handler) Register(server *mcp.Server, apiTools ...ApiToolVo) {
+func (h *Handler) Register(server *mcp.Server, apiTools ...APIToolVo) {
 	call := func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		arguments := map[string]json.RawMessage{}
 		if len(request.Params.Arguments) > 0 {
@@ -53,7 +53,7 @@ func (h *Handler) Register(server *mcp.Server, apiTools ...ApiToolVo) {
 }
 
 // ToMCPTool is the tool as the assistant is shown it: its name, what it is for, and the form to fill in.
-func (a ApiToolVo) ToMCPTool() *mcp.Tool {
+func (a APIToolVo) ToMCPTool() *mcp.Tool {
 	schema := inputSchemaDto{
 		Properties: make(map[string]inputPropertyDto, len(a.Parameters)),
 		Required:   make([]string, 0, len(a.Parameters)),

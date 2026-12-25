@@ -6,7 +6,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name:        "trading_get_current_user",
 		Description: "查目前帳號的識別碼、電子郵件與是否為管理員（isAdmin）。",

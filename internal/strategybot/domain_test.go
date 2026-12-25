@@ -76,7 +76,7 @@ func TestStrategyBotRunsHandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *te
 
 func TestStrategyBotRunsAreCondensedOnlyWhenSucceeded(t *testing.T) {
 	largePayload := aBotRunsArrayWith(55)
-	tool := apitool.ApiToolVo{
+	tool := apitool.APIToolVo{
 		Name: "runs", Description: "紀錄",
 		Verb: apitool.RequestVerbRead, Path: "/b",
 		Condense: func(content string) string {

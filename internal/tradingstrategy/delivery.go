@@ -20,7 +20,7 @@ var tradingStrategyWriteParameters = []apitool.ToolParameterVo{
 		"行情種類，建立後不得更換；每個來源的腳本都要吃同一種"),
 }
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name: "trading_create_trading_strategy",
 		Description: "建立一份交易策略：用買賣條件組合幾支策略腳本的信號。吃 K 線的掛現貨機器人，吃合約行情的掛合約機器人。\n\n" +

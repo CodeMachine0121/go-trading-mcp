@@ -9,7 +9,7 @@ import (
 )
 
 // sharedTools are the fee rates of the contract journal, and the tags both journals use.
-var sharedTools = []apitool.ApiToolVo{
+var sharedTools = []apitool.APIToolVo{
 	{
 		Name:        "trading_get_trade_journal_settings",
 		Description: "查看合約日誌的掛單／吃單手續費率（沒設則說未設定）。",

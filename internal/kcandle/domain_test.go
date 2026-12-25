@@ -90,7 +90,7 @@ func TestKCandleSeriesHandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *test
 
 func TestKCandleSeriesIsCondensedOnlyWhenSucceeded(t *testing.T) {
 	largePayload := aKCandleSeriesWith(250)
-	tool := apitool.ApiToolVo{
+	tool := apitool.APIToolVo{
 		Name: "series", Description: "序列",
 		Verb: apitool.RequestVerbRead, Path: "/k",
 		Condense: func(content string) string {

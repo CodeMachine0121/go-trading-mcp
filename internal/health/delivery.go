@@ -8,7 +8,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-var tools = []apitool.ApiToolVo{
+var tools = []apitool.APIToolVo{
 	{
 		Name:        "trading_health",
 		Description: "確認交易服務活著。它只檢查行程還在，不檢查任何業務功能。",
