@@ -1,4 +1,4 @@
-package main
+package strategybot
 
 import (
 	"encoding/json"
@@ -46,6 +46,16 @@ func TestWritingAStrategyBotWithoutCapitalAllocationsSendsNone(t *testing.T) {
 			assert.NotContains(t, string(request.Body), "allocationPercentage")
 		})
 	}
+}
+
+// positionPlanDescriptionOf is what a bot-writing tool says about the position plan.
+func positionPlanDescriptionOf(t *testing.T, abilityName string) string {
+	t.Helper()
+
+	positionPlan, isDeclared := newAssistant(t).Tool(t, abilityName).Parameter("positionPlan")
+	require.True(t, isDeclared)
+
+	return positionPlan.Description
 }
 
 func TestWritingAStrategyBotSaysHowToGiveCapitalAllocations(t *testing.T) {

@@ -1,4 +1,4 @@
-package main
+package strategybot
 
 import (
 	"encoding/json"
@@ -26,6 +26,22 @@ func TestWritingAStrategyBotOffersAnOptionalEntrySlippageTolerance(t *testing.T)
 			assert.Equal(t, string(apitool.ToolParameterKindString), box.Kind)
 		})
 	}
+}
+
+// aBotWriteForm is the least a bot can be written with, plus whatever this case adds.
+func aBotWriteForm(extraBoxes map[string]json.RawMessage) map[string]json.RawMessage {
+	boxes := map[string]json.RawMessage{
+		"id":                     json.RawMessage(`"7"`),
+		"name":                   json.RawMessage(`"BTC 永續五倍"`),
+		"symbols":                json.RawMessage(`["BTCUSDT"]`),
+		"tradingStrategyId":      json.RawMessage(`3`),
+		"triggerIntervalMinutes": json.RawMessage(`15`),
+	}
+	for name, value := range extraBoxes {
+		boxes[name] = value
+	}
+
+	return boxes
 }
 
 func TestAGivenEntrySlippageToleranceTravelsAsGiven(t *testing.T) {
@@ -70,15 +86,6 @@ func TestTheEntrySlippageToleranceSaysWhatItMeansBeforeAnythingIsSent(t *testing
 	}
 }
 
-func TestRewritingAStrategyBotSaysTheEntrySlippageToleranceIsKeptWhenNotGiven(t *testing.T) {
-	description := newAssistant(t).Tool(t, "trading_update_strategy_bot").Description
-
-	assert.Contains(t, description, "整份改寫")
-	assert.Contains(t, description, "**已停止的**策略機器人")
-	assert.Contains(t, description, "在跑的先用 trading_stop_strategy_bot 停掉")
-	assert.Contains(t, keptWhenLeftOutOf(t, description), "autoOrderEntrySlippageTolerancePercentage")
-}
-
 // keptWhenLeftOutOf is the one sentence naming what a rewrite keeps when it is not given.
 func keptWhenLeftOutOf(t *testing.T, description string) string {
 	t.Helper()
@@ -88,6 +95,15 @@ func keptWhenLeftOutOf(t *testing.T, description string) string {
 	sentence, _, _ := strings.Cut(afterwards, "。")
 
 	return sentence
+}
+
+func TestRewritingAStrategyBotSaysTheEntrySlippageToleranceIsKeptWhenNotGiven(t *testing.T) {
+	description := newAssistant(t).Tool(t, "trading_update_strategy_bot").Description
+
+	assert.Contains(t, description, "整份改寫")
+	assert.Contains(t, description, "**已停止的**策略機器人")
+	assert.Contains(t, description, "在跑的先用 trading_stop_strategy_bot 停掉")
+	assert.Contains(t, keptWhenLeftOutOf(t, description), "autoOrderEntrySlippageTolerancePercentage")
 }
 
 func TestReadingABotsRoundsSaysHowEachAutoOrderEntryWent(t *testing.T) {
@@ -118,4 +134,59 @@ func TestDeletingABotSaysWhatToDoWhileItsEntryOrderStillRests(t *testing.T) {
 	} {
 		assert.Contains(t, description, phrase)
 	}
+}
+
+const aStrategyBotReply = `{"id":7,"watchedSymbols":[{"symbol":"BTCUSDT","allocationPercentage":"100","conflicting":false,"haltReason":"scriptFailed"}],"runState":"running","autoOrderEnabled":true}`
+
+// everyAbilityThatExplainsAStrategyBot answers with one bot and says how to read it.
+var everyAbilityThatExplainsAStrategyBot = []string{
+	"trading_create_strategy_bot",
+	"trading_get_strategy_bot",
+	"trading_update_strategy_bot",
+	"trading_run_strategy_bot_now",
+}
+
+func TestEveryAbilityThatAnswersWithAStrategyBotSaysAutoOrderReallyTrades(t *testing.T) {
+	assistant := newAssistant(t)
+	for _, abilityName := range everyAbilityThatExplainsAStrategyBot {
+		t.Run(abilityName, func(t *testing.T) {
+			hint := assistant.ReadingHintOf(t, abilityName, aStrategyBotReply)
+			for _, phrase := range []string{
+				"autoOrderEnabled",
+				"會真的在使用者的幣安帳戶上開倉與平倉",
+				"平倉以市價",
+				"不要猜是開還是關",
+				"autoOrderEntrySlippageTolerancePercentage",
+			} {
+				assert.Contains(t, hint, phrase)
+			}
+		})
+	}
+	assert.Contains(t, assistant.Tool(t, "trading_list_strategy_bots").Description, "trading_get_strategy_bot 回覆的 readingHint")
+}
+
+func TestWritingAStrategyBotNeverForwardsAutoOrder(t *testing.T) {
+	assistant := newAssistant(t)
+	for _, abilityName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
+		t.Run(abilityName, func(t *testing.T) {
+			_, isDeclared := assistant.Tool(t, abilityName).Parameter("autoOrderEnabled")
+			assert.False(t, isDeclared)
+
+			request, err := assistant.RequestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"autoOrderEnabled": json.RawMessage(`true`)}))
+
+			require.NoError(t, err)
+			assert.NotContains(t, string(request.Body), "autoOrderEnabled")
+			assert.Contains(t, string(request.Body), `"triggerIntervalMinutes":15`)
+		})
+	}
+}
+
+func TestWritingAStrategyBotSaysAutoOrderIsSwitchedOnlyOnTheWeb(t *testing.T) {
+	assistant := newAssistant(t)
+	create := assistant.Tool(t, "trading_create_strategy_bot").Description
+	assert.Contains(t, create, "**新建的自動下單一律是關的**，只能由使用者在網頁打開，打開後會真的下單")
+
+	update := assistant.Tool(t, "trading_update_strategy_bot").Description
+	assert.Contains(t, keptWhenLeftOutOf(t, update), "自動下單")
+	assert.Contains(t, update, "請使用者到網頁關掉自動下單")
 }

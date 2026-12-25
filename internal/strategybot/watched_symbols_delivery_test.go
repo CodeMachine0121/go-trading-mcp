@@ -1,4 +1,4 @@
-package main
+package strategybot
 
 import (
 	"encoding/json"

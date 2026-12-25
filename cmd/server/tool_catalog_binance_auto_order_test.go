@@ -11,25 +11,6 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-func TestEveryAbilityThatAnswersWithAStrategyBotSaysAutoOrderReallyTrades(t *testing.T) {
-	assistant := newAssistant(t)
-	for _, abilityName := range everyAbilityThatExplainsAStrategyBot {
-		t.Run(abilityName, func(t *testing.T) {
-			hint := assistant.ReadingHintOf(t, abilityName, aStrategyBotReply)
-			for _, phrase := range []string{
-				"autoOrderEnabled",
-				"會真的在使用者的幣安帳戶上開倉與平倉",
-				"平倉以市價",
-				"不要猜是開還是關",
-				"autoOrderEntrySlippageTolerancePercentage",
-			} {
-				assert.Contains(t, hint, phrase)
-			}
-		})
-	}
-	assert.Contains(t, assistant.Tool(t, "trading_list_strategy_bots").Description, "trading_get_strategy_bot 回覆的 readingHint")
-}
-
 func TestNoAbilitySaysAutoOrderDoesNotPlaceOrdersYet(t *testing.T) {
 	for _, apiTool := range newAssistant(t).Tools() {
 		assert.NotContains(t, apiTool.Description, "還不會下單", apiTool.Name)
@@ -77,30 +58,4 @@ func TestNoAbilityWritesABinanceTradingKeyOrSwitchesAutoOrder(t *testing.T) {
 			assert.Equal(t, "/users/me/binance-trading-key/status", request.Path, apiTool.Name)
 		}
 	}
-}
-
-func TestWritingAStrategyBotNeverForwardsAutoOrder(t *testing.T) {
-	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
-		t.Run(abilityName, func(t *testing.T) {
-			_, isDeclared := assistant.Tool(t, abilityName).Parameter("autoOrderEnabled")
-			assert.False(t, isDeclared)
-
-			request, err := assistant.RequestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"autoOrderEnabled": json.RawMessage(`true`)}))
-
-			require.NoError(t, err)
-			assert.NotContains(t, string(request.Body), "autoOrderEnabled")
-			assert.Contains(t, string(request.Body), `"triggerIntervalMinutes":15`)
-		})
-	}
-}
-
-func TestWritingAStrategyBotSaysAutoOrderIsSwitchedOnlyOnTheWeb(t *testing.T) {
-	assistant := newAssistant(t)
-	create := assistant.Tool(t, "trading_create_strategy_bot").Description
-	assert.Contains(t, create, "**新建的自動下單一律是關的**，只能由使用者在網頁打開，打開後會真的下單")
-
-	update := assistant.Tool(t, "trading_update_strategy_bot").Description
-	assert.Contains(t, keptWhenLeftOutOf(t, update), "自動下單")
-	assert.Contains(t, update, "請使用者到網頁關掉自動下單")
 }

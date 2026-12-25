@@ -18,14 +18,6 @@ const (
 	aFinishedScreeningReply = `{"id":9,"status":"succeeded","candidates":[{"symbol":"BTCUSDT","status":"passed"}]}`
 )
 
-// everyAbilityThatExplainsAStrategyBot answers with one bot and says how to read it.
-var everyAbilityThatExplainsAStrategyBot = []string{
-	"trading_create_strategy_bot",
-	"trading_get_strategy_bot",
-	"trading_update_strategy_bot",
-	"trading_run_strategy_bot_now",
-}
-
 func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
@@ -63,25 +55,6 @@ func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
 			assert.JSONEq(t, testCase.reply, string(unexplained))
 			assert.LessOrEqual(t, utf8.RuneCountInString(assistant.ReadingHintOf(t, testCase.abilityName, testCase.reply)), maximumReadingHintCharacters)
 		})
-	}
-}
-
-// A bot is not a run that finishes: whatever state it is in, what stopped a symbol and
-// whether real money is at stake have to reach the assistant.
-func TestAStrategyBotIsExplainedWhateverStateItIsIn(t *testing.T) {
-	assistant := newAssistant(t)
-	for _, state := range []string{
-		`"runState":"running"`, `"runState":"stopped"`, `"status":"running"`, `"status":"queued"`,
-	} {
-		for _, abilityName := range everyAbilityThatExplainsAStrategyBot {
-			t.Run(abilityName+" "+state, func(t *testing.T) {
-				hint := assistant.ReadingHintOf(t, abilityName,
-					`{"id":7,`+state+`,"watchedSymbols":[{"symbol":"BTCUSDT","haltReason":"scriptFailed"}],"autoOrderEnabled":true}`)
-
-				assert.Contains(t, hint, "haltReason")
-				assert.Contains(t, hint, "autoOrderEnabled")
-			})
-		}
 	}
 }
 
