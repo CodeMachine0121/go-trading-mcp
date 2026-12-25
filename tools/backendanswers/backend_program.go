@@ -126,7 +126,7 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 	}
 
 	p.URL = "http://127.0.0.1:" + port
-	healthQuestion, err := http.NewRequestWithContext(ctx, http.MethodGet, p.URL+"/health", nil)
+	question, err := newHealthQuestion(ctx, p.URL)
 	if err != nil {
 		return err
 	}
@@ -143,16 +143,8 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 		close(p.ended)
 	}()
 
-	healthClient := &http.Client{Timeout: healthAnswerLimit}
 	deadline := time.After(programStartLimit)
-	for {
-		if response, err := healthClient.Do(healthQuestion); err == nil {
-			_, _ = io.Copy(io.Discard, response.Body)
-			_ = response.Body.Close()
-			if response.StatusCode == http.StatusOK {
-				return nil
-			}
-		}
+	for !question.IsHealthy() {
 		select {
 		case <-p.ended:
 			p.running = nil
@@ -164,6 +156,17 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
+
+	return nil
+}
+
+// Restart starts the service again with another setting, on the same database.
+func (p *backendProgram) Restart(ctx context.Context, setting string) error {
+	if err := p.Stop(); err != nil {
+		return err
+	}
+
+	return p.Start(ctx, setting)
 }
 
 // Stop does nothing when the service is not running. It returns only once the service has ended, also when the signal
@@ -195,4 +198,31 @@ func (p *backendProgram) LastOutput() string {
 	output := p.output.Bytes()
 
 	return string(output[max(0, len(output)-lastOutputLimit):])
+}
+
+// healthQuestion asks a program whether it is ready, as often as needed.
+type healthQuestion struct {
+	client  http.Client
+	request *http.Request
+}
+
+func newHealthQuestion(ctx context.Context, address string) (*healthQuestion, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address+"/health", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return &healthQuestion{client: http.Client{Timeout: healthAnswerLimit}, request: request}, nil
+}
+
+// IsHealthy asks once. No answer within healthAnswerLimit is a no.
+func (q *healthQuestion) IsHealthy() bool {
+	response, err := q.client.Do(q.request)
+	if err != nil {
+		return false
+	}
+	_, _ = io.Copy(io.Discard, response.Body)
+	_ = response.Body.Close()
+
+	return response.StatusCode == http.StatusOK
 }

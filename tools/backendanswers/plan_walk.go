@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -38,10 +37,19 @@ type stepVo struct {
 	restartsWith string
 }
 
+// CheckAnswer fails when the answer is not the one the plan goes on from.
+func (s stepVo) CheckAnswer(answer recordedAnswerDto) error {
+	if answer.Status/100 != 2 || !strings.Contains(string(answer.content), s.expects) {
+		return fmt.Errorf("%s %s answered %d without %q: %s",
+			answer.Request.Method, answer.Request.Route, answer.Status, s.expects, answer.content)
+	}
+
+	return nil
+}
+
 // planWalk takes the steps of the plan and keeps what they leave behind.
 type planWalk struct {
-	program  *backendProgram
-	database *throwawayDatabase
+	backend  *throwawayBackend
 	progress io.Writer
 
 	client http.Client
@@ -52,9 +60,9 @@ type planWalk struct {
 	answers []recordedAnswerDto
 }
 
-func newPlanWalk(program *backendProgram, database *throwawayDatabase, progress io.Writer) *planWalk {
+func newPlanWalk(backend *throwawayBackend, progress io.Writer) *planWalk {
 	return &planWalk{
-		program: program, database: database, progress: progress,
+		backend: backend, progress: progress,
 		client: http.Client{Timeout: answerLimit}, tokens: map[string]string{}, ids: map[string]string{},
 	}
 }
@@ -68,60 +76,41 @@ func (w *planWalk) Answers() []recordedAnswerDto {
 func (w *planWalk) Take(ctx context.Context, step stepVo) error {
 	switch {
 	case step.statements != "":
-		return w.database.Execute(ctx, w.filledIn(step.statements))
+		return w.backend.database.Execute(ctx, w.filledIn(step.statements))
 	case step.restartsWith != "":
-		if err := w.program.Stop(); err != nil {
-			return err
-		}
-		return w.program.Start(ctx, step.restartsWith)
+		return w.backend.program.Restart(ctx, step.restartsWith)
 	}
 
 	asked := requestDto{Method: step.method, Route: w.filledIn(step.route), Body: json.RawMessage(w.filledIn(step.body))}
-	request, err := http.NewRequestWithContext(ctx, asked.Method, w.program.URL+asked.Route, bytes.NewReader(asked.Body))
+	answer, err := asked.Send(ctx, &w.client, w.backend.program.URL, w.tokens[step.user])
 	if err != nil {
 		return err
 	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Accept", "application/json")
-	if token := w.tokens[step.user]; token != "" {
-		request.Header.Set("Authorization", "Bearer "+token)
-	}
-	response, err := w.client.Do(request)
-	if err != nil {
+	if err := step.CheckAnswer(answer); err != nil {
 		return err
-	}
-	defer func() { _ = response.Body.Close() }()
-	content, err := io.ReadAll(response.Body)
-	if err != nil {
-		return fmt.Errorf("read the answer to %s %s: %w", asked.Method, asked.Route, err)
-	}
-	if response.StatusCode/100 != 2 || !strings.Contains(string(content), step.expects) {
-		return fmt.Errorf("%s %s answered %d without %q: %s", asked.Method, asked.Route, response.StatusCode, step.expects, content)
 	}
 
-	created := struct {
-		ID          uint   `json:"id"`
-		AccessToken string `json:"accessToken"`
-	}{}
 	if step.remembersID != "" || step.remembersToken != "" {
-		if err := json.Unmarshal(content, &created); err != nil {
-			return fmt.Errorf("read the answer to %s %s: %w", asked.Method, asked.Route, err)
+		created, err := answer.Created()
+		if err != nil {
+			return err
+		}
+		if step.remembersID != "" {
+			w.ids[step.remembersID] = strconv.FormatUint(uint64(created.ID), 10)
+		}
+		if step.remembersToken != "" {
+			w.tokens[step.remembersToken] = created.AccessToken
 		}
 	}
-	if step.remembersID != "" {
-		w.ids[step.remembersID] = strconv.FormatUint(uint64(created.ID), 10)
-	}
-	if step.remembersToken != "" {
-		w.tokens[step.remembersToken] = created.AccessToken
-	}
+
 	if step.keepsAs != "" {
-		answer := recordedAnswerDto{File: step.keepsAs, Request: asked, Status: response.StatusCode, Note: step.note, content: content}
+		answer.File, answer.Note = step.keepsAs, step.note
 		if step.isAboutLastStep {
 			submission := w.last
 			answer.Submission = &submission
 		}
 		w.answers = append(w.answers, answer)
-		_, _ = fmt.Fprintf(w.progress, "%-36s %7d bytes\n", step.keepsAs, len(content))
+		_, _ = fmt.Fprintf(w.progress, "%-36s %7d bytes\n", answer.File, len(answer.content))
 	}
 	w.last = asked
 
