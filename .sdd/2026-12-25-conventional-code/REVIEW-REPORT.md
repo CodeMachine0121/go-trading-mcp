@@ -213,3 +213,32 @@ connector does not start: `api tool "trading_health" is declared twice`.
 - `buildMcpServer` takes the mux since `health` adds an address to it. The helper of the catalogue tests passes an empty
   one.
 - `.sdd/REVIEW.md`: a change of any `internal/*/delivery.go` counts as a change of the catalogue (Medium).
+
+## Wave 3b: the strategy features
+
+**Range:** `dd74725..` up to the commit that adds this section. **Review:** not done yet.
+
+`strategyscript`, `tradingstrategy`, `backtest`, `strategybot` and `symbolscreening`, one commit each.
+`tool_catalog_{strategy,symbol_screening}.go` and `internal/domain` are gone.
+
+### Checked by the author
+
+| Check | Result |
+|---|---|
+| Every commit | build, vet, lint, `singleuse`, unit tests with `-race` and acceptance tests green; `test/acceptance/testdata` identical to `c751ce0` |
+| End of the wave | `go generate ./...` changes nothing |
+| Unit test functions | 425 → 427; one was replaced, see below |
+| Acceptance test functions | 24 → 24 |
+| Uncovered statements (§3.3) | 33 → 33, of 759 → 769 |
+| `singleuse` baseline | 5 → 5 |
+| Changed expected values | none |
+
+### For the reviewer
+
+- **`TestEveryCondensationKindCondensesOnlyWhenSucceeded` is gone; its five cases are five tests now**, two of them since
+  the market features. The three here are `TestStrategyScriptListIsCondensedOnlyWhenSucceeded`,
+  `TestReplayResultIsCondensedOnlyWhenSucceeded` and `TestStrategyBotRunsAreCondensedOnlyWhenSucceeded`. Payloads,
+  markers and the three assertions of each case are the same.
+- The replay tests that waited in `internal/domain` are `internal/backtest/delivery_test.go`.
+- `backtest` has one table instead of three. The tools are the same, and an assistant sees them sorted by name anyway.
+- 「遷移狀態」 of the architecture rules names only what has not moved.
