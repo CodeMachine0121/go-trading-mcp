@@ -44,9 +44,9 @@ func TestServerSettings_ATimingThatMakesNoSenseFallsBackRatherThanStoppingTheCon
 		name     string
 		declared string
 	}{
-		{"不是數字", "十秒"},
-		{"零", "0"},
-		{"負數", "-5"},
+		{"not a number", "十秒"},
+		{"zero", "0"},
+		{"a negative number", "-5"},
 	}
 
 	for _, testCase := range testCases {

@@ -77,11 +77,11 @@ func TestHandler_ACallWithoutAValidConnectorAuthorizationIsTurnedAwayAndPointedA
 		// inspections are the verdicts the trading service is asked for, by token.
 		inspections map[string]ConnectorAuthorizationInspectionVo
 	}{
-		{name: "沒有帶授權", authorization: ""},
-		{name: "不是 Bearer", authorization: "Basic amFtZXM6c2VjcmV0"},
-		{name: "交易服務判定失效", authorization: "Bearer stale",
+		{name: "no authorization", authorization: ""},
+		{name: "not a bearer token", authorization: "Basic amFtZXM6c2VjcmV0"},
+		{name: "no longer active", authorization: "Bearer stale",
 			inspections: map[string]ConnectorAuthorizationInspectionVo{"stale": {IsActive: false}}},
-		{name: "發給別的服務", authorization: "Bearer elsewhere",
+		{name: "granted to another service", authorization: "Bearer elsewhere",
 			inspections: map[string]ConnectorAuthorizationInspectionVo{
 				"elsewhere": judgedLive("https://elsewhere.example.com/mcp", inAQuarterOfAnHour)}},
 	}
@@ -108,8 +108,8 @@ func TestHandler_AValidConnectorAuthorizationReachesTheConnectorAsItsUser(t *tes
 		name     string
 		audience string
 	}{
-		{"發給這個外掛", protectedResourceURL},
-		{"只差結尾斜線", protectedResourceURL + "/"},
+		{"granted to this connector", protectedResourceURL},
+		{"differs only by a trailing slash", protectedResourceURL + "/"},
 	}
 
 	for _, testCase := range testCases {
@@ -133,8 +133,8 @@ func TestHandler_ATradingServiceThatCannotBeReachedIsNotAnsweredAsARejectedAutho
 		name            string
 		inspectionError error
 	}{
-		{"交易服務回 503", fmt.Errorf("%w：%s 回了 503", domainerror.ErrTradingServiceUnreachable, tradingServiceHost)},
-		{"交易服務中途斷線", fmt.Errorf("Post http://%s/oauth/introspection: EOF", tradingServiceHost)},
+		{"the trading service answers 503", fmt.Errorf("%w：%s 回了 503", domainerror.ErrTradingServiceUnreachable, tradingServiceHost)},
+		{"the connection is cut", fmt.Errorf("Post http://%s/oauth/introspection: EOF", tradingServiceHost)},
 	}
 
 	for _, testCase := range testCases {

@@ -31,15 +31,15 @@ func TestTools_WritingAStrategyScriptForwardsTheMarketKindOnlyWhenGiven(t *testi
 		marketKind    string
 		expectedInKey bool
 	}{
-		{name: "建立時說合約行情", toolName: "trading_create_strategy_script",
+		{name: "creating with the contract kind", toolName: "trading_create_strategy_script",
 			marketKind: `"contractKCandle"`, expectedInKey: true},
-		{name: "建立時沒說", toolName: "trading_create_strategy_script"},
+		{name: "creating without a kind", toolName: "trading_create_strategy_script"},
 		// The connector does not know which spellings exist; the trading service does.
-		{name: "建立時說一種不認得的", toolName: "trading_create_strategy_script",
+		{name: "creating with an unknown kind", toolName: "trading_create_strategy_script",
 			marketKind: `"options"`, expectedInKey: true},
-		{name: "修改時照抄合約行情", toolName: "trading_update_strategy_script",
+		{name: "rewriting with the contract kind", toolName: "trading_update_strategy_script",
 			marketKind: `"contractKCandle"`, expectedInKey: true},
-		{name: "修改時沒提", toolName: "trading_update_strategy_script"},
+		{name: "rewriting without a kind", toolName: "trading_update_strategy_script"},
 	}
 
 	for _, testCase := range testCases {

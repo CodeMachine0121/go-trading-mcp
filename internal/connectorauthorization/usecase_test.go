@@ -81,11 +81,11 @@ func TestConnectorAuthorizationUseCase_AConnectorAuthorizationIsLetInOnlyWhenThe
 		inspection    ConnectorAuthorizationInspectionVo
 		expectedError error
 	}{
-		{"有效且發給這個外掛", judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), nil},
-		{"只差結尾斜線", judgedLive(protectedResourceURL+"/", firstCallAt.Add(15*time.Minute)), nil},
-		{"發給別的服務", judgedLive("https://elsewhere.example.com/mcp", firstCallAt.Add(15*time.Minute)),
+		{"active and granted to this connector", judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), nil},
+		{"differs only by a trailing slash", judgedLive(protectedResourceURL+"/", firstCallAt.Add(15*time.Minute)), nil},
+		{"granted to another service", judgedLive("https://elsewhere.example.com/mcp", firstCallAt.Add(15*time.Minute)),
 			ErrConnectorAuthorizationRejected},
-		{"交易服務判定失效", ConnectorAuthorizationInspectionVo{IsActive: false},
+		{"no longer active", ConnectorAuthorizationInspectionVo{IsActive: false},
 			ErrConnectorAuthorizationRejected},
 	}
 
@@ -184,8 +184,8 @@ func TestConnectorAuthorizationUseCase_NotBeingAbleToAskIsNeverRemembered(t *tes
 		name           string
 		transientError error
 	}{
-		{"連不到交易服務", domainerror.ErrTradingServiceUnreachable},
-		{"等待交易服務回覆逾時", domainerror.ErrTradingServiceTimedOut},
+		{"the trading service cannot be reached", domainerror.ErrTradingServiceUnreachable},
+		{"the trading service timed out", domainerror.ErrTradingServiceTimedOut},
 	}
 
 	for _, testCase := range testCases {

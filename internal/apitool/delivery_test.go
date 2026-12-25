@@ -129,8 +129,8 @@ func TestHandler_EveryToolForwardsTheCallersConnectorAuthorization(t *testing.T)
 		toolName  string
 		arguments map[string]any
 	}{
-		{"個人資源", "trading_list_strategy_scripts", nil},
-		{"公開資料", "trading_get_k_candle",
+		{"the user's own data", "trading_list_strategy_scripts", nil},
+		{"public data", "trading_get_k_candle",
 			map[string]any{"symbol": "BTCUSDT", "openTime": "2026-08-28T09:00:00Z"}},
 	}
 

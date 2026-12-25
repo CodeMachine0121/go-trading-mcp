@@ -99,8 +99,8 @@ func TestAPIToolUseCase_EveryToolTravelsUnderTheConnectorAuthorizationTheCallerB
 		apiTool  APIToolVo
 		toolName string
 	}{
-		{"個人資源的事", listStrategyScripts(), "trading_list_strategy_scripts"},
-		{"看公開資料的事", checkHealth(), "trading_health"},
+		{"the user's own data", listStrategyScripts(), "trading_list_strategy_scripts"},
+		{"public data", checkHealth(), "trading_health"},
 	}
 
 	for _, testCase := range testCases {

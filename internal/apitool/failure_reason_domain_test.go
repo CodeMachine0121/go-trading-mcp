@@ -18,12 +18,12 @@ func TestFailureReasonDomain_EachWayOfFailingAsksTheReaderForSomethingDifferent(
 		cause           error
 		expectedOutcome ToolOutcome
 	}{
-		{"交易服務不認得這份外掛授權", ErrReconnectRequired, ToolOutcomeReconnectRequired},
-		{"等待交易服務回覆逾時", domainerror.ErrTradingServiceTimedOut, ToolOutcomeTradingServiceTimedOut},
-		{"底層截止逾時", context.DeadlineExceeded, ToolOutcomeTradingServiceTimedOut},
-		{"交易服務不在", domainerror.ErrTradingServiceUnreachable, ToolOutcomeTradingServiceUnreachable},
-		{"交易服務的回答太大", domainerror.ErrTradingServiceAnswerTooLarge, ToolOutcomeTradingServiceAnswerTooLarge},
-		{"其他沒見過的狀況", errors.New("something else"), ToolOutcomeTradingServiceUnreachable},
+		{"the authorization is not recognized", ErrReconnectRequired, ToolOutcomeReconnectRequired},
+		{"the trading service timed out", domainerror.ErrTradingServiceTimedOut, ToolOutcomeTradingServiceTimedOut},
+		{"a deadline from below", context.DeadlineExceeded, ToolOutcomeTradingServiceTimedOut},
+		{"the trading service is not there", domainerror.ErrTradingServiceUnreachable, ToolOutcomeTradingServiceUnreachable},
+		{"the answer is too large", domainerror.ErrTradingServiceAnswerTooLarge, ToolOutcomeTradingServiceAnswerTooLarge},
+		{"anything else", errors.New("something else"), ToolOutcomeTradingServiceUnreachable},
 	}
 
 	for _, testCase := range testCases {
@@ -68,8 +68,8 @@ func TestFailureReasonDomain_ATimeoutNeverReadsAsUnreachableAndSaysTheReasonOnce
 		name  string
 		cause error
 	}{
-		{"已包裝的逾時哨兵", fmt.Errorf("%w：%w", domainerror.ErrTradingServiceTimedOut, context.DeadlineExceeded)},
-		{"裸截止逾時", fmt.Errorf("request failed: %w", context.DeadlineExceeded)},
+		{"an already wrapped timeout", fmt.Errorf("%w：%w", domainerror.ErrTradingServiceTimedOut, context.DeadlineExceeded)},
+		{"a bare deadline", fmt.Errorf("request failed: %w", context.DeadlineExceeded)},
 	}
 
 	for _, testCase := range testCases {

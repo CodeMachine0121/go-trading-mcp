@@ -138,16 +138,16 @@ func TestTradingServiceProxy_TheVerdictFollowsWhatTheTradingServiceAnswered(t *t
 		statusCode      int
 		expectedOutcome apitool.TradingServiceOutcome
 	}{
-		{"做到了", http.StatusOK, apitool.TradingServiceSucceeded},
-		{"收下了，還沒做完", http.StatusAccepted, apitool.TradingServiceSucceeded},
-		{"規則不通過", http.StatusBadRequest, apitool.TradingServiceRefused},
-		{"不認得這份身分", http.StatusUnauthorized, apitool.TradingServiceIdentityNotRecognized},
-		{"不是你的", http.StatusForbidden, apitool.TradingServiceRefused},
-		{"找不到", http.StatusNotFound, apitool.TradingServiceRefused},
-		{"已經在跑了", http.StatusConflict, apitool.TradingServiceRefused},
-		{"算式跑不動", http.StatusUnprocessableEntity, apitool.TradingServiceRefused},
-		{"額度用完", http.StatusTooManyRequests, apitool.TradingServiceRefused},
-		{"資料庫讀寫失敗", http.StatusBadGateway, apitool.TradingServiceRefused},
+		{"it was done", http.StatusOK, apitool.TradingServiceSucceeded},
+		{"accepted, not done yet", http.StatusAccepted, apitool.TradingServiceSucceeded},
+		{"against the rules", http.StatusBadRequest, apitool.TradingServiceRefused},
+		{"unknown identity", http.StatusUnauthorized, apitool.TradingServiceIdentityNotRecognized},
+		{"not yours", http.StatusForbidden, apitool.TradingServiceRefused},
+		{"not found", http.StatusNotFound, apitool.TradingServiceRefused},
+		{"already running", http.StatusConflict, apitool.TradingServiceRefused},
+		{"the script does not run", http.StatusUnprocessableEntity, apitool.TradingServiceRefused},
+		{"the quota is used up", http.StatusTooManyRequests, apitool.TradingServiceRefused},
+		{"the database failed", http.StatusBadGateway, apitool.TradingServiceRefused},
 	}
 
 	for _, testCase := range testCases {
@@ -432,14 +432,14 @@ func TestTradingServiceProxy_NotGettingAVerdictIsBeingUnableToReachTheTradingSer
 		name   string
 		answer func(http.ResponseWriter)
 	}{
-		{"被限流", func(writer http.ResponseWriter) { writer.WriteHeader(http.StatusTooManyRequests) }},
-		{"交易服務回 503", func(writer http.ResponseWriter) { writer.WriteHeader(http.StatusServiceUnavailable) }},
-		{"交易服務中途斷線", func(writer http.ResponseWriter) {
+		{"too many requests", func(writer http.ResponseWriter) { writer.WriteHeader(http.StatusTooManyRequests) }},
+		{"the trading service answers 503", func(writer http.ResponseWriter) { writer.WriteHeader(http.StatusServiceUnavailable) }},
+		{"the connection is cut", func(writer http.ResponseWriter) {
 			if connection, _, err := writer.(http.Hijacker).Hijack(); err == nil {
 				_ = connection.Close()
 			}
 		}},
-		{"看不懂的回覆", func(writer http.ResponseWriter) { _, _ = writer.Write([]byte(`not json`)) }},
+		{"an answer that cannot be read", func(writer http.ResponseWriter) { _, _ = writer.Write([]byte(`not json`)) }},
 	}
 
 	for _, testCase := range testCases {
@@ -458,8 +458,8 @@ func TestTradingServiceProxy_InspectingWhenTheTradingServiceIsNotThereIsNotAVerd
 		name    string
 		baseURL string
 	}{
-		{"沒有人在聽", "http://127.0.0.1:1"},
-		{"位址組不出來", "://not-an-address"},
+		{"nobody listens", "http://127.0.0.1:1"},
+		{"the address cannot be built", "://not-an-address"},
 	}
 
 	for _, testCase := range testCases {
@@ -632,7 +632,7 @@ func TestTradingServiceProxy_TimeoutIsDistinguishedFromUnreachableOnSendAndIntro
 		notErr      error
 	}{
 		{
-			name:  "Send 標頭逾時回逾時哨兵",
+			name:  "Send waits for the headers",
 			begin: holdBackEverything,
 			call: func(proxy *TradingServiceProxy) error {
 				_, err := proxy.Send(context.Background(),
@@ -643,7 +643,7 @@ func TestTradingServiceProxy_TimeoutIsDistinguishedFromUnreachableOnSendAndIntro
 			notErr:      domainerror.ErrTradingServiceUnreachable,
 		},
 		{
-			name:  "Send 讀取內文逾時回逾時哨兵",
+			name:  "Send waits for the body",
 			begin: holdBackTheBody,
 			call: func(proxy *TradingServiceProxy) error {
 				_, err := proxy.Send(context.Background(),
@@ -654,7 +654,7 @@ func TestTradingServiceProxy_TimeoutIsDistinguishedFromUnreachableOnSendAndIntro
 			notErr:      domainerror.ErrTradingServiceUnreachable,
 		},
 		{
-			name:  "Inspect 標頭逾時回逾時哨兵",
+			name:  "Inspect waits for the headers",
 			begin: holdBackEverything,
 			call: func(proxy *TradingServiceProxy) error {
 				_, err := proxy.Inspect(context.Background(), "token")
@@ -664,7 +664,7 @@ func TestTradingServiceProxy_TimeoutIsDistinguishedFromUnreachableOnSendAndIntro
 			notErr:      domainerror.ErrTradingServiceUnreachable,
 		},
 		{
-			name:  "Inspect 讀取內文逾時回逾時哨兵",
+			name:  "Inspect waits for the body",
 			begin: holdBackTheBody,
 			call: func(proxy *TradingServiceProxy) error {
 				_, err := proxy.Inspect(context.Background(), "token")

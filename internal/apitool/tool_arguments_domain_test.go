@@ -13,10 +13,10 @@ func TestToolArgumentsDomain_AValueReadsInAnAddressTheWayAPersonWroteIt(t *testi
 		rawValue     string
 		expectedText string
 	}{
-		{"文字脫掉引號", `"BTCUSDT"`, "BTCUSDT"},
-		{"數字原樣", `7`, "7"},
-		{"是非原樣", `true`, "true"},
-		{"帶引號的時間脫掉引號", `"2026-08-28T09:00:00Z"`, "2026-08-28T09:00:00Z"},
+		{"a text loses its quotes", `"BTCUSDT"`, "BTCUSDT"},
+		{"a number stays as it is", `7`, "7"},
+		{"a yes or no stays as it is", `true`, "true"},
+		{"a time loses its quotes", `"2026-08-28T09:00:00Z"`, "2026-08-28T09:00:00Z"},
 	}
 
 	for _, testCase := range testCases {

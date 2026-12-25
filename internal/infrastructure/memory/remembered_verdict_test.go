@@ -22,9 +22,9 @@ func TestConnectorAuthorizationVerdictRepository_TheSameAuthorizationIsAskedAbou
 		secondCallAfter    time.Duration
 		expectedAskedTimes int
 	}{
-		{"三十秒後再來", savedAt.Add(15 * time.Minute), 30 * time.Second, 1},
-		{"滿一分鐘再來", savedAt.Add(15 * time.Minute), time.Minute, 2},
-		{"二十秒後到期、二十五秒後再來", savedAt.Add(20 * time.Second), 25 * time.Second, 2},
+		{"back after thirty seconds", savedAt.Add(15 * time.Minute), 30 * time.Second, 1},
+		{"back after a full minute", savedAt.Add(15 * time.Minute), time.Minute, 2},
+		{"expires after twenty seconds, back after twenty-five", savedAt.Add(20 * time.Second), 25 * time.Second, 2},
 	}
 
 	for _, testCase := range testCases {

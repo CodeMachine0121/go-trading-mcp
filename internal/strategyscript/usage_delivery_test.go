@@ -34,10 +34,10 @@ func TestTools_CreatingAStrategyScriptForwardsTheUsageOnlyWhenGiven(t *testing.T
 		mustSend    string
 		mustNotSend string
 	}{
-		{name: "圖表用", givenUsage: `"chart"`, mustSend: `"usage":"chart"`},
-		{name: "計算用", givenUsage: `"calculation"`, mustSend: `"usage":"calculation"`},
-		{name: "不認得的用途照送，由交易服務拒絕", givenUsage: `"backtest"`, mustSend: `"usage":"backtest"`},
-		{name: "沒說", mustNotSend: "usage"},
+		{name: "for charts", givenUsage: `"chart"`, mustSend: `"usage":"chart"`},
+		{name: "for calculation", givenUsage: `"calculation"`, mustSend: `"usage":"calculation"`},
+		{name: "an unknown usage is sent as given, for the trading service to refuse", givenUsage: `"backtest"`, mustSend: `"usage":"backtest"`},
+		{name: "not given", mustNotSend: "usage"},
 	}
 
 	for _, testCase := range testCases {

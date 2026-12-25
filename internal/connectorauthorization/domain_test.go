@@ -17,11 +17,11 @@ func TestConnectorAuthorizationDomain_AConnectorAuthorizationCountsOnlyWhenLiveA
 		inspection    ConnectorAuthorizationInspectionVo
 		expectedGrant bool
 	}{
-		{"有效且發給這個外掛", ConnectorAuthorizationInspectionVo{IsActive: true, Audience: thisConnector}, true},
-		{"對象多了結尾斜線", ConnectorAuthorizationInspectionVo{IsActive: true, Audience: thisConnector + "/"}, true},
-		{"發給別的服務", ConnectorAuthorizationInspectionVo{IsActive: true, Audience: "https://elsewhere.example.com/mcp"}, false},
-		{"沒有對象（網站登入的憑證）", ConnectorAuthorizationInspectionVo{IsActive: true, Audience: ""}, false},
-		{"交易服務判定失效", ConnectorAuthorizationInspectionVo{IsActive: false, Audience: thisConnector}, false},
+		{"active and granted to this connector", ConnectorAuthorizationInspectionVo{IsActive: true, Audience: thisConnector}, true},
+		{"granted to this address with a trailing slash", ConnectorAuthorizationInspectionVo{IsActive: true, Audience: thisConnector + "/"}, true},
+		{"granted to another service", ConnectorAuthorizationInspectionVo{IsActive: true, Audience: "https://elsewhere.example.com/mcp"}, false},
+		{"granted to nobody, as a website sign-in is", ConnectorAuthorizationInspectionVo{IsActive: true, Audience: ""}, false},
+		{"no longer active", ConnectorAuthorizationInspectionVo{IsActive: false, Audience: thisConnector}, false},
 	}
 
 	for _, testCase := range testCases {
@@ -46,11 +46,11 @@ func TestConnectorAuthorizationDomain_AVerdictIsRememberedForAMinuteAtMostAndNev
 		inspection              ConnectorAuthorizationInspectionVo
 		expectedRememberedUntil time.Time
 	}{
-		{"到期還很久", ConnectorAuthorizationInspectionVo{IsActive: true, ExpiresAt: judgedAt.Add(15 * time.Minute)},
+		{"expires much later", ConnectorAuthorizationInspectionVo{IsActive: true, ExpiresAt: judgedAt.Add(15 * time.Minute)},
 			judgedAt.Add(time.Minute)},
-		{"二十秒後到期", ConnectorAuthorizationInspectionVo{IsActive: true, ExpiresAt: judgedAt.Add(20 * time.Second)},
+		{"expires after twenty seconds", ConnectorAuthorizationInspectionVo{IsActive: true, ExpiresAt: judgedAt.Add(20 * time.Second)},
 			judgedAt.Add(20 * time.Second)},
-		{"失效的判定", ConnectorAuthorizationInspectionVo{IsActive: false},
+		{"an inactive verdict", ConnectorAuthorizationInspectionVo{IsActive: false},
 			judgedAt.Add(15 * time.Second)},
 	}
 

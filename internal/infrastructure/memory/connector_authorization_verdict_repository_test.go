@@ -24,8 +24,8 @@ func TestConnectorAuthorizationVerdictRepository_AVerdictIsFoundOnlyUntilItsTime
 		askedAt       time.Time
 		expectedFound bool
 	}{
-		{"三十秒後", savedAt.Add(30 * time.Second), true},
-		{"剛好一分鐘", savedAt.Add(time.Minute), false},
+		{"after thirty seconds", savedAt.Add(30 * time.Second), true},
+		{"after exactly a minute", savedAt.Add(time.Minute), false},
 	}
 
 	for _, testCase := range testCases {
@@ -69,8 +69,8 @@ func TestConnectorAuthorizationVerdictRepository_RanOutVerdictsStayUnfoundWhethe
 		name            string
 		rememberedCount int
 	}{
-		{"只記得少數幾筆", 3},
-		{"記得的多到要清理", 10_001},
+		{"only a few", 3},
+		{"more than it can hold", 10_001},
 	}
 
 	for _, testCase := range testCases {
