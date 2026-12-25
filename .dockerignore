@@ -9,3 +9,5 @@ Makefile
 Dockerfile
 docker-compose.yml
 .dockerignore
+test
+tools

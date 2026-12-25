@@ -1,6 +1,6 @@
 # This connector has no database and no storage tests, so unlike the trading service
 # its checks need nothing but a Go toolchain. The reason the file exists at all is the
-# second job: the image the cluster runs has to be built by something other than a
+# publish job: the image the cluster runs has to be built by something other than a
 # laptop, or "what is actually deployed" becomes a question only one machine can answer.
 
 name: CI
@@ -19,48 +19,106 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  # The checks run as parallel jobs, so the slowest one, not their sum, sets the wait.
+  static:
+    name: build, vet, lint, mocks, govulncheck
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: go.mod
-          cache: true
 
-      - run: go mod download
-
-      - name: gofmt
+      # What is checked here has to be what the image is built with. setup-go may settle
+      # for the `go` line of go.mod and pass over `toolchain`, and nothing else would say so.
+      - name: The compiler is the one in the Dockerfile
         run: |
-          unformatted=$(gofmt -l ./cmd ./internal)
-          if [ -n "$unformatted" ]; then
-            echo "::error::not gofmt'd:"
-            echo "$unformatted"
+          image=$(sed -nE 's/^FROM golang:([0-9.]+).*/go\1/p' Dockerfile)
+          actual=$(go env GOVERSION)
+          if [ "$actual" != "$image" ]; then
+            echo "::error::CI builds with $actual, the Dockerfile with $image"
             exit 1
           fi
 
-      - name: go build
+      - name: Build
         run: go build ./...
 
-      - name: go vet
-        run: go vet ./...
+      - name: Vet
+        run: |
+          go vet ./...
+          go vet -tags acceptance ./test/acceptance/...
 
-      # -race here for the same reason as in the trading service: this process holds
-      # connections that outlive a single request, and a race only CI sees is a race
-      # nobody fixes until it is already merged.
-      - name: go test
-        run: go test ./... -count=1 -race
+      - name: Lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+
+      - name: Private functions used in one place only
+        run: go run ./tools/singleuse
+
+      - name: Mocks are fresh
+        run: |
+          go generate ./...
+          git diff --exit-code
+
+      - name: Vulnerability check
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  test:
+    name: ${{ matrix.suite.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - name: unit tests
+            run: go test ./... -count=1
+          # This process holds connections that outlive a single request, and a race only
+          # CI sees is a race nobody fixes until it is already merged.
+          - name: unit tests (race detector)
+            run: go test -race ./... -count=1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+
+      - name: Run
+        run: ${{ matrix.suite.run }}
+
+  acceptance:
+    name: acceptance tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+
+      - name: Run
+        run: go test -tags acceptance ./test/acceptance -count=1
+
+      - name: No golden was rewritten
+        run: git diff --exit-code
 
   publish:
-    needs: verify
+    needs: [static, test, acceptance]
 
     # Pull requests never reach here. This repository is public, so anyone can open
     # one, and a fork's PR must not be able to put an image under this name.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     # The tag the deploy job below writes into the manifests.
     outputs:
@@ -73,7 +131,7 @@ jobs:
       packages: write
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       # The version is computed once, here, and both the tag that gets pushed and
       # the tag written back into the deployment come from this one value. Working
@@ -84,23 +142,23 @@ jobs:
       - id: version
         run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=latest
             type=raw,value=${{ steps.version.outputs.tag }}
 
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           push: true
@@ -128,6 +186,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     permissions:
       # Deleting a version needs write, not read. This is the same scope the publish
@@ -138,7 +197,7 @@ jobs:
     steps:
       # Five, not one: a rollback target has to still exist to be rolled back to, and
       # the version being replaced is exactly the one most likely to be wanted back.
-      - uses: actions/delete-package-versions@v5
+      - uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5
         with:
           package-name: go-trading-mcp
           package-type: container
@@ -157,6 +216,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     permissions:
       # This job needs nothing from this repository's token. What it writes to is
@@ -165,7 +225,7 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: CodeMachine0121/go-trading-deploy
           ssh-key: ${{ secrets.DEPLOY_REPO_SSH_KEY }}

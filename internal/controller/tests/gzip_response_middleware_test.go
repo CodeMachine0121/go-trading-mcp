@@ -8,9 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/controller"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/controller"
 )
 
 func TestCompressGzipCompressesJsonWhenClientAcceptsGzip(t *testing.T) {

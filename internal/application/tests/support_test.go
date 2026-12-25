@@ -4,12 +4,13 @@ import (
 	"encoding/json"
 	"testing"
 
+	"go.uber.org/mock/gomock"
+
 	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/interface/mocks"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/service"
-	"go.uber.org/mock/gomock"
 )
 
 const jamesAccessToken = "james-token"

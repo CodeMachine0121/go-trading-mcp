@@ -3,13 +3,14 @@ package main
 import (
 	"net/http"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/controller"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/service"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/clock"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/persistence"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {

@@ -12,12 +12,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
 // everyAbilityTheTradingServiceOffers is this connector's promise written down.
@@ -399,7 +400,8 @@ func TestWritingAStrategyBotSaysHowToSizeAPosition(t *testing.T) {
 			// travels as opaque JSON, so the example is copied verbatim for spot bots
 			// too, and a spot bot sent a multiplier is refused. The key is only shown
 			// in the sentence addressed to contract bots.
-			shapeExample := positionPlan.Description[:strings.Index(positionPlan.Description, "capital 是整台機器人")]
+			shapeExample, _, hasMarker := strings.Cut(positionPlan.Description, "capital 是整台機器人")
+			require.True(t, hasMarker)
 			assert.NotContains(t, shapeExample, `"leverage"`)
 
 			// And the four figures named, so the assistant knows what to put in it.

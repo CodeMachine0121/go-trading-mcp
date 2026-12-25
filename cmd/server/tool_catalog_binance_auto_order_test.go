@@ -6,21 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-)
 
-var everyAbilityThatAnswersWithAStrategyBot = []string{
-	"trading_create_strategy_bot",
-	"trading_list_strategy_bots",
-	"trading_get_strategy_bot",
-	"trading_update_strategy_bot",
-	"trading_start_strategy_bot",
-	"trading_stop_strategy_bot",
-	"trading_run_strategy_bot_now",
-}
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+)
 
 func TestEveryAbilityThatAnswersWithAStrategyBotSaysAutoOrderReallyTrades(t *testing.T) {
 	assert.Contains(t, serverInstructions(t), "**會真的在使用者的幣安帳戶上開倉與平倉**；現貨機器人不下單")

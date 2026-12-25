@@ -1,0 +1,22 @@
+package main
+
+import "indicator"
+
+// Calculate gets as many candles as n says, and fewer at the start.
+func Calculate(data []indicator.ContractKCandle) indicator.Signal {
+	if len(data) < indicator.LookbackCount("n") {
+		return indicator.Hold
+	}
+	total := 0.0
+	for _, kCandle := range data {
+		total += kCandle.Close
+	}
+	average := total / float64(len(data))
+	if data[len(data)-1].Close < average {
+		return indicator.Buy
+	}
+	if data[len(data)-1].Close > average {
+		return indicator.Sell
+	}
+	return indicator.Hold
+}

@@ -1,0 +1,542 @@
+{
+  "backendCommit": "4065d8e4134204f4dba7d909e0142aba7688d4b7",
+  "goarch": "arm64",
+  "answers": [
+    {
+      "file": "strategy_scripts.json",
+      "request": {
+        "method": "GET",
+        "route": "/strategy-scripts"
+      },
+      "status": 200
+    },
+    {
+      "file": "k_candle_series.json",
+      "request": {
+        "method": "GET",
+        "route": "/k-candles/series?symbol=ALPHAUSDT\u0026startTime=2026-01-01T00:00:00Z\u0026endTime=2026-01-15T23:59:00Z\u0026interval=1h"
+      },
+      "status": 200
+    },
+    {
+      "file": "contract_k_candle_series.json",
+      "request": {
+        "method": "GET",
+        "route": "/contract-k-candles/series?symbol=ALPHAUSDT\u0026startTime=2026-01-01T00:00:00Z\u0026endTime=2026-01-15T23:59:00Z\u0026interval=1h"
+      },
+      "status": 200
+    },
+    {
+      "file": "backtest_spot.json",
+      "submission": {
+        "method": "POST",
+        "route": "/backtests",
+        "body": {
+          "strategyScriptId": 1,
+          "symbol": "ALPHAUSDT",
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "initialCapital": "10000",
+          "positionSizingMode": "allIn",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1"
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/1?waitSeconds=45"
+      },
+      "status": 200
+    },
+    {
+      "file": "backtest_split.json",
+      "submission": {
+        "method": "POST",
+        "route": "/backtests",
+        "body": {
+          "strategyScriptId": 1,
+          "symbol": "ALPHAUSDT",
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "initialCapital": "10000",
+          "positionSizingMode": "allIn",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1",
+          "validationStartTime": "2026-01-29T00:00:00Z"
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/2?waitSeconds=45"
+      },
+      "status": 200
+    },
+    {
+      "file": "backtest_contract.json",
+      "submission": {
+        "method": "POST",
+        "route": "/contract-backtests",
+        "body": {
+          "strategyScriptId": 2,
+          "symbol": "ALPHAUSDT",
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "initialCapital": "10000",
+          "positionSizingMode": "allIn",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1",
+          "leverage": "3",
+          "slippagePercentage": "0.05",
+          "tradingMode": "longShort"
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/3?waitSeconds=45"
+      },
+      "status": 200
+    },
+    {
+      "file": "backtest_many_trades.json",
+      "submission": {
+        "method": "POST",
+        "route": "/backtests",
+        "body": {
+          "strategyScriptId": 4,
+          "symbol": "ALPHAUSDT",
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "initialCapital": "10000",
+          "positionSizingMode": "allIn",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1"
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/4?waitSeconds=45"
+      },
+      "status": 200
+    },
+    {
+      "file": "backtest_smart_dca.json",
+      "submission": {
+        "method": "POST",
+        "route": "/backtests",
+        "body": {
+          "strategyScriptId": 1,
+          "symbol": "ALPHAUSDT",
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1",
+          "executionMode": "dcaAccumulation",
+          "allowScaleIn": true,
+          "orderSizing": {
+            "mode": "fixedAmount",
+            "value": "500"
+          },
+          "recurringDeposit": {
+            "amount": "1000",
+            "interval": "monthly",
+            "depositDay": "firstTradingDay",
+            "forceDeployDaysBeforeEnd": 1
+          }
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/5?waitSeconds=45"
+      },
+      "status": 200
+    },
+    {
+      "file": "backtest_portfolio.json",
+      "submission": {
+        "method": "POST",
+        "route": "/backtests",
+        "body": {
+          "strategyScriptId": 1,
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "initialCapital": "10000",
+          "positionSizingMode": "allIn",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1",
+          "portfolio": {
+            "symbols": [
+              "ALPHAUSDT",
+              "BETAUSDT"
+            ],
+            "weights": [
+              "0.6",
+              "0.4"
+            ]
+          }
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/6?waitSeconds=45"
+      },
+      "status": 200
+    },
+    {
+      "file": "backtest_portfolio_smart_dca.json",
+      "submission": {
+        "method": "POST",
+        "route": "/backtests",
+        "body": {
+          "strategyScriptId": 1,
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1",
+          "executionMode": "dcaAccumulation",
+          "allowScaleIn": true,
+          "orderSizing": {
+            "mode": "fixedAmount",
+            "value": "500"
+          },
+          "recurringDeposit": {
+            "amount": "1000",
+            "interval": "monthly",
+            "depositDay": "firstTradingDay",
+            "forceDeployDaysBeforeEnd": 1
+          },
+          "portfolio": {
+            "symbols": [
+              "ALPHAUSDT",
+              "BETAUSDT"
+            ],
+            "weights": [
+              "0.6",
+              "0.4"
+            ]
+          }
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/7?waitSeconds=45"
+      },
+      "status": 200
+    },
+    {
+      "file": "backtest_failed.json",
+      "submission": {
+        "method": "POST",
+        "route": "/backtests",
+        "body": {
+          "strategyScriptId": 3,
+          "symbol": "ALPHAUSDT",
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "initialCapital": "10000",
+          "positionSizingMode": "allIn",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1"
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/8?waitSeconds=45"
+      },
+      "status": 200
+    },
+    {
+      "file": "sweep_one_axis.json",
+      "submission": {
+        "method": "POST",
+        "route": "/backtests",
+        "body": {
+          "strategyScriptId": 1,
+          "symbol": "ALPHAUSDT",
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "initialCapital": "10000",
+          "positionSizingMode": "allIn",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1",
+          "parameterSweep": {
+            "axes": [
+              {
+                "field": "strategyScriptParameter",
+                "strategyScriptParameterName": "n",
+                "from": "2",
+                "to": "6",
+                "step": "2"
+              }
+            ]
+          }
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/9?waitSeconds=45"
+      },
+      "status": 200
+    },
+    {
+      "file": "sweep_two_axes.json",
+      "submission": {
+        "method": "POST",
+        "route": "/backtests",
+        "body": {
+          "strategyScriptId": 1,
+          "symbol": "ALPHAUSDT",
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "initialCapital": "10000",
+          "positionSizingMode": "allIn",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1",
+          "parameterSweep": {
+            "axes": [
+              {
+                "field": "stopLossPercentage",
+                "values": [
+                  "2",
+                  "5"
+                ]
+              },
+              {
+                "field": "takeProfitPercentage",
+                "values": [
+                  "2",
+                  "3",
+                  "5"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/10?waitSeconds=45"
+      },
+      "status": 200
+    },
+    {
+      "file": "sweep_contract_split.json",
+      "submission": {
+        "method": "POST",
+        "route": "/contract-backtests",
+        "body": {
+          "strategyScriptId": 2,
+          "symbol": "ALPHAUSDT",
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "initialCapital": "10000",
+          "positionSizingMode": "allIn",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1",
+          "leverage": "3",
+          "slippagePercentage": "0.05",
+          "tradingMode": "longShort",
+          "validationStartTime": "2026-01-29T00:00:00Z",
+          "parameterSweep": {
+            "axes": [
+              {
+                "field": "leverage",
+                "values": [
+                  "1",
+                  "3"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/11?waitSeconds=45"
+      },
+      "status": 200
+    },
+    {
+      "file": "sweep_failed_cell.json",
+      "submission": {
+        "method": "POST",
+        "route": "/backtests",
+        "body": {
+          "strategyScriptId": 3,
+          "symbol": "ALPHAUSDT",
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "initialCapital": "10000",
+          "positionSizingMode": "allIn",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1",
+          "parameterSweep": {
+            "axes": [
+              {
+                "field": "strategyScriptParameter",
+                "strategyScriptParameterName": "n",
+                "values": [
+                  "2",
+                  "5"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/12?waitSeconds=45"
+      },
+      "status": 200
+    },
+    {
+      "file": "walk_forward.json",
+      "submission": {
+        "method": "POST",
+        "route": "/backtests",
+        "body": {
+          "strategyScriptId": 1,
+          "symbol": "ALPHAUSDT",
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "initialCapital": "10000",
+          "positionSizingMode": "allIn",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1",
+          "parameterSweep": {
+            "axes": [
+              {
+                "field": "strategyScriptParameter",
+                "strategyScriptParameterName": "n",
+                "values": [
+                  "3",
+                  "5"
+                ]
+              }
+            ]
+          },
+          "walkForwardValidation": {
+            "tuningStretchDays": 14,
+            "validationStretchDays": 7,
+            "selectionMetric": "totalReturnRate"
+          }
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/13?waitSeconds=45"
+      },
+      "status": 200
+    },
+    {
+      "file": "chart_drawings.json",
+      "request": {
+        "method": "GET",
+        "route": "/users/me/chart-drawings/spot/ALPHAUSDT"
+      },
+      "status": 200
+    },
+    {
+      "file": "strategy_bot.json",
+      "request": {
+        "method": "GET",
+        "route": "/strategy-bots/1"
+      },
+      "status": 200
+    },
+    {
+      "file": "strategy_bot_runs.json",
+      "request": {
+        "method": "GET",
+        "route": "/strategy-bots/1/runs"
+      },
+      "status": 200,
+      "note": "the runs were written to the database: a real one needs a market and an hour each"
+    },
+    {
+      "file": "symbol_screening_queued.json",
+      "submission": {
+        "method": "POST",
+        "route": "/symbol-screening-runs",
+        "body": {
+          "profileId": 1,
+          "symbols": "ALPHAUSDT, GAMMAUSDT, DELTAUSDT"
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/symbol-screening-runs/1"
+      },
+      "status": 200
+    },
+    {
+      "file": "symbol_screening_finished.json",
+      "request": {
+        "method": "GET",
+        "route": "/symbol-screening-runs/1"
+      },
+      "status": 200,
+      "note": "the verdicts were written to the database: a real screening needs the exchange and depends on the day"
+    },
+    {
+      "file": "backtest_queued.json",
+      "submission": {
+        "method": "POST",
+        "route": "/backtests",
+        "body": {
+          "strategyScriptId": 1,
+          "symbol": "ALPHAUSDT",
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "initialCapital": "10000",
+          "positionSizingMode": "allIn",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1"
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/14"
+      },
+      "status": 200
+    },
+    {
+      "file": "backtest_running.json",
+      "submission": {
+        "method": "POST",
+        "route": "/backtests",
+        "body": {
+          "strategyScriptId": 1,
+          "symbol": "ALPHAUSDT",
+          "startTime": "2026-01-01T00:00:00Z",
+          "endTime": "2026-02-10T23:59:00Z",
+          "aggregationInterval": "1h",
+          "initialCapital": "10000",
+          "positionSizingMode": "allIn",
+          "entryCostPercentage": "0.1",
+          "exitCostPercentage": "0.1"
+        }
+      },
+      "request": {
+        "method": "GET",
+        "route": "/backtest-runs/15"
+      },
+      "status": 200,
+      "note": "the progress was written to the database: a real one passes too fast to be read twice alike"
+    }
+  ]
+}

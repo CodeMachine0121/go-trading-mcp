@@ -6,10 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/persistence"
-	"github.com/stretchr/testify/assert"
 )
 
 var savedAt = time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
@@ -149,11 +150,12 @@ func TestConcurrentFindAndSaveAreRaceFree(t *testing.T) {
 			defer group.Done()
 			for step := range 200 {
 				token := "token-" + strconv.Itoa((id*31+step)%100)
-				if step%3 == 0 {
+				switch step % 3 {
+				case 0:
 					repository.Save(token, aLiveVerdict(), savedAt)
-				} else if step%3 == 1 {
+				case 1:
 					repository.Save(token, inactiveVerdict, savedAt)
-				} else {
+				default:
 					_, _ = repository.Find(token, savedAt.Add(5*time.Second))
 				}
 			}

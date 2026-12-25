@@ -7,10 +7,11 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 type ConnectorAuthorizationController struct {

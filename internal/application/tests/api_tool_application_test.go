@@ -6,12 +6,13 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
 func (connector *connector) call(toolName string, accessToken string) dto.ToolResultDto {
@@ -125,4 +126,16 @@ func TestListingAbilitiesDescribesEveryOneOfThem(t *testing.T) {
 	assert.Equal(t,
 		map[string]bool{"trading_list_strategy_scripts": true, "trading_health": true},
 		describedNames)
+}
+
+func TestAnAbilityDeclaredTwiceStopsTheConnectorFromStarting(t *testing.T) {
+	assert.PanicsWithValue(t, `api tool "trading_health" is declared twice`, func() {
+		newConnector(t, checkHealth(), listStrategyScripts(), checkHealth())
+	})
+}
+
+func TestAbilitiesOfDifferentNamesAreAllOffered(t *testing.T) {
+	assert.NotPanics(t, func() {
+		assert.Len(t, newConnector(t, checkHealth(), listStrategyScripts()).apiTools.ListApiTools(), 2)
+	})
 }

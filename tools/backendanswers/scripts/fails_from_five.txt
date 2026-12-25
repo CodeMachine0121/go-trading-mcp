@@ -1,0 +1,11 @@
+package main
+
+import "indicator"
+
+func Calculate(data []indicator.KCandle) indicator.Signal {
+	prices := []float64{1, 2, 3, 4, 5}
+	if data[len(data)-1].Close > 110+prices[indicator.LookbackCount("n")] {
+		return indicator.Sell
+	}
+	return indicator.Buy
+}

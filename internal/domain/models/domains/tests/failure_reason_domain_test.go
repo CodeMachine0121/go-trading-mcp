@@ -7,9 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestEachWayOfFailingAsksTheReaderForSomethingDifferent(t *testing.T) {
