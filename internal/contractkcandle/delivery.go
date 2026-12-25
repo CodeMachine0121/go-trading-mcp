@@ -155,8 +155,12 @@ type Deps struct {
 	CondenseKCandleSeries func(content string) string
 }
 
-// Register offers the tools of the K candles of perpetual contracts on the server.
+// Register offers the tools of the K candles of perpetual contracts on the server. It panics without the rule for a long
+// series: the tool would hand on every candle, and nobody would be told.
 func Register(server *mcp.Server, deps Deps) {
+	if deps.CondenseKCandleSeries == nil {
+		panic("contractkcandle: Deps.CondenseKCandleSeries is missing")
+	}
 	seriesTool := kCandleSeriesTool
 	seriesTool.Condense = deps.CondenseKCandleSeries
 
