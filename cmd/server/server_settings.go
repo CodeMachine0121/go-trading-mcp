@@ -20,10 +20,10 @@ const resourceMetadataPath = "/.well-known/oauth-protected-resource"
 type serverSettings struct {
 	ServerBindAddress            string
 	ServerPort                   string
-	McpPath                      string
-	PublicBaseUrl                string
-	TradingServiceBaseUrl        string
-	TradingServicePublicUrl      string
+	MCPPath                      string
+	PublicBaseURL                string
+	TradingServiceBaseURL        string
+	TradingServicePublicURL      string
 	TradingServiceRequestTimeout time.Duration
 	// TradingServiceLongRequestTimeout covers the long synchronous abilities (indicator
 	// calculation, run-a-bot-now, watchlist adds, manual backfills); it must outlast the
@@ -39,10 +39,10 @@ func newServerSettings() serverSettings {
 	return serverSettings{
 		ServerBindAddress:     textWithDefault("SERVER_BIND_ADDRESS", "127.0.0.1"),
 		ServerPort:            textWithDefault("SERVER_PORT", "8090"),
-		McpPath:               textWithDefault("MCP_PATH", "/mcp"),
-		PublicBaseUrl:         strings.TrimSuffix(textWithDefault("PUBLIC_BASE_URL", "http://localhost:8090"), "/"),
-		TradingServiceBaseUrl: textWithDefault("TRADING_SERVICE_BASE_URL", "http://localhost:8080"),
-		TradingServicePublicUrl: strings.TrimSuffix(
+		MCPPath:               textWithDefault("MCP_PATH", "/mcp"),
+		PublicBaseURL:         strings.TrimSuffix(textWithDefault("PUBLIC_BASE_URL", "http://localhost:8090"), "/"),
+		TradingServiceBaseURL: textWithDefault("TRADING_SERVICE_BASE_URL", "http://localhost:8080"),
+		TradingServicePublicURL: strings.TrimSuffix(
 			textWithDefault("TRADING_SERVICE_PUBLIC_URL", "http://localhost:8080"), "/"),
 		TradingServiceRequestTimeout: time.Duration(
 			wholeNumberWithDefault("TRADING_SERVICE_REQUEST_TIMEOUT_SECONDS", 30)) * time.Second,
@@ -56,12 +56,12 @@ func newServerSettings() serverSettings {
 }
 
 // Configured rather than derived: Traefik rewrites the scheme.
-func (settings serverSettings) ProtectedResourceUrl() string {
-	return settings.PublicBaseUrl + settings.McpPath
+func (settings serverSettings) ProtectedResourceURL() string {
+	return settings.PublicBaseURL + settings.MCPPath
 }
 
-func (settings serverSettings) ResourceMetadataUrl() string {
-	return settings.PublicBaseUrl + resourceMetadataPath + settings.McpPath
+func (settings serverSettings) ResourceMetadataURL() string {
+	return settings.PublicBaseURL + resourceMetadataPath + settings.MCPPath
 }
 
 // WaitLimits is how long each tier of the slow tools waits.

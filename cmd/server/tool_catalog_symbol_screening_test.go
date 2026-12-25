@@ -92,9 +92,9 @@ func TestSubmittingAScreeningSendsThePastedListUntouched(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			pastedJson, _ := json.Marshal(testCase.pasted)
+			pastedJSON, _ := json.Marshal(testCase.pasted)
 
-			request, buildError := requestOf(t, "trading_submit_symbol_screening_run", filledInArguments(map[string]string{"profileId": `4`, "symbols": string(pastedJson)}))
+			request, buildError := requestOf(t, "trading_submit_symbol_screening_run", filledInArguments(map[string]string{"profileId": `4`, "symbols": string(pastedJSON)}))
 
 			require.NoError(t, buildError)
 			sent := map[string]json.RawMessage{}

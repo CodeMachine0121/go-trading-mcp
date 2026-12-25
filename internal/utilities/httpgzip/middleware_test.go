@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCompressGzipCompressesJsonWhenClientAcceptsGzip(t *testing.T) {
+func TestCompressGzipCompressesJSONWhenClientAcceptsGzip(t *testing.T) {
 	payload := `{"result":"` + strings.Repeat("trading_payload_", 100) + `"}`
 	testCases := []struct {
 		name           string

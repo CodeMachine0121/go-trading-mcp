@@ -16,22 +16,22 @@ import (
 // Handler guards the way in and says where an authorization can be obtained.
 type Handler struct {
 	useCase                *ConnectorAuthorizationUseCase
-	protectedResourceUrl   string
-	resourceMetadataUrl    string
-	authorizationServerUrl string
+	protectedResourceURL   string
+	resourceMetadataURL    string
+	authorizationServerURL string
 }
 
 func NewHandler(
 	useCase *ConnectorAuthorizationUseCase,
-	protectedResourceUrl string,
-	resourceMetadataUrl string,
-	authorizationServerUrl string,
+	protectedResourceURL string,
+	resourceMetadataURL string,
+	authorizationServerURL string,
 ) *Handler {
 	return &Handler{
 		useCase:                useCase,
-		protectedResourceUrl:   protectedResourceUrl,
-		resourceMetadataUrl:    resourceMetadataUrl,
-		authorizationServerUrl: authorizationServerUrl,
+		protectedResourceURL:   protectedResourceURL,
+		resourceMetadataURL:    resourceMetadataURL,
+		authorizationServerURL: authorizationServerURL,
 	}
 }
 
@@ -45,8 +45,8 @@ type Deps struct {
 // Register serves the metadata that tells a client where to obtain an authorization.
 func Register(mux *http.ServeMux, deps Deps) {
 	metadataHandler := auth.ProtectedResourceMetadataHandler(&oauthex.ProtectedResourceMetadata{
-		Resource:               deps.Handler.protectedResourceUrl,
-		AuthorizationServers:   []string{deps.Handler.authorizationServerUrl},
+		Resource:               deps.Handler.protectedResourceURL,
+		AuthorizationServers:   []string{deps.Handler.authorizationServerURL},
 		BearerMethodsSupported: []string{"header"},
 	})
 	for _, path := range deps.MetadataPaths {
@@ -74,6 +74,6 @@ func (h *Handler) Guard(next http.Handler) http.Handler {
 	}
 
 	return auth.RequireBearerToken(verify, &auth.RequireBearerTokenOptions{
-		ResourceMetadataURL: h.resourceMetadataUrl,
+		ResourceMetadataURL: h.resourceMetadataURL,
 	})(next)
 }

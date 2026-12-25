@@ -12,16 +12,16 @@ import (
 )
 
 const (
-	aSmartDcaReportReply = `{"id":44,"status":"succeeded","executionMode":"dcaAccumulation","result":{"summary":{"initialCapital":"0","totalReturnRate":0.1425,"winRate":null},` +
+	aSmartDCAReportReply = `{"id":44,"status":"succeeded","executionMode":"dcaAccumulation","result":{"summary":{"initialCapital":"0","totalReturnRate":0.1425,"winRate":null},` +
 		`"closedTrades":[],"totalDepositedCapital":"120000","twr":0.1425,"xirr":0.168,"monthlyWinRate":0.75,` +
 		`"dcaBaselineComparison":{"baselineAvgEntryPrice":"102.35","strategyAvgEntryPrice":"100.28","costReductionPct":0.0202,"excessShares":"12.345678901234567891"},` +
 		`"monthlyStats":[{"month":"2025-01","deposited":"10000","deployed":"10000","avgEntryPrice":"99.5","monthEndEquity":"10100","monthlyReturnPct":0.01}],` +
 		`"deposits":[{"symbol":"0050","amount":"10000"}],"orders":[{"symbol":"0050","reason":"signal"}]}}`
-	aSmartDcaWithoutXirrReply = `{"id":45,"status":"succeeded","result":{"summary":{"totalReturnRate":0},"twr":0,"xirr":null,"monthlyWinRate":null}}`
+	aSmartDCAWithoutXIRRReply = `{"id":45,"status":"succeeded","result":{"summary":{"totalReturnRate":0},"twr":0,"xirr":null,"monthlyWinRate":null}}`
 	aPortfolioReportReply     = `{"id":46,"status":"succeeded","symbol":"0050,2330,2454","result":{"summary":{"totalReturnRate":0.1},"totalTradeCount":42,` +
 		`"portfolio":{"symbols":["0050","2330","2454"],"weights":["0.5","0.3","0.2"]},"correlationMatrix":[[1,0.8123456789012345,null],[0.8123456789012345,1,0.1],[null,0.1,1]],` +
 		`"symbolResults":[{"symbol":"0050","weight":"0.5","summary":{"totalReturnRate":0.2}}]}}`
-	aPortfolioSmartDcaReply = `{"id":47,"status":"succeeded","result":{"summary":{"totalReturnRate":0.1},"twr":0.1,"xirr":0.12,"dcaBaselineComparison":null,` +
+	aPortfolioSmartDCAReply = `{"id":47,"status":"succeeded","result":{"summary":{"totalReturnRate":0.1},"twr":0.1,"xirr":0.12,"dcaBaselineComparison":null,` +
 		`"symbolResults":[{"symbol":"0050","weight":"1","summary":{},"dcaBaselineComparison":{"costReductionPct":0.02}}]}}`
 )
 
@@ -33,7 +33,7 @@ var spotBacktestPaths = map[string]string{
 	"trading_backtest_trading_strategy": "/trading-strategies/11/backtests",
 }
 
-func smartDcaSettings() map[string]json.RawMessage {
+func smartDCASettings() map[string]json.RawMessage {
 	return map[string]json.RawMessage{
 		"executionMode":    json.RawMessage(`"dcaAccumulation"`),
 		"recurringDeposit": json.RawMessage(`{"amount":"10000","interval":"monthly","forceDeployDaysBeforeEnd":2}`),
@@ -59,10 +59,10 @@ func TestTheSpotBacktestsSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 		settings []map[string]json.RawMessage
 	}{
 		{"an ordinary backtest", []map[string]json.RawMessage{oneSymbol, startingCapital}},
-		{"a Smart DCA leaving scale-in and fill timing unsaid", []map[string]json.RawMessage{oneSymbol, smartDcaSettings()}},
-		{"a Smart DCA that does not scale in", []map[string]json.RawMessage{oneSymbol, smartDcaSettings(), {"allowScaleIn": json.RawMessage(`false`)}}},
+		{"a Smart DCA leaving scale-in and fill timing unsaid", []map[string]json.RawMessage{oneSymbol, smartDCASettings()}},
+		{"a Smart DCA that does not scale in", []map[string]json.RawMessage{oneSymbol, smartDCASettings(), {"allowScaleIn": json.RawMessage(`false`)}}},
 		{"a portfolio without a single symbol", []map[string]json.RawMessage{startingCapital, portfolioSettings()}},
-		{"a portfolio of Smart DCA", []map[string]json.RawMessage{portfolioSettings(), smartDcaSettings()}},
+		{"a portfolio of Smart DCA", []map[string]json.RawMessage{portfolioSettings(), smartDCASettings()}},
 		{"nothing to trade, for the trading service to refuse", nil},
 	}
 
@@ -88,7 +88,7 @@ func TestTheSpotBacktestsSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 	}
 }
 
-func TestOnlyTheSpotBacktestsOfferSmartDcaAndPortfolios(t *testing.T) {
+func TestOnlyTheSpotBacktestsOfferSmartDCAAndPortfolios(t *testing.T) {
 	expectedKinds := map[string]apitool.ToolParameterKind{
 		"executionMode":    apitool.ToolParameterKindString,
 		"recurringDeposit": apitool.ToolParameterKindObject,
@@ -130,7 +130,7 @@ func TestAContractBacktestWithoutStartingCapitalIsHeldBack(t *testing.T) {
 	}
 }
 
-func TestLookingAtABacktestRunTeachesSubmittingASmartDcaAndAPortfolio(t *testing.T) {
+func TestLookingAtABacktestRunTeachesSubmittingASmartDCAAndAPortfolio(t *testing.T) {
 	guide := toolNamed(t, "trading_get_backtest_run").Description
 	for _, taught := range []string{
 		"executionMode 給 dcaAccumulation", "**只買不賣**", "只限現貨",
@@ -153,7 +153,7 @@ func TestLookingAtABacktestRunTeachesSubmittingASmartDcaAndAPortfolio(t *testing
 	}
 }
 
-func TestListingBacktestRunsTellsASmartDcaAndAPortfolioApart(t *testing.T) {
+func TestListingBacktestRunsTellsASmartDCAAndAPortfolioApart(t *testing.T) {
 	description := toolNamed(t, "trading_list_backtest_runs").Description
 	assert.Contains(t, description, "executionMode 為 dcaAccumulation 的是定期定額累積")
 	assert.Contains(t, description, "投資組合的 symbol 是各標的以逗號相連")
@@ -163,16 +163,16 @@ func TestListingBacktestRunsTellsASmartDcaAndAPortfolioApart(t *testing.T) {
 	assert.Equal(t, rows, relayedBy(t, "trading_list_backtest_runs", apitool.TradingServiceSucceeded, rows))
 }
 
-func TestAFinishedSmartDcaOrPortfolioKeepsEveryFigureAndGainsItsGuide(t *testing.T) {
+func TestAFinishedSmartDCAOrPortfolioKeepsEveryFigureAndGainsItsGuide(t *testing.T) {
 	testCases := []struct {
 		name   string
 		reply  string
 		guides []string
 	}{
-		{"a Smart DCA", aSmartDcaReportReply, []string{"先講 twr、xirr 與 dcaBaselineComparison", "不要拿 finalEquity 除以 totalDepositedCapital"}},
-		{"a Smart DCA without a money-weighted return", aSmartDcaWithoutXirrReply, []string{"null 是算不出來，不是 0"}},
+		{"a Smart DCA", aSmartDCAReportReply, []string{"先講 twr、xirr 與 dcaBaselineComparison", "不要拿 finalEquity 除以 totalDepositedCapital"}},
+		{"a Smart DCA without a money-weighted return", aSmartDCAWithoutXIRRReply, []string{"null 是算不出來，不是 0"}},
 		{"a portfolio", aPortfolioReportReply, []string{"先看 excessReturn", "照 portfolio.symbols 的順序"}},
-		{"a portfolio of Smart DCA", aPortfolioSmartDcaReply, []string{"請逐標的讀 symbolResults"}},
+		{"a portfolio of Smart DCA", aPortfolioSmartDCAReply, []string{"請逐標的讀 symbolResults"}},
 	}
 
 	for _, testCase := range testCases {
@@ -202,7 +202,7 @@ func finishedRunFields(t *testing.T, reply string) map[string]json.RawMessage {
 	return detail.Result
 }
 
-func TestASmartDcaThatIsNotFinishedOrOnlySubmittedIsHandedOnUntouched(t *testing.T) {
+func TestASmartDCAThatIsNotFinishedOrOnlySubmittedIsHandedOnUntouched(t *testing.T) {
 	for _, status := range []string{"queued", "running"} {
 		reply := `{"id":44,"status":"` + status + `","progressPercent":40,"executionMode":"dcaAccumulation","result":null}`
 		assert.Equal(t, reply, relayedBy(t, "trading_get_backtest_run", apitool.TradingServiceSucceeded, reply))
@@ -213,7 +213,7 @@ func TestASmartDcaThatIsNotFinishedOrOnlySubmittedIsHandedOnUntouched(t *testing
 	}
 }
 
-func TestARefusedSmartDcaOrPortfolioReachesTheAssistantWordForWord(t *testing.T) {
+func TestARefusedSmartDCAOrPortfolioReachesTheAssistantWordForWord(t *testing.T) {
 	refusals := []string{
 		`{"message":"權重加起來要等於 1，這次是 0.9","field":"portfolio.weights"}`,
 		`{"message":"期末強制買進的天數不得為負——不要強制買進請填 0","field":"recurringDeposit.forceDeployDaysBeforeEnd"}`,

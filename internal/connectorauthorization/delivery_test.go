@@ -19,9 +19,9 @@ import (
 )
 
 const (
-	protectedResourceUrl   = "https://trading-mcp.example.com/mcp"
-	resourceMetadataUrl    = "https://trading-mcp.example.com/.well-known/oauth-protected-resource/mcp"
-	authorizationServerUrl = "https://trading-api.example.com"
+	protectedResourceURL   = "https://trading-mcp.example.com/mcp"
+	resourceMetadataURL    = "https://trading-mcp.example.com/.well-known/oauth-protected-resource/mcp"
+	authorizationServerURL = "https://trading-api.example.com"
 )
 
 func guardedConnector(t *testing.T, introspectionAnswers http.HandlerFunc) (*httptest.Server, *string) {
@@ -35,11 +35,11 @@ func guardedConnector(t *testing.T, introspectionAnswers http.HandlerFunc) (*htt
 			tradingservice.NewTradingServiceProxy(tradingServiceStandIn.URL, 5*time.Second),
 			memory.NewConnectorAuthorizationVerdictRepository(),
 			time.Now,
-			protectedResourceUrl,
+			protectedResourceURL,
 		),
-		protectedResourceUrl, resourceMetadataUrl, authorizationServerUrl)
+		protectedResourceURL, resourceMetadataURL, authorizationServerURL)
 
-	reachedUserId := ""
+	reachedUserID := ""
 	router := http.NewServeMux()
 	connectorauthorization.Register(router, connectorauthorization.Deps{
 		Handler:       connectorAuthorizationHandler,
@@ -47,14 +47,14 @@ func guardedConnector(t *testing.T, introspectionAnswers http.HandlerFunc) (*htt
 	})
 	router.Handle("/mcp", connectorAuthorizationHandler.Guard(http.HandlerFunc(
 		func(writer http.ResponseWriter, request *http.Request) {
-			reachedUserId = auth.TokenInfoFromContext(request.Context()).UserID
+			reachedUserID = auth.TokenInfoFromContext(request.Context()).UserID
 			writer.WriteHeader(http.StatusOK)
 		})))
 
 	connectorStandIn := httptest.NewServer(router)
 	t.Cleanup(connectorStandIn.Close)
 
-	return connectorStandIn, &reachedUserId
+	return connectorStandIn, &reachedUserID
 }
 
 func judging(body string) http.HandlerFunc {
@@ -74,10 +74,10 @@ func jsonNumber(value int64) string {
 	return string(encoded)
 }
 
-func callConnector(t *testing.T, connectorUrl string, authorization string) (int, http.Header, string) {
+func callConnector(t *testing.T, connectorURL string, authorization string) (int, http.Header, string) {
 	t.Helper()
 
-	request, _ := http.NewRequest(http.MethodPost, connectorUrl+"/mcp", nil)
+	request, _ := http.NewRequest(http.MethodPost, connectorURL+"/mcp", nil)
 	if authorization != "" {
 		request.Header.Set("Authorization", authorization)
 	}
@@ -97,22 +97,22 @@ func TestACallWithoutAValidConnectorAuthorizationIsTurnedAwayAndPointedAtTheMeta
 		authorization string
 		judgement     string
 	}{
-		{"沒有帶授權", "", liveJudgementFor(protectedResourceUrl)},
-		{"不是 Bearer", "Basic amFtZXM6c2VjcmV0", liveJudgementFor(protectedResourceUrl)},
+		{"沒有帶授權", "", liveJudgementFor(protectedResourceURL)},
+		{"不是 Bearer", "Basic amFtZXM6c2VjcmV0", liveJudgementFor(protectedResourceURL)},
 		{"交易服務判定失效", "Bearer stale", `{"active":false}`},
 		{"發給別的服務", "Bearer elsewhere", liveJudgementFor("https://elsewhere.example.com/mcp")},
 	}
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			connectorStandIn, reachedUserId := guardedConnector(t, judging(testCase.judgement))
+			connectorStandIn, reachedUserID := guardedConnector(t, judging(testCase.judgement))
 
 			status, header, _ := callConnector(t, connectorStandIn.URL, testCase.authorization)
 
 			assert.Equal(t, http.StatusUnauthorized, status)
-			assert.Equal(t, `Bearer resource_metadata="`+resourceMetadataUrl+`"`,
+			assert.Equal(t, `Bearer resource_metadata="`+resourceMetadataURL+`"`,
 				header.Get("WWW-Authenticate"))
-			assert.Empty(t, *reachedUserId)
+			assert.Empty(t, *reachedUserID)
 		})
 	}
 }
@@ -122,18 +122,18 @@ func TestAValidConnectorAuthorizationReachesTheConnectorAsItsUser(t *testing.T) 
 		name     string
 		audience string
 	}{
-		{"發給這個外掛", protectedResourceUrl},
-		{"只差結尾斜線", protectedResourceUrl + "/"},
+		{"發給這個外掛", protectedResourceURL},
+		{"只差結尾斜線", protectedResourceURL + "/"},
 	}
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			connectorStandIn, reachedUserId := guardedConnector(t, judging(liveJudgementFor(testCase.audience)))
+			connectorStandIn, reachedUserID := guardedConnector(t, judging(liveJudgementFor(testCase.audience)))
 
 			status, _, _ := callConnector(t, connectorStandIn.URL, "Bearer live")
 
 			assert.Equal(t, http.StatusOK, status)
-			assert.Equal(t, "42", *reachedUserId)
+			assert.Equal(t, "42", *reachedUserID)
 		})
 	}
 }
@@ -179,8 +179,8 @@ func TestTheMetadataSaysWhichResourceThisIsAndWhereToGetAnAuthorization(t *testi
 
 	assert.Equal(t, http.StatusOK, response.StatusCode)
 	assert.JSONEq(t, `{
-		"resource": "`+protectedResourceUrl+`",
-		"authorization_servers": ["`+authorizationServerUrl+`"],
+		"resource": "`+protectedResourceURL+`",
+		"authorization_servers": ["`+authorizationServerURL+`"],
 		"bearer_methods_supported": ["header"]}`, string(body))
 }
 
@@ -189,7 +189,7 @@ func TestATimedOutIntrospectionIsNotAnsweredAsARejectedAuthorizationOrUnreachabl
 	tradingServiceStandIn := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		tradingServiceHost.Store(request.Host)
 		time.Sleep(250 * time.Millisecond)
-		_, _ = writer.Write([]byte(liveJudgementFor(protectedResourceUrl)))
+		_, _ = writer.Write([]byte(liveJudgementFor(protectedResourceURL)))
 	}))
 	t.Cleanup(tradingServiceStandIn.Close)
 
@@ -198,9 +198,9 @@ func TestATimedOutIntrospectionIsNotAnsweredAsARejectedAuthorizationOrUnreachabl
 			tradingservice.NewTradingServiceProxy(tradingServiceStandIn.URL, 80*time.Millisecond),
 			memory.NewConnectorAuthorizationVerdictRepository(),
 			time.Now,
-			protectedResourceUrl,
+			protectedResourceURL,
 		),
-		protectedResourceUrl, resourceMetadataUrl, authorizationServerUrl)
+		protectedResourceURL, resourceMetadataURL, authorizationServerURL)
 
 	router := http.NewServeMux()
 	router.Handle("/mcp", connectorAuthorizationHandler.Guard(http.HandlerFunc(

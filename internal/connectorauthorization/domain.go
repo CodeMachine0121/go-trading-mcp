@@ -36,10 +36,10 @@ func (connectorAuthorizationDomain ConnectorAuthorizationDomain) IsActive() bool
 }
 
 func (connectorAuthorizationDomain ConnectorAuthorizationDomain) IsGrantedTo(
-	protectedResourceUrl string,
+	protectedResourceURL string,
 ) bool {
 	return connectorAuthorizationDomain.isActive &&
-		connectorAuthorizationDomain.audience == strings.TrimSuffix(protectedResourceUrl, "/")
+		connectorAuthorizationDomain.audience == strings.TrimSuffix(protectedResourceURL, "/")
 }
 
 func (connectorAuthorizationDomain ConnectorAuthorizationDomain) RememberedUntil(now time.Time) time.Time {

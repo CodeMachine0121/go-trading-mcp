@@ -13,7 +13,7 @@ import (
 func TestStrategyScriptListOmitsNonEmptyScriptsAndAddsMetadata(t *testing.T) {
 	scriptSource := "package main\n// <均線> & 訊號\nfunc Calculate() {}"
 	raw := `{"mine":[` +
-		`{"id":1,"name":"<均線> & 訊號","usage":"calculation","script":` + mustJsonQuote(t, scriptSource) + `,"parameters":[{"name":"期數","defaultValue":20.5}]},` +
+		`{"id":1,"name":"<均線> & 訊號","usage":"calculation","script":` + mustJSONQuote(t, scriptSource) + `,"parameters":[{"name":"期數","defaultValue":20.5}]},` +
 		`{"id":2,"name":"空腳本","script":""}` +
 		`],"adopted":[` +
 		`{"id":3,"name":"市集副本","usage":"chart"},` +
@@ -74,7 +74,7 @@ func TestStrategyScriptListHandsBackUntouchedWhenNothingToOmitOrUnrecognized(t *
 	}
 }
 
-func mustJsonQuote(t *testing.T, text string) string {
+func mustJSONQuote(t *testing.T, text string) string {
 	t.Helper()
 
 	encoded, encodeError := json.Marshal(text)

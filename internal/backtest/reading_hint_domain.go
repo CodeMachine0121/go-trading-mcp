@@ -17,7 +17,7 @@ const (
 	contractBacktestReadingHint = "\n" +
 		"合約必看 liquidationExitCount、totalFundingFee（負為淨收入）、longTradeCount／longWinRate、shortTradeCount／shortWinRate 與 blockedOpeningCount（被交易規格擋下的開倉）。conflictedCandleCount 是買賣條件同時成立的格數。成本照名目收；同一格先算資金費率，再算止損與強平（離進場價近的先到），最後止盈與收盤信號。maintenanceMarginBasis 說明維持保證金的來源與時間。"
 
-	smartDcaReadingHint = "**回覆先講 twr、xirr 與 dcaBaselineComparison**。twr 是扣掉入金影響的報酬率（summary.totalReturnRate 等於它），xirr 是把每筆入金的日期算進去的年化報酬率。**入金不是獲利，不要拿 finalEquity 除以 totalDepositedCapital**。這些比率都是小數，0.02 即 2%；**null 是算不出來，不是 0**。\n" +
+	smartDCAReadingHint = "**回覆先講 twr、xirr 與 dcaBaselineComparison**。twr 是扣掉入金影響的報酬率（summary.totalReturnRate 等於它），xirr 是把每筆入金的日期算進去的年化報酬率。**入金不是獲利，不要拿 finalEquity 除以 totalDepositedCapital**。這些比率都是小數，0.02 即 2%；**null 是算不出來，不是 0**。\n" +
 		"dcaBaselineComparison 拿「每期第一個交易日就全額買進」來比：costReductionPct 是平均成本便宜多少（負數即較貴），excessShares 是多買到幾股（負數即較少）。excessReturn 是 twr 減買進持有的報酬率。\n" +
 		"monthlyStats 只列完整的月份，monthlyWinRate 是其中報酬為正的比例。只買不賣，所以 closedTrades 是空的、winRate 是 null；買進明細在 orders，reason 為 forceDeployAtPeriodEnd 的是期末強制買進。每週入金時 currentMonthRemainingBudget 是當週的預算。"
 
@@ -25,8 +25,8 @@ const (
 	portfolioReadingHint = "\n" +
 		"投資組合的 summary 與 equityCurve 是全部標的合計，買進持有也照權重合計；各標的成績在 symbolResults，totalTradeCount 是全部標的的開倉或買進次數。correlationMatrix 的列與欄照 portfolio.symbols 的順序，越接近 1 越同漲同跌，null 是算不出來。"
 
-	// portfolioSmartDcaReadingHint is for what only a portfolio of Smart DCA leaves empty.
-	portfolioSmartDcaReadingHint = "\n" +
+	// portfolioSmartDCAReadingHint is for what only a portfolio of Smart DCA leaves empty.
+	portfolioSmartDCAReadingHint = "\n" +
 		"合計的 dcaBaselineComparison 一定是 null，因為不同標的的股數不能相加：請逐標的讀 symbolResults 裡的那一份。"
 
 	adjustedPriceReadingHint = "\n" +
@@ -66,16 +66,16 @@ func (backtestReadingHintDomain BacktestReadingHintDomain) Hint() (string, bool)
 		return "", false
 	}
 
-	isSmartDca, isPortfolio := result.TimeWeightedReturn != nil, result.SymbolResults != nil
+	isSmartDCA, isPortfolio := result.TimeWeightedReturn != nil, result.SymbolResults != nil
 	switch {
 	case result.WindowCount != nil:
 		return walkForwardValidationReadingHint, true
 	case result.Segments != nil:
 		return parameterSweepReadingHint, true
-	case isSmartDca && isPortfolio:
-		return smartDcaReadingHint + portfolioReadingHint + portfolioSmartDcaReadingHint + adjustedPriceReadingHint, true
-	case isSmartDca:
-		return smartDcaReadingHint + adjustedPriceReadingHint, true
+	case isSmartDCA && isPortfolio:
+		return smartDCAReadingHint + portfolioReadingHint + portfolioSmartDCAReadingHint + adjustedPriceReadingHint, true
+	case isSmartDCA:
+		return smartDCAReadingHint + adjustedPriceReadingHint, true
 	case isPortfolio:
 		return ordinaryBacktestReadingHint + portfolioReadingHint + adjustedPriceReadingHint, true
 	case result.Summary == nil:

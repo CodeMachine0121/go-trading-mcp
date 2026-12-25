@@ -33,11 +33,11 @@ const answerSizeCeiling = 16 << 20
 // or runaway response stream tie up memory or bandwidth.
 const bodyDrainCeiling = 64 << 10
 
-// methodsPerVerbs is the one place an ask becomes an HTTP method.
+// methodsByVerb is the one place an ask becomes an HTTP method.
 //
 // One place, so that the domain never has to hold an HTTP word, and so that moving to
 // a trading service that speaks something else is a change here and nowhere else.
-var methodsPerVerbs = map[apitool.RequestVerb]string{
+var methodsByVerb = map[apitool.RequestVerb]string{
 	apitool.RequestVerbRead:    http.MethodGet,
 	apitool.RequestVerbSubmit:  http.MethodPost,
 	apitool.RequestVerbReplace: http.MethodPut,
@@ -56,19 +56,19 @@ var methodsPerVerbs = map[apitool.RequestVerb]string{
 // usual wait for most abilities, and a longer one for those the request says take
 // longer. A single client-wide timeout would cut every backtest off at the usual wait.
 type TradingServiceProxy struct {
-	baseUrl        string
+	baseURL        string
 	httpClient     *http.Client
 	requestTimeout time.Duration
 }
 
-func NewTradingServiceProxy(baseUrl string, requestTimeout time.Duration) *TradingServiceProxy {
+func NewTradingServiceProxy(baseURL string, requestTimeout time.Duration) *TradingServiceProxy {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.MaxIdleConns = 100
 	transport.MaxIdleConnsPerHost = 64
 	transport.IdleConnTimeout = 90 * time.Second
 
 	return &TradingServiceProxy{
-		baseUrl:        strings.TrimSuffix(baseUrl, "/"),
+		baseURL:        strings.TrimSuffix(baseURL, "/"),
 		httpClient:     &http.Client{Transport: transport},
 		requestTimeout: requestTimeout,
 	}
@@ -81,7 +81,7 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 	accessToken string,
 ) (apitool.TradingServiceResponseVo, error) {
 	question := questionVo{
-		method: methodsPerVerbs[request.Verb], path: request.Path, query: request.Query,
+		method: methodsByVerb[request.Verb], path: request.Path, query: request.Query,
 		body: request.Body, contentType: "application/json", accepting: "application/json", accessToken: accessToken,
 	}
 
@@ -169,7 +169,7 @@ func (tradingServiceProxy *TradingServiceProxy) ask(ctx context.Context, questio
 	for name, value := range question.query {
 		query.Set(name, value)
 	}
-	address := tradingServiceProxy.baseUrl + question.path
+	address := tradingServiceProxy.baseURL + question.path
 	if len(query) > 0 {
 		address += "?" + query.Encode()
 	}

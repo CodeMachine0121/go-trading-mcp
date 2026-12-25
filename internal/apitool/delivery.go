@@ -47,12 +47,12 @@ func (h *Handler) Register(server *mcp.Server, apiTools ...ApiToolVo) {
 
 	for _, apiTool := range apiTools {
 		h.apiToolUseCase.Declare(apiTool)
-		server.AddTool(apiTool.ToMcpTool(), call)
+		server.AddTool(apiTool.ToMCPTool(), call)
 	}
 }
 
-// ToMcpTool is the tool as the assistant is shown it: its name, what it is for, and the form to fill in.
-func (apiToolVo ApiToolVo) ToMcpTool() *mcp.Tool {
+// ToMCPTool is the tool as the assistant is shown it: its name, what it is for, and the form to fill in.
+func (apiToolVo ApiToolVo) ToMCPTool() *mcp.Tool {
 	schema := inputSchemaDto{
 		Properties: make(map[string]inputPropertyDto, len(apiToolVo.Parameters)),
 		Required:   make([]string, 0, len(apiToolVo.Parameters)),

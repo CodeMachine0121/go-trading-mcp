@@ -8,14 +8,14 @@ import (
 // ConnectorAuthorizationUseCase says whether an authorization was granted to this connector.
 type ConnectorAuthorizationUseCase struct {
 	verdictInspections   *verdictInspections
-	protectedResourceUrl string
+	protectedResourceURL string
 }
 
 func NewConnectorAuthorizationUseCase(
 	connectorAuthorizationProxy IConnectorAuthorizationProxy,
 	connectorAuthorizationVerdictRepository IConnectorAuthorizationVerdictRepository,
 	now func() time.Time,
-	protectedResourceUrl string,
+	protectedResourceURL string,
 ) *ConnectorAuthorizationUseCase {
 	return &ConnectorAuthorizationUseCase{
 		verdictInspections: &verdictInspections{
@@ -23,7 +23,7 @@ func NewConnectorAuthorizationUseCase(
 			connectorAuthorizationVerdictRepository: connectorAuthorizationVerdictRepository,
 			now:                                     now,
 		},
-		protectedResourceUrl: protectedResourceUrl,
+		protectedResourceURL: protectedResourceURL,
 	}
 }
 
@@ -38,7 +38,7 @@ func (connectorAuthorizationUseCase *ConnectorAuthorizationUseCase) VerifyConnec
 		return ConnectorAuthorizationDto{}, inspectionError
 	}
 
-	if !verdict.IsGrantedTo(connectorAuthorizationUseCase.protectedResourceUrl) {
+	if !verdict.IsGrantedTo(connectorAuthorizationUseCase.protectedResourceURL) {
 		return ConnectorAuthorizationDto{}, ErrConnectorAuthorizationRejected
 	}
 

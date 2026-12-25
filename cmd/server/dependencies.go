@@ -38,17 +38,17 @@ import (
 // bounded per request by the proxy's own wait limits, not by the listener.
 func newConnector(settings serverSettings) *http.Server {
 	tradingServiceProxy := tradingservice.NewTradingServiceProxy(
-		settings.TradingServiceBaseUrl, settings.TradingServiceRequestTimeout)
+		settings.TradingServiceBaseURL, settings.TradingServiceRequestTimeout)
 	connectorAuthorizationHandler := connectorauthorization.NewHandler(
 		connectorauthorization.NewConnectorAuthorizationUseCase(
 			tradingServiceProxy,
 			memory.NewConnectorAuthorizationVerdictRepository(),
 			time.Now,
-			settings.ProtectedResourceUrl(),
+			settings.ProtectedResourceURL(),
 		),
-		settings.ProtectedResourceUrl(),
-		settings.ResourceMetadataUrl(),
-		settings.TradingServicePublicUrl,
+		settings.ProtectedResourceURL(),
+		settings.ResourceMetadataURL(),
+		settings.TradingServicePublicURL,
 	)
 
 	server := mcp.NewServer(&mcp.Implementation{
@@ -63,7 +63,7 @@ func newConnector(settings serverSettings) *http.Server {
 		apitool.NewHandler(apitool.NewApiToolUseCase(tradingServiceProxy, settings.WaitLimits())),
 		connectorauthorization.Deps{
 			Handler:       connectorAuthorizationHandler,
-			MetadataPaths: []string{resourceMetadataPath, resourceMetadataPath + settings.McpPath},
+			MetadataPaths: []string{resourceMetadataPath, resourceMetadataPath + settings.MCPPath},
 		})
 
 	// Stateless: every call carries its own bearer, so any replica can answer any call.
@@ -78,7 +78,7 @@ func newConnector(settings serverSettings) *http.Server {
 			JSONResponse:                 true,
 			PropagateRequestCancellation: true,
 		})
-	mux.Handle(settings.McpPath,
+	mux.Handle(settings.MCPPath,
 		connectorAuthorizationHandler.Guard(httpgzip.CompressGzip(mcpHandler)))
 
 	return &http.Server{

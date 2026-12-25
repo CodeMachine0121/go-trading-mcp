@@ -81,25 +81,25 @@ func TestRecordedAnswers_ShowWhatTheyAreRecordedFor(t *testing.T) {
 func TestRecordedAnswers_FieldsThatTellTheKindsApart(t *testing.T) {
 	tests := []struct {
 		file             string
-		hasTwr           bool
+		hasTWR           bool
 		hasSymbolResults bool
 		hasLiquidations  bool
 	}{
 		{file: "backtest_spot.json"},
 		{file: "backtest_split.json"},
 		{file: "backtest_contract.json", hasLiquidations: true},
-		{file: "backtest_smart_dca.json", hasTwr: true},
+		{file: "backtest_smart_dca.json", hasTWR: true},
 		{file: "backtest_portfolio.json", hasSymbolResults: true},
-		{file: "backtest_portfolio_smart_dca.json", hasTwr: true, hasSymbolResults: true},
+		{file: "backtest_portfolio_smart_dca.json", hasTWR: true, hasSymbolResults: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.file, func(t *testing.T) {
 			result := rawFields(t, rawFields(t, readTestdata(t, path.Join(recordedFolder, tt.file)))["result"])
-			_, hasTwr := result["twr"]
+			_, hasTWR := result["twr"]
 			_, hasSymbolResults := result["symbolResults"]
 			_, hasLiquidations := rawFields(t, result["summary"])["liquidationExitCount"]
 
-			assert.Equal(t, tt.hasTwr, hasTwr, "twr")
+			assert.Equal(t, tt.hasTWR, hasTWR, "twr")
 			assert.Equal(t, tt.hasSymbolResults, hasSymbolResults, "symbolResults")
 			assert.Equal(t, tt.hasLiquidations, hasLiquidations, "summary.liquidationExitCount")
 		})

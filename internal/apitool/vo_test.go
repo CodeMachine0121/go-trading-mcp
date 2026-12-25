@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestToMcpToolTellsTheAssistantEverythingItHasToKnowToChoose(t *testing.T) {
+func TestToMCPToolTellsTheAssistantEverythingItHasToKnowToChoose(t *testing.T) {
 	testCases := []struct {
 		name           string
 		parameters     []ToolParameterVo
@@ -35,7 +35,7 @@ func TestToMcpToolTellsTheAssistantEverythingItHasToKnowToChoose(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			mcpTool := ApiToolVo{
 				Name: "trading_add_to_watchlist", Description: "加進觀察清單", Parameters: testCase.parameters,
-			}.ToMcpTool()
+			}.ToMCPTool()
 
 			assert.Equal(t, "trading_add_to_watchlist", mcpTool.Name)
 			assert.Equal(t, "加進觀察清單", mcpTool.Description)

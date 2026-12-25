@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const connectorPublicBaseUrl = "https://trading-mcp.example.com"
+const connectorPublicBaseURL = "https://trading-mcp.example.com"
 
 func assembledConnector(t *testing.T) *httptest.Server {
 	t.Helper()
@@ -35,16 +35,16 @@ func assembledConnector(t *testing.T) *httptest.Server {
 				return
 			}
 
-			_, _ = writer.Write([]byte(`{"active":true,"sub":"42","aud":"` + connectorPublicBaseUrl +
+			_, _ = writer.Write([]byte(`{"active":true,"sub":"42","aud":"` + connectorPublicBaseURL +
 				`/mcp","exp":` + strconv.FormatInt(time.Now().Add(15*time.Minute).Unix(), 10) + `}`))
 		}))
 	t.Cleanup(tradingServiceStandIn.Close)
 
 	connectorStandIn := httptest.NewServer(newConnector(serverSettings{
-		McpPath:                          "/mcp",
-		PublicBaseUrl:                    connectorPublicBaseUrl,
-		TradingServiceBaseUrl:            tradingServiceStandIn.URL,
-		TradingServicePublicUrl:          "https://trading-api.example.com",
+		MCPPath:                          "/mcp",
+		PublicBaseURL:                    connectorPublicBaseURL,
+		TradingServiceBaseURL:            tradingServiceStandIn.URL,
+		TradingServicePublicURL:          "https://trading-api.example.com",
 		TradingServiceRequestTimeout:     time.Second,
 		TradingServiceLongRequestTimeout: time.Second,
 		TradingServiceBacktestTimeout:    time.Second,
@@ -104,7 +104,7 @@ func TestTheAssembledConnectorTurnsAwayACallWithoutAConnectorAuthorization(t *te
 
 	assert.Equal(t, http.StatusUnauthorized, answer.StatusCode)
 	assert.Equal(t,
-		`Bearer resource_metadata="`+connectorPublicBaseUrl+`/.well-known/oauth-protected-resource/mcp"`,
+		`Bearer resource_metadata="`+connectorPublicBaseURL+`/.well-known/oauth-protected-resource/mcp"`,
 		answer.Header.Get("WWW-Authenticate"))
 }
 
@@ -121,7 +121,7 @@ func TestTheAssembledConnectorServesTheSameMetadataAtBothAddresses(t *testing.T)
 
 			assert.Equal(t, http.StatusOK, answer.StatusCode)
 			assert.JSONEq(t, `{
-				"resource": "`+connectorPublicBaseUrl+`/mcp",
+				"resource": "`+connectorPublicBaseURL+`/mcp",
 				"authorization_servers": ["https://trading-api.example.com"],
 				"bearer_methods_supported": ["header"]}`, string(body))
 		})
@@ -208,12 +208,12 @@ func TestTheConnectorInstructionsNeverTellAnAssistantToBlindlyResendATimedOutAsk
 	}
 }
 
-func TestTheHttpServerGuardsAgainstSlowHeadersWithoutCuttingLongAnswersShort(t *testing.T) {
+func TestTheHTTPServerGuardsAgainstSlowHeadersWithoutCuttingLongAnswersShort(t *testing.T) {
 	httpServer := newConnector(serverSettings{
 		ServerBindAddress: "127.0.0.1",
 		ServerPort:        "8090",
-		McpPath:           "/mcp",
-		PublicBaseUrl:     connectorPublicBaseUrl,
+		MCPPath:           "/mcp",
+		PublicBaseURL:     connectorPublicBaseURL,
 	})
 
 	assert.Equal(t, "127.0.0.1:8090", httpServer.Addr)
@@ -224,12 +224,12 @@ func TestTheHttpServerGuardsAgainstSlowHeadersWithoutCuttingLongAnswersShort(t *
 		"a write timeout would cut off SSE replies and the 210-300 second abilities mid-answer")
 }
 
-func TestTheAssembledConnectorServesJsonAndGzipOverTheWireWithinBudget(t *testing.T) {
+func TestTheAssembledConnectorServesJSONAndGzipOverTheWireWithinBudget(t *testing.T) {
 	connectorStandIn := assembledConnector(t)
 	rawClient := &http.Client{Transport: &http.Transport{DisableCompression: true}}
 	toolsListRequestBody := `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`
 
-	sendMcpPost := func(acceptEncoding string) (int, http.Header, []byte) {
+	sendMCPPost := func(acceptEncoding string) (int, http.Header, []byte) {
 		request, requestError := http.NewRequest(
 			http.MethodPost, connectorStandIn.URL+"/mcp", strings.NewReader(toolsListRequestBody))
 		require.NoError(t, requestError)
@@ -250,7 +250,7 @@ func TestTheAssembledConnectorServesJsonAndGzipOverTheWireWithinBudget(t *testin
 	}
 
 	t.Run("gzipped JSON tools/list within the wire budget", func(t *testing.T) {
-		status, header, wireBytes := sendMcpPost("gzip")
+		status, header, wireBytes := sendMCPPost("gzip")
 
 		assert.Equal(t, http.StatusOK, status)
 		assert.True(t, strings.HasPrefix(header.Get("Content-Type"), "application/json"))
@@ -270,7 +270,7 @@ func TestTheAssembledConnectorServesJsonAndGzipOverTheWireWithinBudget(t *testin
 	})
 
 	t.Run("uncompressed fallback when client rejects gzip", func(t *testing.T) {
-		status, header, wireBytes := sendMcpPost("gzip;q=0")
+		status, header, wireBytes := sendMCPPost("gzip;q=0")
 
 		assert.Equal(t, http.StatusOK, status)
 		assert.True(t, strings.HasPrefix(header.Get("Content-Type"), "application/json"))

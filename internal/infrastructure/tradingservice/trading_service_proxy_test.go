@@ -396,7 +396,7 @@ func TestNotGettingAJudgementIsBeingUnableToReachTheTradingService(t *testing.T)
 func TestInspectingWhenTheTradingServiceIsNotThereIsNotAJudgement(t *testing.T) {
 	testCases := []struct {
 		name    string
-		baseUrl string
+		baseURL string
 	}{
 		{"沒有人在聽", "http://127.0.0.1:1"},
 		{"位址組不出來", "://not-an-address"},
@@ -404,7 +404,7 @@ func TestInspectingWhenTheTradingServiceIsNotThereIsNotAJudgement(t *testing.T) 
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			proxy := NewTradingServiceProxy(testCase.baseUrl, time.Second)
+			proxy := NewTradingServiceProxy(testCase.baseURL, time.Second)
 
 			_, inspectionError := proxy.Inspect(context.Background(), "a-token")
 

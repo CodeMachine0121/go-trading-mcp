@@ -7,14 +7,14 @@ import (
 
 // ApiToolUseCase carries out the declared tools: it builds the request, sends it and hands the answer on.
 type ApiToolUseCase struct {
-	apiToolsPerNames map[string]ApiToolDomain
+	toolsByName      map[string]ApiToolDomain
 	toolRequestProxy IToolRequestProxy
 	waitLimits       WaitLimitsVo
 }
 
 func NewApiToolUseCase(toolRequestProxy IToolRequestProxy, waitLimits WaitLimitsVo) *ApiToolUseCase {
 	return &ApiToolUseCase{
-		apiToolsPerNames: map[string]ApiToolDomain{},
+		toolsByName:      map[string]ApiToolDomain{},
 		toolRequestProxy: toolRequestProxy,
 		waitLimits:       waitLimits,
 	}
@@ -25,10 +25,10 @@ func NewApiToolUseCase(toolRequestProxy IToolRequestProxy, waitLimits WaitLimits
 //
 // Declaring ends before the first call. After that the names are only read, which is why nothing guards them.
 func (apiToolUseCase *ApiToolUseCase) Declare(apiTool ApiToolVo) {
-	if _, isDeclared := apiToolUseCase.apiToolsPerNames[apiTool.Name]; isDeclared {
+	if _, isDeclared := apiToolUseCase.toolsByName[apiTool.Name]; isDeclared {
 		panic(fmt.Sprintf("api tool %q is declared twice", apiTool.Name))
 	}
-	apiToolUseCase.apiToolsPerNames[apiTool.Name] = apiTool.ToDomain(apiToolUseCase.waitLimits)
+	apiToolUseCase.toolsByName[apiTool.Name] = apiTool.ToDomain(apiToolUseCase.waitLimits)
 }
 
 // Call refuses a name that was never declared before anything is sent. The MCP server refuses such a name earlier
@@ -37,7 +37,7 @@ func (apiToolUseCase *ApiToolUseCase) Call(
 	ctx context.Context,
 	toolCallDto ToolCallDto,
 ) ToolResultDto {
-	apiTool, isDeclared := apiToolUseCase.apiToolsPerNames[toolCallDto.ToolName]
+	apiTool, isDeclared := apiToolUseCase.toolsByName[toolCallDto.ToolName]
 	if !isDeclared {
 		return ToolResultDto{
 			Outcome: ToolOutcomeInvalidArguments,

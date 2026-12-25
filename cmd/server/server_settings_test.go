@@ -11,12 +11,12 @@ func TestTheConnectorRunsWithNoSettingsAtAll(t *testing.T) {
 	settings := newServerSettings()
 
 	assert.Equal(t, "8090", settings.ServerPort)
-	assert.Equal(t, "/mcp", settings.McpPath)
-	assert.Equal(t, "http://localhost:8080", settings.TradingServiceBaseUrl)
-	assert.Equal(t, "http://localhost:8080", settings.TradingServicePublicUrl)
-	assert.Equal(t, "http://localhost:8090/mcp", settings.ProtectedResourceUrl())
+	assert.Equal(t, "/mcp", settings.MCPPath)
+	assert.Equal(t, "http://localhost:8080", settings.TradingServiceBaseURL)
+	assert.Equal(t, "http://localhost:8080", settings.TradingServicePublicURL)
+	assert.Equal(t, "http://localhost:8090/mcp", settings.ProtectedResourceURL())
 	assert.Equal(t, "http://localhost:8090/.well-known/oauth-protected-resource/mcp",
-		settings.ResourceMetadataUrl())
+		settings.ResourceMetadataURL())
 	assert.Equal(t, 30*time.Second, settings.TradingServiceRequestTimeout)
 	assert.Equal(t, 210*time.Second, settings.TradingServiceLongRequestTimeout)
 	assert.Equal(t, 300*time.Second, settings.TradingServiceBacktestTimeout)
@@ -32,7 +32,7 @@ func TestASettingThatWasActuallySaidIsUsed(t *testing.T) {
 
 	settings := newServerSettings()
 
-	assert.Equal(t, "http://trading.internal:9000", settings.TradingServiceBaseUrl)
+	assert.Equal(t, "http://trading.internal:9000", settings.TradingServiceBaseURL)
 	assert.Equal(t, "9999", settings.ServerPort)
 	assert.Equal(t, 3*time.Second, settings.LiveUpdateWaitLimit)
 	assert.Equal(t, 400*time.Second, settings.TradingServiceBacktestTimeout)
@@ -70,10 +70,10 @@ func TestThePublicAddressesComeFromConfigurationWithoutATrailingSlash(t *testing
 
 	settings := newServerSettings()
 
-	assert.Equal(t, "https://trading-mcp.example.com/connector", settings.ProtectedResourceUrl())
+	assert.Equal(t, "https://trading-mcp.example.com/connector", settings.ProtectedResourceURL())
 	assert.Equal(t, "https://trading-mcp.example.com/.well-known/oauth-protected-resource/connector",
-		settings.ResourceMetadataUrl())
-	assert.Equal(t, "https://trading-api.example.com", settings.TradingServicePublicUrl)
+		settings.ResourceMetadataURL())
+	assert.Equal(t, "https://trading-api.example.com", settings.TradingServicePublicURL)
 }
 
 func TestOpeningItUpIsPossibleButHasToBeSaidOutLoud(t *testing.T) {

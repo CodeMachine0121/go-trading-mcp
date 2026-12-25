@@ -33,8 +33,8 @@ func main() {
 	go func() {
 		log.Printf("交易助理外掛啟動於 %s:%s%s（對外 %s），交易服務為 %s，外掛授權向 %s 取得",
 			settings.ServerBindAddress, settings.ServerPort,
-			settings.McpPath, settings.ProtectedResourceUrl(),
-			settings.TradingServiceBaseUrl, settings.TradingServicePublicUrl)
+			settings.MCPPath, settings.ProtectedResourceURL(),
+			settings.TradingServiceBaseURL, settings.TradingServicePublicURL)
 
 		if serveError := httpServer.ListenAndServe(); !errors.Is(serveError, http.ErrServerClosed) {
 			log.Fatalf("外掛停止服務：%v", serveError)
