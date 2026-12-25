@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -81,6 +82,44 @@ func (writer *gzipResponseWriter) Unwrap() http.ResponseWriter {
 	return writer.ResponseWriter
 }
 
+// acceptedEncodings are the values of the Accept-Encoding headers of one request.
+type acceptedEncodings []string
+
+// IncludeGzip is whether gzip is named with a quality above 0 and at most 1. Named more than once, the last one counts.
+func (e acceptedEncodings) IncludeGzip() bool {
+	isIncluded := false
+	for encoding := range strings.SplitSeq(strings.Join(e, ","), ",") {
+		name, parameters, _ := strings.Cut(encoding, ";")
+		if strings.EqualFold(strings.TrimSpace(name), "gzip") {
+			quality := encodingParameters(parameters).Quality()
+			isIncluded = quality > 0 && quality <= 1
+		}
+	}
+
+	return isIncluded
+}
+
+// encodingParameters are what follows the name of one encoding: "q=0.5".
+type encodingParameters string
+
+// Quality is 1 when none is given and 0 when it cannot be read.
+func (p encodingParameters) Quality() float64 {
+	quality := 1.0
+	for parameter := range strings.SplitSeq(string(p), ";") {
+		name, value, hasValue := strings.Cut(parameter, "=")
+		if !hasValue || !strings.EqualFold(strings.TrimSpace(name), "q") {
+			continue
+		}
+		parsedQuality, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		if err != nil {
+			return 0
+		}
+		quality = parsedQuality
+	}
+
+	return quality
+}
+
 // CompressGzip wraps next with transparent HTTP gzip response compression.
 //
 // It always adds Vary: Accept-Encoding and only compresses when the request accepts
@@ -90,59 +129,15 @@ func (writer *gzipResponseWriter) Unwrap() http.ResponseWriter {
 // pass through untouched.
 func CompressGzip(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
-		hasVaryAcceptEncoding := false
-		for _, varyHeader := range responseWriter.Header().Values("Vary") {
-			for _, token := range strings.Split(varyHeader, ",") {
-				if strings.EqualFold(strings.TrimSpace(token), "Accept-Encoding") {
-					hasVaryAcceptEncoding = true
-					break
-				}
-			}
-			if hasVaryAcceptEncoding {
-				break
-			}
-		}
-		if !hasVaryAcceptEncoding {
+		varyNames := strings.Split(strings.Join(responseWriter.Header().Values("Vary"), ","), ",")
+		if !slices.ContainsFunc(varyNames, func(name string) bool {
+			return strings.EqualFold(strings.TrimSpace(name), "Accept-Encoding")
+		}) {
 			responseWriter.Header().Add("Vary", "Accept-Encoding")
 		}
 
-		if request.Method == http.MethodHead {
-			next.ServeHTTP(responseWriter, request)
-			return
-		}
-
-		acceptsGzip := false
-		for _, headerValue := range request.Header.Values("Accept-Encoding") {
-			for _, part := range strings.Split(headerValue, ",") {
-				segments := strings.Split(strings.TrimSpace(part), ";")
-				if len(segments) == 0 || !strings.EqualFold(strings.TrimSpace(segments[0]), "gzip") {
-					continue
-				}
-
-				quality := 1.0
-				validQuality := true
-				for _, param := range segments[1:] {
-					key, value, hasEquals := strings.Cut(strings.TrimSpace(param), "=")
-					if !hasEquals || !strings.EqualFold(strings.TrimSpace(key), "q") {
-						continue
-					}
-					parsedQuality, parseError := strconv.ParseFloat(strings.TrimSpace(value), 64)
-					if parseError != nil {
-						validQuality = false
-						break
-					}
-					quality = parsedQuality
-				}
-
-				if validQuality && quality > 0 && quality <= 1 {
-					acceptsGzip = true
-				} else {
-					acceptsGzip = false
-				}
-			}
-		}
-
-		if !acceptsGzip {
+		if request.Method == http.MethodHead ||
+			!acceptedEncodings(request.Header.Values("Accept-Encoding")).IncludeGzip() {
 			next.ServeHTTP(responseWriter, request)
 			return
 		}
