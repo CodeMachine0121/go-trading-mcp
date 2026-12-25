@@ -6,15 +6,15 @@ import (
 )
 
 type ApiToolService struct {
-	apiToolsPerNames    map[string]ApiToolDomain
-	tradingServiceProxy ITradingServiceProxy
+	apiToolsPerNames map[string]ApiToolDomain
+	toolRequestProxy IToolRequestProxy
 }
 
 // NewApiToolService panics when two abilities share a name. Kept in a map, the second would silently take the place of the
 // first, and an assistant would call something else than what was listed.
 func NewApiToolService(
 	apiTools []ApiToolDomain,
-	tradingServiceProxy ITradingServiceProxy,
+	toolRequestProxy IToolRequestProxy,
 ) *ApiToolService {
 	apiToolsPerNames := make(map[string]ApiToolDomain, len(apiTools))
 	for _, apiTool := range apiTools {
@@ -25,8 +25,8 @@ func NewApiToolService(
 	}
 
 	return &ApiToolService{
-		apiToolsPerNames:    apiToolsPerNames,
-		tradingServiceProxy: tradingServiceProxy,
+		apiToolsPerNames: apiToolsPerNames,
+		toolRequestProxy: toolRequestProxy,
 	}
 }
 
@@ -62,7 +62,7 @@ func (apiToolService *ApiToolService) CallApiTool(
 		}
 	}
 
-	response, sendError := apiToolService.tradingServiceProxy.Send(ctx, request, toolCallDto.AccessToken)
+	response, sendError := apiToolService.toolRequestProxy.Send(ctx, request, toolCallDto.AccessToken)
 	if sendError != nil {
 		return NewFailureReasonDomain(sendError).ToToolResultDto()
 	}

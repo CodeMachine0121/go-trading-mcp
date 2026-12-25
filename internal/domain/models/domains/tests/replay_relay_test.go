@@ -20,18 +20,18 @@ const jamesAccessToken = "james-token"
 
 type connector struct {
 	apiTools       *apitool.ApiToolApplication
-	tradingService *apitool.MockITradingServiceProxy
+	tradingService *apitool.MockToolRequestProxy
 }
 
 func newConnector(t *testing.T, apiTools ...apitool.ApiToolDomain) *connector {
 	t.Helper()
 
-	tradingServiceProxy := apitool.NewMockITradingServiceProxy(gomock.NewController(t))
+	toolRequestProxy := apitool.NewMockToolRequestProxy(gomock.NewController(t))
 
 	return &connector{
 		apiTools: apitool.NewApiToolApplication(
-			apitool.NewApiToolService(apiTools, tradingServiceProxy)),
-		tradingService: tradingServiceProxy,
+			apitool.NewApiToolService(apiTools, toolRequestProxy)),
+		tradingService: toolRequestProxy,
 	}
 }
 

@@ -32,8 +32,8 @@ type assembledServer struct {
 // that call it must not run in parallel.
 var sharedAssembledServer = sync.OnceValues(func() (*assembledServer, error) {
 	assembled := &assembledServer{}
-	tradingServiceProxy := apitool.NewMockITradingServiceProxy(gomock.NewController(panicOnMisuse{}))
-	tradingServiceProxy.EXPECT().Send(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().DoAndReturn(
+	toolRequestProxy := apitool.NewMockToolRequestProxy(gomock.NewController(panicOnMisuse{}))
+	toolRequestProxy.EXPECT().Send(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().DoAndReturn(
 		func(_ context.Context, request apitool.TradingServiceRequestVo, _ string) (apitool.TradingServiceResponseVo, error) {
 			assembled.received = &request
 
@@ -43,7 +43,7 @@ var sharedAssembledServer = sync.OnceValues(func() (*assembledServer, error) {
 		LiveUpdateWaitLimit:              10 * time.Second,
 		TradingServiceLongRequestTimeout: 210 * time.Second,
 		TradingServiceReplayTimeout:      300 * time.Second,
-	}, tradingServiceProxy)
+	}, toolRequestProxy)
 
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()
 	if _, err := server.Connect(context.Background(), serverTransport, nil); err != nil {

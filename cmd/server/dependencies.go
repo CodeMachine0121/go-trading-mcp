@@ -87,14 +87,14 @@ const connectorInstructions = "這個外掛讓你代使用者操作交易服務�
 
 func buildMcpServer(
 	applicationConfig ApplicationConfig,
-	tradingServiceProxy apitool.ITradingServiceProxy,
+	toolRequestProxy apitool.IToolRequestProxy,
 ) *mcp.Server {
 	apiToolService := apitool.NewApiToolService(
 		apiToolCatalog(
 			applicationConfig.LiveUpdateWaitLimit,
 			applicationConfig.TradingServiceLongRequestTimeout,
 			applicationConfig.TradingServiceReplayTimeout),
-		tradingServiceProxy,
+		toolRequestProxy,
 	)
 
 	server := mcp.NewServer(&mcp.Implementation{

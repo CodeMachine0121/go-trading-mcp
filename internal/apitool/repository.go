@@ -1,24 +1,15 @@
 package apitool
 
-import (
-	"context"
-)
+import "context"
 
-//go:generate go tool mockgen -source=repository.go -destination=repository_mock.go -package=apitool
+//go:generate go tool mockgen -source=repository.go -destination=repository_mock.go -package=apitool -mock_names=IToolRequestProxy=MockToolRequestProxy
 
-// ITradingServiceProxy is the one way out of this connector.
+// IToolRequestProxy is the one way out for a tool that was called.
 //
-// Everything about how the trading service is actually spoken to lives behind it —
-// including the one ability that stays on a line instead of asking once. The domain
-// only ever sends a request and gets a verdict back; the staying is written on the
-// request as a wait limit and honoured on the other side. That is what keeps the
-// domain free of a branch it would otherwise have to remember to keep in step.
-type ITradingServiceProxy interface {
-	// Send carries out one ask. The error is reserved for not reaching the trading
-	// service at all; a refusal is an answer and comes back as one.
-	Send(
-		ctx context.Context,
-		request TradingServiceRequestVo,
-		accessToken string,
-	) (TradingServiceResponseVo, error)
+// How the trading service is spoken to lives behind it, including the tool that stays on the line for a live update
+// instead of asking once: that is a wait limit on the request, so the engine has no branch for it.
+type IToolRequestProxy interface {
+	// Send carries out one request. The error means the trading service gave no answer that can be handed on; a refusal
+	// is an answer and comes back as one.
+	Send(ctx context.Context, request TradingServiceRequestVo, accessToken string) (TradingServiceResponseVo, error)
 }
