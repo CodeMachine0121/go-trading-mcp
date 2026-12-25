@@ -17,6 +17,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/memory"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/kcandle"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/strategybot"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/strategyscript"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/tradingstrategy"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/tradingsymbol"
@@ -129,6 +130,7 @@ func buildMcpServer(
 	strategyscript.Register(server, strategyscript.Deps{ToolHandler: toolHandler})
 	tradingstrategy.Register(server, tradingstrategy.Deps{ToolHandler: toolHandler})
 	backtest.Register(server, backtest.Deps{ToolHandler: toolHandler})
+	strategybot.Register(server, strategybot.Deps{ToolHandler: toolHandler})
 
 	return server
 }

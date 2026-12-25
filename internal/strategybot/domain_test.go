@@ -1,4 +1,4 @@
-package domains_test
+package strategybot
 
 import (
 	"encoding/json"
@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 func aBotRunsArrayWith(count int) string {
@@ -29,7 +28,7 @@ func TestStrategyBotRunsCondensesArraysLongerThanFifty(t *testing.T) {
 		t.Run(fmt.Sprintf("%d runs", totalCount), func(t *testing.T) {
 			raw := aBotRunsArrayWith(totalCount)
 
-			condensed := domains.NewStrategyBotRunsResponseDomain(raw).ToCondensedContent()
+			condensed := NewStrategyBotRunsResponseDomain(raw).ToCondensedContent()
 
 			assert.Contains(t, condensed, `"note":"<run> & 0"`, "must not HTML-escape raw entries")
 			assert.Contains(t, condensed, `"suggestedStake":"100.123456789012345678"`)
@@ -70,7 +69,7 @@ func TestStrategyBotRunsHandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *te
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.content,
-				domains.NewStrategyBotRunsResponseDomain(testCase.content).ToCondensedContent())
+				NewStrategyBotRunsResponseDomain(testCase.content).ToCondensedContent())
 		})
 	}
 }
@@ -81,7 +80,7 @@ func TestStrategyBotRunsAreCondensedOnlyWhenSucceeded(t *testing.T) {
 		Name: "runs", Description: "紀錄",
 		Verb: apitool.RequestVerbRead, Path: "/b",
 		Condense: func(content string) string {
-			return domains.NewStrategyBotRunsResponseDomain(content).ToCondensedContent()
+			return NewStrategyBotRunsResponseDomain(content).ToCondensedContent()
 		},
 	}.ToDomain(apitool.WaitLimitsVo{})
 

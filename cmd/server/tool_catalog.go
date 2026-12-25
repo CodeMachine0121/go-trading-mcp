@@ -32,7 +32,6 @@ import (
 // connector cutting the ask off and having it read as a retryable outage.
 func apiToolCatalog() []apitool.ApiToolVo {
 	return slices.Concat(
-		strategyBotApiTools,
 		telegramDeliveryApiTools,
 		binanceTradingKeyApiTools,
 		tradeJournalApiTools,
