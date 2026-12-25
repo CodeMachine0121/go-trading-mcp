@@ -6,6 +6,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -16,7 +17,9 @@ import (
 const jamesAccessToken = "james-token"
 
 type connector struct {
-	apiTools       *ApiToolApplication
+	apiTools       *ApiToolUseCase
+	handler        *Handler
+	server         *mcp.Server
 	tradingService *MockToolRequestProxy
 }
 
@@ -25,11 +28,33 @@ func newConnector(t *testing.T, apiTools ...ApiToolDomain) *connector {
 
 	toolRequestProxy := NewMockToolRequestProxy(gomock.NewController(t))
 
-	return &connector{
-		apiTools: NewApiToolApplication(
-			NewApiToolService(apiTools, toolRequestProxy)),
+	apiToolUseCase := NewApiToolUseCase(toolRequestProxy)
+	connector := &connector{
+		apiTools:       apiToolUseCase,
+		handler:        NewHandler(apiToolUseCase),
+		server:         mcp.NewServer(&mcp.Implementation{Name: "go-trading-mcp", Version: "test"}, nil),
 		tradingService: toolRequestProxy,
 	}
+	connector.handler.Register(connector.server, apiTools...)
+
+	return connector
+}
+
+// offered is what an assistant that connects is told about.
+func (connector *connector) offered(t *testing.T) []*mcp.Tool {
+	t.Helper()
+
+	serverTransport, clientTransport := mcp.NewInMemoryTransports()
+	_, err := connector.server.Connect(context.Background(), serverTransport, nil)
+	require.NoError(t, err)
+	session, err := mcp.NewClient(&mcp.Implementation{Name: "assistant", Version: "test"}, nil).
+		Connect(context.Background(), clientTransport, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = session.Close() })
+	listed, err := session.ListTools(context.Background(), nil)
+	require.NoError(t, err)
+
+	return listed.Tools
 }
 
 func listStrategyScripts() ApiToolDomain {
@@ -159,7 +184,7 @@ func TestAnAbilityNeverDeclaredIsRefusedAndNothingIsSent(t *testing.T) {
 func TestListingAbilitiesDescribesEveryOneOfThem(t *testing.T) {
 	connector := newConnector(t, listStrategyScripts(), checkHealth())
 
-	definitionDtos := connector.apiTools.ListApiTools()
+	definitionDtos := connector.offered(t)
 
 	require.Len(t, definitionDtos, 2)
 
@@ -180,8 +205,16 @@ func TestAnAbilityDeclaredTwiceStopsTheConnectorFromStarting(t *testing.T) {
 	})
 }
 
+func TestAnAbilityAnotherFeatureDeclaredStopsTheConnectorFromStarting(t *testing.T) {
+	connector := newConnector(t, checkHealth())
+
+	assert.PanicsWithValue(t, `api tool "trading_health" is declared twice`, func() {
+		connector.handler.Register(connector.server, listStrategyScripts(), checkHealth())
+	})
+}
+
 func TestAbilitiesOfDifferentNamesAreAllOffered(t *testing.T) {
 	assert.NotPanics(t, func() {
-		assert.Len(t, newConnector(t, checkHealth(), listStrategyScripts()).apiTools.ListApiTools(), 2)
+		assert.Len(t, newConnector(t, checkHealth(), listStrategyScripts()).offered(t), 2)
 	})
 }

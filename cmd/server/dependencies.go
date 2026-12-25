@@ -89,14 +89,6 @@ func buildMcpServer(
 	applicationConfig ApplicationConfig,
 	toolRequestProxy apitool.IToolRequestProxy,
 ) *mcp.Server {
-	apiToolService := apitool.NewApiToolService(
-		apiToolCatalog(
-			applicationConfig.LiveUpdateWaitLimit,
-			applicationConfig.TradingServiceLongRequestTimeout,
-			applicationConfig.TradingServiceReplayTimeout),
-		toolRequestProxy,
-	)
-
 	server := mcp.NewServer(&mcp.Implementation{
 		Name:    "go-trading-mcp",
 		Version: "1.0.0",
@@ -105,8 +97,11 @@ func buildMcpServer(
 		Instructions: connectorInstructions,
 	})
 
-	apitool.NewApiToolController(
-		apitool.NewApiToolApplication(apiToolService)).RegisterOn(server)
+	apitool.NewHandler(apitool.NewApiToolUseCase(toolRequestProxy)).Register(server,
+		apiToolCatalog(
+			applicationConfig.LiveUpdateWaitLimit,
+			applicationConfig.TradingServiceLongRequestTimeout,
+			applicationConfig.TradingServiceReplayTimeout)...)
 
 	return server
 }

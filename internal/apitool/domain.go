@@ -190,9 +190,14 @@ func (apiToolDomain ApiToolDomain) ToDefinitionDto() ToolDefinitionDto {
 func (apiToolDomain ApiToolDomain) BuildRequest(
 	arguments ToolArgumentsDomain,
 ) (TradingServiceRequestVo, error) {
-	if missingName, isMissing := apiToolDomain.firstMissingRequiredName(arguments); isMissing {
-		return TradingServiceRequestVo{},
-			fmt.Errorf("%w：%s", ErrRequiredArgumentMissing, missingName)
+	// Only the first missing one is named: they are filled in one at a time. A null or an empty text in the address counts
+	// as missing too, because it would name something else: DELETE /strategy-scripts/ instead of one script. Anywhere else,
+	// what an empty value means is for the trading service to say.
+	for _, parameter := range apiToolDomain.parameters {
+		isEmptyInPath := parameter.Location == ToolParameterInPath && arguments.PlainTextAt(parameter.Name) == ""
+		if parameter.IsRequired && (!arguments.Has(parameter.Name) || isEmptyInPath) {
+			return TradingServiceRequestVo{}, fmt.Errorf("%w：%s", ErrRequiredArgumentMissing, parameter.Name)
+		}
 	}
 
 	path := apiToolDomain.pathTemplate
@@ -226,24 +231,4 @@ func (apiToolDomain ApiToolDomain) BuildRequest(
 		LiveUpdateWaitLimit: apiToolDomain.liveUpdateWaitLimit,
 		ResponseWaitLimit:   apiToolDomain.responseWaitLimit,
 	}, nil
-}
-
-// firstMissingRequiredName finds the one box to complain about. One rather than all,
-// because the assistant fixes them one at a time anyway and a list reads as a bigger
-// problem than it is.
-//
-// A null or an empty text in the address counts as missing too: it would name something
-// else, DELETE /strategy-scripts/ instead of one script. Anywhere else, what an empty
-// value means is for the trading service to say.
-func (apiToolDomain ApiToolDomain) firstMissingRequiredName(
-	arguments ToolArgumentsDomain,
-) (string, bool) {
-	for _, parameter := range apiToolDomain.parameters {
-		isEmptyInPath := parameter.Location == ToolParameterInPath && arguments.PlainTextAt(parameter.Name) == ""
-		if parameter.IsRequired && (!arguments.Has(parameter.Name) || isEmptyInPath) {
-			return parameter.Name, true
-		}
-	}
-
-	return "", false
 }

@@ -19,7 +19,7 @@ import (
 const jamesAccessToken = "james-token"
 
 type connector struct {
-	apiTools       *apitool.ApiToolApplication
+	apiTools       *apitool.ApiToolUseCase
 	tradingService *apitool.MockToolRequestProxy
 }
 
@@ -28,11 +28,12 @@ func newConnector(t *testing.T, apiTools ...apitool.ApiToolDomain) *connector {
 
 	toolRequestProxy := apitool.NewMockToolRequestProxy(gomock.NewController(t))
 
-	return &connector{
-		apiTools: apitool.NewApiToolApplication(
-			apitool.NewApiToolService(apiTools, toolRequestProxy)),
-		tradingService: toolRequestProxy,
+	apiToolUseCase := apitool.NewApiToolUseCase(toolRequestProxy)
+	for _, apiTool := range apiTools {
+		apiToolUseCase.Declare(apiTool)
 	}
+
+	return &connector{apiTools: apiToolUseCase, tradingService: toolRequestProxy}
 }
 
 func (connector *connector) call(toolName string, accessToken string) apitool.ToolResultDto {
