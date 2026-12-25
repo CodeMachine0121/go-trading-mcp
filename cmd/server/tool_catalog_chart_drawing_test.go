@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool/apitooltest"
 )
 
 var chartDrawingAbilityNames = []string{
@@ -21,6 +22,7 @@ const horizontalLineSnappedToLow = `{"kind":"horizontalLine","anchors":[{"openTi
 	`"color":"red","lineWidth":2,"lineStyle":"dashed"}`
 
 func TestEveryChartDrawingAbilityAsksTheRightBoard(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		abilityName   string
 		arguments     map[string]string
@@ -53,7 +55,7 @@ func TestEveryChartDrawingAbilityAsksTheRightBoard(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName+" "+testCase.expectedPath, func(t *testing.T) {
-			request, err := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
+			request, err := assistant.RequestOf(t, testCase.abilityName, apitooltest.Arguments(testCase.arguments))
 
 			require.NoError(t, err)
 			assert.Equal(t, testCase.expectedVerb, request.Verb)
@@ -64,6 +66,7 @@ func TestEveryChartDrawingAbilityAsksTheRightBoard(t *testing.T) {
 }
 
 func TestReadingOrRemovingSendsNothingInTheContents(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		abilityName string
 		arguments   map[string]string
@@ -74,7 +77,7 @@ func TestReadingOrRemovingSendsNothingInTheContents(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			request, err := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
+			request, err := assistant.RequestOf(t, testCase.abilityName, apitooltest.Arguments(testCase.arguments))
 
 			require.NoError(t, err)
 			assert.Nil(t, request.Body)
@@ -83,6 +86,7 @@ func TestReadingOrRemovingSendsNothingInTheContents(t *testing.T) {
 }
 
 func TestAddingDrawingsHandsTheIntervalAndEveryDrawingOverUntouched(t *testing.T) {
+	assistant := newAssistant(t)
 	twentyDrawings := make([]string, 0, 20)
 	for index := range 20 {
 		twentyDrawings = append(twentyDrawings, fmt.Sprintf(
@@ -107,7 +111,7 @@ func TestAddingDrawingsHandsTheIntervalAndEveryDrawingOverUntouched(t *testing.T
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			request, err := requestOf(t, "trading_add_chart_drawings", filledInArguments(
+			request, err := assistant.RequestOf(t, "trading_add_chart_drawings", apitooltest.Arguments(
 				map[string]string{"market": `"contract"`, "symbol": `"BTCUSDT"`,
 					"interval": testCase.interval, "drawings": testCase.drawings}))
 
@@ -118,6 +122,7 @@ func TestAddingDrawingsHandsTheIntervalAndEveryDrawingOverUntouched(t *testing.T
 }
 
 func TestEveryChartDrawingAbilityNeedsItsBoxesFilledIn(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		abilityName string
 		arguments   map[string]string
@@ -135,7 +140,7 @@ func TestEveryChartDrawingAbilityNeedsItsBoxesFilledIn(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName+" without "+testCase.missingName, func(t *testing.T) {
-			_, err := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
+			_, err := assistant.RequestOf(t, testCase.abilityName, apitooltest.Arguments(testCase.arguments))
 
 			require.ErrorIs(t, err, apitool.ErrRequiredArgumentMissing)
 			assert.Contains(t, err.Error(), testCase.missingName)
@@ -144,7 +149,7 @@ func TestEveryChartDrawingAbilityNeedsItsBoxesFilledIn(t *testing.T) {
 }
 
 func TestRemovingNamesWhichDrawingsAsOptionalText(t *testing.T) {
-	box, isDeclared := boxNamed(toolNamed(t, "trading_remove_chart_drawings"), "ids")
+	box, isDeclared := newAssistant(t).Tool(t, "trading_remove_chart_drawings").Parameter("ids")
 
 	require.True(t, isDeclared)
 	assert.False(t, box.IsRequired)
@@ -153,13 +158,13 @@ func TestRemovingNamesWhichDrawingsAsOptionalText(t *testing.T) {
 }
 
 func TestNoAbilityCanRewriteAWholeChartDrawingBoard(t *testing.T) {
-	for _, apiTool := range everyTool(t) {
+	for _, apiTool := range newAssistant(t).Tools() {
 		arguments := map[string]string{}
 		for _, parameter := range apiTool.Parameters {
 			arguments[parameter.Name] = `"filled"`
 		}
 
-		request, err := apiTool.RequestFrom(t, filledInArguments(arguments))
+		request, err := apiTool.RequestFrom(t, apitooltest.Arguments(arguments))
 		require.NoError(t, err, apiTool.Name)
 		if !strings.HasPrefix(request.Path, "/users/me/chart-drawings/") {
 			continue
@@ -174,6 +179,7 @@ func TestNoAbilityCanRewriteAWholeChartDrawingBoard(t *testing.T) {
 }
 
 func TestChartDrawingAbilitiesTeachTheAssistantToDrawOnlyItsOwnLines(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		abilityName string
 		taught      []string
@@ -196,7 +202,7 @@ func TestChartDrawingAbilitiesTeachTheAssistantToDrawOnlyItsOwnLines(t *testing.
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			description := toolNamed(t, testCase.abilityName).Description
+			description := assistant.Tool(t, testCase.abilityName).Description
 
 			for _, phrase := range testCase.taught {
 				assert.Contains(t, description, phrase)
@@ -206,7 +212,7 @@ func TestChartDrawingAbilitiesTeachTheAssistantToDrawOnlyItsOwnLines(t *testing.
 }
 
 func TestAddingDrawingsPointsOnlyAtSeriesThatHonourTheInterval(t *testing.T) {
-	description := toolNamed(t, "trading_add_chart_drawings").Description
+	description := newAssistant(t).Tool(t, "trading_add_chart_drawings").Description
 
 	for _, oneMinuteOnly := range []string{"trading_list_k_candles", "trading_list_contract_k_candles"} {
 		assert.NotContains(t, description, oneMinuteOnly)
@@ -214,9 +220,9 @@ func TestAddingDrawingsPointsOnlyAtSeriesThatHonourTheInterval(t *testing.T) {
 }
 
 func TestAddingDrawingsSpellsOutEveryAllowedValue(t *testing.T) {
-	ability := toolNamed(t, "trading_add_chart_drawings")
-	intervalBox, _ := boxNamed(ability, "interval")
-	drawingsBox, _ := boxNamed(ability, "drawings")
+	ability := newAssistant(t).Tool(t, "trading_add_chart_drawings")
+	intervalBox, _ := ability.Parameter("interval")
+	drawingsBox, _ := ability.Parameter("drawings")
 
 	for _, interval := range []string{"1m", "5m", "15m", "1h", "4h", "1d"} {
 		assert.Contains(t, intervalBox.Description, interval)
@@ -234,22 +240,24 @@ func TestAddingDrawingsSpellsOutEveryAllowedValue(t *testing.T) {
 }
 
 func TestEveryChartDrawingAbilityNamesTheBoardByMarketAndSymbol(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range chartDrawingAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
-			ability := toolNamed(t, abilityName)
+			ability := assistant.Tool(t, abilityName)
 
 			for _, boxName := range []string{"market", "symbol"} {
-				box, isDeclared := boxNamed(ability, boxName)
+				box, isDeclared := ability.Parameter(boxName)
 				require.True(t, isDeclared, boxName)
 				assert.True(t, box.IsRequired, boxName)
 			}
-			marketBox, _ := boxNamed(ability, "market")
+			marketBox, _ := ability.Parameter("market")
 			assert.Contains(t, marketBox.Description, "spot 或 contract")
 		})
 	}
 }
 
 func TestChartDrawingAbilitiesWaitOnlyTheUsualTime(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		abilityName string
 		arguments   map[string]string
@@ -262,7 +270,7 @@ func TestChartDrawingAbilitiesWaitOnlyTheUsualTime(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			request, err := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
+			request, err := assistant.RequestOf(t, testCase.abilityName, apitooltest.Arguments(testCase.arguments))
 
 			require.NoError(t, err)
 			assert.Zero(t, request.ResponseWaitLimit)

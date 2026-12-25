@@ -15,7 +15,8 @@ import (
 // nobody signed in, and stays on the line for the first update exactly as long as the
 // spot peek does.
 func TestPeekingAtAContractAsksItsOwnLiveLineForTheFirstUpdate(t *testing.T) {
-	request, err := requestOf(t, "trading_peek_live_contract_k_candle", map[string]json.RawMessage{"symbol": json.RawMessage(`"BTCUSDT"`)})
+	assistant := newAssistant(t)
+	request, err := assistant.RequestOf(t, "trading_peek_live_contract_k_candle", map[string]json.RawMessage{"symbol": json.RawMessage(`"BTCUSDT"`)})
 
 	require.NoError(t, err)
 	assert.Equal(t, apitool.RequestVerbRead, request.Verb)
@@ -23,14 +24,14 @@ func TestPeekingAtAContractAsksItsOwnLiveLineForTheFirstUpdate(t *testing.T) {
 	assert.Equal(t, "BTCUSDT", request.Query["symbol"])
 	assert.Equal(t, 10*time.Second, request.LiveUpdateWaitLimit)
 
-	spotRequest, err := requestOf(t, "trading_peek_live_k_candle", map[string]json.RawMessage{"symbol": json.RawMessage(`"BTCUSDT"`)})
+	spotRequest, err := assistant.RequestOf(t, "trading_peek_live_k_candle", map[string]json.RawMessage{"symbol": json.RawMessage(`"BTCUSDT"`)})
 	require.NoError(t, err)
 	assert.Equal(t, "/k-candles/live", spotRequest.Path, "現貨的看一眼照舊走現貨那一條")
 }
 
 // A contract peek names the contract it looks at; without one there is nothing to ask.
 func TestPeekingAtAContractNeedsTheContractNamed(t *testing.T) {
-	symbol, isDeclared := boxNamed(toolNamed(t, "trading_peek_live_contract_k_candle"), "symbol")
+	symbol, isDeclared := newAssistant(t).Tool(t, "trading_peek_live_contract_k_candle").Parameter("symbol")
 
 	require.True(t, isDeclared)
 	assert.True(t, symbol.IsRequired)
@@ -39,7 +40,7 @@ func TestPeekingAtAContractNeedsTheContractNamed(t *testing.T) {
 // What the assistant reads before it peeks: which market this is, what the figures
 // are, what each status asks of it, and what gets it refused.
 func TestPeekingAtAContractSaysWhatItShowsAndWhatGetsItRefused(t *testing.T) {
-	description := toolNamed(t, "trading_peek_live_contract_k_candle").Description
+	description := newAssistant(t).Tool(t, "trading_peek_live_contract_k_candle").Description
 
 	for _, phrase := range []string{
 		// Its own market, apart from spot.
@@ -61,7 +62,7 @@ func TestPeekingAtAContractSaysWhatItShowsAndWhatGetsItRefused(t *testing.T) {
 
 // The spot peek keeps its own two statuses and what each asks of the assistant.
 func TestPeekingAtSpotIsUnchangedByTheContractTwin(t *testing.T) {
-	description := toolNamed(t, "trading_peek_live_k_candle").Description
+	description := newAssistant(t).Tool(t, "trading_peek_live_k_candle").Description
 
 	assert.Contains(t, description, "unavailable（分不到即時名額，**不會自己好**，要改觀察清單）")
 	assert.Contains(t, description, "marketClosed（休市，什麼都別做）")

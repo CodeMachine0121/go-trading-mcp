@@ -10,6 +10,7 @@ import (
 
 // Each kind is pinned next to what it is, so swapping two definitions fails rather than passes.
 func TestEveryParameterBoxNamesTheFourKindsTheSameWay(t *testing.T) {
+	assistant := newAssistant(t)
 	instructions := serverInstructions(t)
 	for _, phrase := range []string{
 		"lookbackCount（大於零整數，系統取最大值決定回看根數）、number、",
@@ -25,7 +26,7 @@ func TestEveryParameterBoxNamesTheFourKindsTheSameWay(t *testing.T) {
 		"trading_calculate_indicator", "trading_calculate_contract_indicator",
 		"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script",
 	} {
-		box, hasBox := boxNamed(toolNamed(t, abilityName), "parameters")
+		box, hasBox := assistant.Tool(t, abilityName).Parameter("parameters")
 		require.True(t, hasBox, abilityName)
 
 		assert.Contains(t, box.Description, "旋鈕（見系統說明）", abilityName)
@@ -35,14 +36,15 @@ func TestEveryParameterBoxNamesTheFourKindsTheSameWay(t *testing.T) {
 
 // Only a run takes this time's values, so only a run has a parameter for them.
 func TestOnlyARunsParameterBoxTalksAboutThisTimesValues(t *testing.T) {
+	assistant := newAssistant(t)
 	for abilityName, takesValues := range map[string]bool{
 		"trading_create_strategy_script": false, "trading_update_strategy_script": false,
 		"trading_calculate_indicator": true, "trading_calculate_contract_indicator": true,
 		"trading_backtest_strategy_script": true, "trading_backtest_contract_strategy_script": true,
 	} {
-		_, hasValuesBox := boxNamed(toolNamed(t, abilityName), "parameterValues")
+		_, hasValuesBox := assistant.Tool(t, abilityName).Parameter("parameterValues")
 		assert.Equal(t, takesValues, hasValuesBox, abilityName)
-		box, hasBox := boxNamed(toolNamed(t, abilityName), "parameters")
+		box, hasBox := assistant.Tool(t, abilityName).Parameter("parameters")
 		require.True(t, hasBox, abilityName)
 		assert.NotContains(t, box.Description, "parameterValues", abilityName)
 	}
@@ -50,7 +52,7 @@ func TestOnlyARunsParameterBoxTalksAboutThisTimesValues(t *testing.T) {
 }
 
 func TestTheContractScriptNoteNamesTheFootprint(t *testing.T) {
-	description := toolNamed(t, "trading_create_strategy_script").Description
+	description := newAssistant(t).Tool(t, "trading_create_strategy_script").Description
 	for _, phrase := range []string{
 		"Footprint（PriceStep、由低到高的 Levels〔Price、BuyVolume、SellVolume、TradeCount〕、Delta、PointOfControl）",
 		"**訂單流足跡**要宣告 kind 為 orderFlowPriceStep 的旋鈕才有",
@@ -61,7 +63,8 @@ func TestTheContractScriptNoteNamesTheFootprint(t *testing.T) {
 }
 
 func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
-	canonical := toolNamed(t, "trading_backtest_contract_strategy_script").Description
+	assistant := newAssistant(t)
+	canonical := assistant.Tool(t, "trading_backtest_contract_strategy_script").Description
 	for _, phrase := range []string{
 		"一次至多 31 個 UTC 日曆日，回看根數與暖機都算在內",
 		"單格至多 1,000 價位、一次至多 2,000,000 價位",
@@ -77,17 +80,17 @@ func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
 		"trading_create_strategy_script", "trading_calculate_contract_indicator",
 		"trading_backtest_contract_trading_strategy", "trading_create_strategy_bot",
 	} {
-		description := toolNamed(t, abilityName).Description
+		description := assistant.Tool(t, abilityName).Description
 		assert.Contains(t, description, "訂單流", abilityName)
 		assert.Contains(t, description, "trading_backtest_contract_strategy_script", abilityName)
 	}
-	assert.Contains(t, readingHintOf(t, "trading_update_strategy_bot", aStrategyBotReply), "orderFlowRefused 是訂單流超過上限")
+	assert.Contains(t, assistant.ReadingHintOf(t, "trading_update_strategy_bot", aStrategyBotReply), "orderFlowRefused 是訂單流超過上限")
 }
 
 func TestAnOrderFlowPriceStepIsForwardedUntouched(t *testing.T) {
 	declared := `[{"name":"寬","kind":"orderFlowPriceStep","defaultValue":0.5}]`
 
-	request, err := requestOf(t, "trading_create_strategy_script", map[string]json.RawMessage{
+	request, err := newAssistant(t).RequestOf(t, "trading_create_strategy_script", map[string]json.RawMessage{
 		"name":           json.RawMessage(`"足跡"`),
 		"script":         json.RawMessage(`"package main"`),
 		"marketDataKind": json.RawMessage(`"contractKCandle"`),
@@ -102,7 +105,7 @@ func TestAnOrderFlowPriceStepIsForwardedUntouched(t *testing.T) {
 
 // The comparison refuses nothing up front and offers no stretch to change, so it gets its own words.
 func TestTheTradeComparisonSaysWhereAnOrderFlowLimitShowsUp(t *testing.T) {
-	description := toolNamed(t, "trading_compare_contract_trades_with_backtest").Description
+	description := newAssistant(t).Tool(t, "trading_compare_contract_trades_with_backtest").Description
 
 	assert.Contains(t, description, "期間由實單決定")
 	assert.Contains(t, description, "用了訂單流而超過 31 天時那一列會說出原因，只能改那份交易策略")

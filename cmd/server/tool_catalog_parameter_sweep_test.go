@@ -14,16 +14,17 @@ const aTwoAxisSweep = `{"axes":[{"field":"strategyScriptParameter","strategyScri
 	`{"field":"stopLossPercentage","values":["1","2"]}]}`
 
 func TestEveryBacktestCanSendAParameterSweep(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range backtestAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
-			box, isDeclared := boxNamed(toolNamed(t, abilityName), "parameterSweep")
+			box, isDeclared := assistant.Tool(t, abilityName).Parameter("parameterSweep")
 			require.True(t, isDeclared)
 			assert.False(t, box.IsRequired)
 			assert.Equal(t, string(apitool.ToolParameterKindObject), box.Kind)
 			assert.Contains(t, box.Description, "trading_get_backtest_run")
 
-			swept, sweptError := requestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{"parameterSweep": json.RawMessage(aTwoAxisSweep)}))
-			single, singleError := requestOf(t, abilityName, backtestArgumentsWith(nil))
+			swept, sweptError := assistant.RequestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{"parameterSweep": json.RawMessage(aTwoAxisSweep)}))
+			single, singleError := assistant.RequestOf(t, abilityName, backtestArgumentsWith(nil))
 
 			require.NoError(t, sweptError)
 			require.NoError(t, singleError)
@@ -41,7 +42,8 @@ func TestEveryBacktestCanSendAParameterSweep(t *testing.T) {
 }
 
 func TestLookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest(t *testing.T) {
-	hint := readingHintOf(t, "trading_get_backtest_run", aFinishedSweepReply)
+	assistant := newAssistant(t)
+	hint := assistant.ReadingHintOf(t, "trading_get_backtest_run", aFinishedSweepReply)
 	for _, taught := range []string{
 		"系統只交矩陣，不挑最佳一組、不標高原", "描述哪一片附近的數字都還好",
 		"只拿調參段挑參數、只拿驗證段判斷好壞",
@@ -51,7 +53,7 @@ func TestLookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest(t *testin
 		assert.Contains(t, hint, taught)
 	}
 
-	description := toolNamed(t, "trading_get_backtest_run").Description
+	description := assistant.Tool(t, "trading_get_backtest_run").Description
 	for _, taught := range []string{
 		"最多兩軸、預設 100 格，**送出前先算格數**",
 		"stopLossPercentage", "takeProfitPercentage", "entryCostPercentage", "exitCostPercentage",
@@ -60,15 +62,16 @@ func TestLookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest(t *testin
 		assert.Contains(t, description, taught)
 	}
 
-	listing := toolNamed(t, "trading_list_backtest_runs").Description
+	listing := assistant.Tool(t, "trading_list_backtest_runs").Description
 	assert.Contains(t, listing, "改看 parameterSweep")
 }
 
 func TestARefusedSweepReachesTheAssistantInTheTradingServicesOwnWords(t *testing.T) {
+	assistant := newAssistant(t)
 	refusal := `{"message":"parameter sweep invalid: 一次參數掃描最多 100 格，這次是 110 格"}`
 
 	for _, abilityName := range backtestAbilityNames {
-		relayed := answerOf(t, abilityName, apitool.TradingServiceResponseVo{
+		relayed := assistant.ReplyOf(t, abilityName, apitool.TradingServiceResponseVo{
 			Outcome: apitool.TradingServiceRefused, Content: refusal,
 		})
 
@@ -77,11 +80,12 @@ func TestARefusedSweepReachesTheAssistantInTheTradingServicesOwnWords(t *testing
 }
 
 func TestAnAcceptedSweepRunReachesTheAssistantAsTheTradingServiceAnswered(t *testing.T) {
+	assistant := newAssistant(t)
 	accepted := `{"id":40,"kind":"spotScript","status":"queued","parameterSweep":{"axes":[{"label":"均線週期","values":["10","20","30"]},` +
 		`{"label":"回測止損距離","values":["1","2"]}],"cellCount":6}}`
 
 	for _, abilityName := range backtestAbilityNames {
-		relayed := answerOf(t, abilityName, apitool.TradingServiceResponseVo{
+		relayed := assistant.ReplyOf(t, abilityName, apitool.TradingServiceResponseVo{
 			Outcome: apitool.TradingServiceSucceeded, Content: accepted,
 		})
 

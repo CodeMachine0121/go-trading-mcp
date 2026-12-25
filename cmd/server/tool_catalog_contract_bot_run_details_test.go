@@ -11,7 +11,7 @@ import (
 func positionPlanDescriptionOf(t *testing.T, abilityName string) string {
 	t.Helper()
 
-	positionPlan, isDeclared := boxNamed(toolNamed(t, abilityName), "positionPlan")
+	positionPlan, isDeclared := newAssistant(t).Tool(t, abilityName).Parameter("positionPlan")
 	require.True(t, isDeclared)
 
 	return positionPlan.Description
@@ -20,19 +20,19 @@ func positionPlanDescriptionOf(t *testing.T, abilityName string) string {
 // How a contract bot's suggestion was worked out is said with the bot, not before one is
 // written: the message itself carries the figures, the rounding and the venue's reason.
 func TestWritingABotSaysAContractSuggestionFollowsTheVenuesRules(t *testing.T) {
-	hint := readingHintOf(t, "trading_create_strategy_bot", aStrategyBotReply)
+	hint := newAssistant(t).ReadingHintOf(t, "trading_create_strategy_bot", aStrategyBotReply)
 
 	assert.Contains(t, hint, "合約訊息裡的建議照交易所規則取整")
 	assert.Contains(t, hint, "預估強平價與資金費率成本是估算")
 }
 
 func TestWritingABotNamesWhenTheVenueRefusesAContractSuggestion(t *testing.T) {
-	assert.Contains(t, readingHintOf(t, "trading_create_strategy_bot", aStrategyBotReply),
+	assert.Contains(t, newAssistant(t).ReadingHintOf(t, "trading_create_strategy_bot", aStrategyBotReply),
 		"交易所不收時只寫原因，請調整 capital、倉位大小或槓桿")
 }
 
 func TestReadingABotsRoundsNamesTheContractRunDetails(t *testing.T) {
-	description := toolNamed(t, "trading_list_strategy_bot_runs").Description
+	description := newAssistant(t).Tool(t, "trading_list_strategy_bot_runs").Description
 
 	for _, phrase := range []string{
 		"**合約輪次**另帶",
@@ -47,7 +47,7 @@ func TestReadingABotsRoundsNamesTheContractRunDetails(t *testing.T) {
 // Running a round now answers with the bot, not the round, so it points to the round's
 // record instead of describing fields its own answer does not carry.
 func TestRunningABotNowPointsToTheRoundsRecord(t *testing.T) {
-	description := toolNamed(t, "trading_run_strategy_bot_now").Description
+	description := newAssistant(t).Tool(t, "trading_run_strategy_bot_now").Description
 
 	assert.Contains(t, description, "這一輪的紀錄用 trading_list_strategy_bot_runs 讀")
 	assert.NotContains(t, description, "suggestedDirection")

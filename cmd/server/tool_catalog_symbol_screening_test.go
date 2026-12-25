@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool/apitooltest"
 )
 
 var symbolScreeningAbilityNames = []string{
@@ -30,7 +31,7 @@ func TestEveryScreeningAbilitySaysOnlyAdministratorsMayUseItAndNotToRetry(t *tes
 		"**標【管理員】的能力**：被拒絕時照原話轉達、不要重試，也不要教使用者怎麼變成管理員")
 
 	markedAbilityNames := []string{}
-	for _, definition := range everyTool(t) {
+	for _, definition := range newAssistant(t).Tools() {
 		if strings.HasPrefix(definition.Description, "【管理員】") {
 			markedAbilityNames = append(markedAbilityNames, definition.Name)
 		}
@@ -39,6 +40,7 @@ func TestEveryScreeningAbilitySaysOnlyAdministratorsMayUseItAndNotToRetry(t *tes
 }
 
 func TestEveryScreeningAbilityAsksTheRightPlace(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		abilityName  string
 		arguments    map[string]string
@@ -67,7 +69,7 @@ func TestEveryScreeningAbilityAsksTheRightPlace(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			request, err := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
+			request, err := assistant.RequestOf(t, testCase.abilityName, apitooltest.Arguments(testCase.arguments))
 
 			require.NoError(t, err)
 			assert.Equal(t, testCase.expectedVerb, request.Verb)
@@ -77,6 +79,7 @@ func TestEveryScreeningAbilityAsksTheRightPlace(t *testing.T) {
 }
 
 func TestSubmittingAScreeningSendsThePastedListUntouched(t *testing.T) {
+	assistant := newAssistant(t)
 	twentySymbols := make([]string, 0, 20)
 	for index := range 20 {
 		twentySymbols = append(twentySymbols, fmt.Sprintf("COIN%dUSDT", index))
@@ -94,7 +97,7 @@ func TestSubmittingAScreeningSendsThePastedListUntouched(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			pastedJSON, _ := json.Marshal(testCase.pasted)
 
-			request, err := requestOf(t, "trading_submit_symbol_screening_run", filledInArguments(map[string]string{"profileId": `4`, "symbols": string(pastedJSON)}))
+			request, err := assistant.RequestOf(t, "trading_submit_symbol_screening_run", apitooltest.Arguments(map[string]string{"profileId": `4`, "symbols": string(pastedJSON)}))
 
 			require.NoError(t, err)
 			sent := map[string]json.RawMessage{}
@@ -108,20 +111,22 @@ func TestSubmittingAScreeningSendsThePastedListUntouched(t *testing.T) {
 }
 
 func TestSubmittingAScreeningNeedsAProfileAndSymbols(t *testing.T) {
-	ability := toolNamed(t, "trading_submit_symbol_screening_run")
+	assistant := newAssistant(t)
+	ability := assistant.Tool(t, "trading_submit_symbol_screening_run")
 
 	for _, requiredName := range []string{"profileId", "symbols"} {
-		box, isDeclared := boxNamed(ability, requiredName)
+		box, isDeclared := ability.Parameter(requiredName)
 		require.True(t, isDeclared, requiredName)
 		assert.True(t, box.IsRequired, requiredName)
 	}
 	for _, taught := range []string{"立刻回編號：說給使用者", "不要重送", "trading_get_symbol_screening_run"} {
 		assert.Contains(t, ability.Description, taught)
 	}
-	assert.Contains(t, boxDescription(t, "trading_submit_symbol_screening_run", "symbols"), "照使用者貼的原樣")
+	assert.Contains(t, assistant.ParameterDescription(t, "trading_submit_symbol_screening_run", "symbols"), "照使用者貼的原樣")
 }
 
 func TestLookingAtAScreeningCanWaitAWhile(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		name          string
 		arguments     map[string]string
@@ -134,7 +139,7 @@ func TestLookingAtAScreeningCanWaitAWhile(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			request, err := requestOf(t, "trading_get_symbol_screening_run", filledInArguments(testCase.arguments))
+			request, err := assistant.RequestOf(t, "trading_get_symbol_screening_run", apitooltest.Arguments(testCase.arguments))
 
 			require.NoError(t, err)
 			assert.Equal(t, "/symbol-screening-runs/9", request.Path)
@@ -149,6 +154,7 @@ func TestLookingAtAScreeningCanWaitAWhile(t *testing.T) {
 }
 
 func TestCreatingAProfileSendsOnlyWhatTheUserSaid(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		name                string
 		arguments           map[string]string
@@ -170,7 +176,7 @@ func TestCreatingAProfileSendsOnlyWhatTheUserSaid(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			request, err := requestOf(t, "trading_create_symbol_screening_profile", filledInArguments(testCase.arguments))
+			request, err := assistant.RequestOf(t, "trading_create_symbol_screening_profile", apitooltest.Arguments(testCase.arguments))
 
 			require.NoError(t, err)
 			sent := map[string]json.RawMessage{}
@@ -188,11 +194,12 @@ func TestCreatingAProfileSendsOnlyWhatTheUserSaid(t *testing.T) {
 }
 
 func TestBothProfileWritesTakeTheSameBoxes(t *testing.T) {
-	createBoxes := toolNamed(t, "trading_create_symbol_screening_profile").Parameters
-	updateAbility := toolNamed(t, "trading_update_symbol_screening_profile")
+	assistant := newAssistant(t)
+	createBoxes := assistant.Tool(t, "trading_create_symbol_screening_profile").Parameters
+	updateAbility := assistant.Tool(t, "trading_update_symbol_screening_profile")
 
 	for _, createBox := range createBoxes {
-		updateBox, isDeclared := boxNamed(updateAbility, createBox.Name)
+		updateBox, isDeclared := updateAbility.Parameter(createBox.Name)
 		require.True(t, isDeclared, createBox.Name)
 		assert.Equal(t, createBox.IsRequired, updateBox.IsRequired, createBox.Name)
 	}
@@ -201,7 +208,7 @@ func TestBothProfileWritesTakeTheSameBoxes(t *testing.T) {
 }
 
 func TestLookingAtAScreeningTeachesHowToReadTheVerdicts(t *testing.T) {
-	hint := readingHintOf(t, "trading_get_symbol_screening_run", aFinishedScreeningReply)
+	hint := newAssistant(t).ReadingHintOf(t, "trading_get_symbol_screening_run", aFinishedScreeningReply)
 
 	for _, taught := range []string{
 		"passed", "rejected", "unfinished", "cancelled", "basicCondition", "portability",
@@ -212,13 +219,14 @@ func TestLookingAtAScreeningTeachesHowToReadTheVerdicts(t *testing.T) {
 }
 
 func TestAskingWhoIAmSaysWhetherIAmAnAdministrator(t *testing.T) {
-	description := toolNamed(t, "trading_get_current_user").Description
+	description := newAssistant(t).Tool(t, "trading_get_current_user").Description
 
 	assert.Contains(t, description, "isAdmin")
 	assert.Contains(t, description, "管理員")
 }
 
 func TestEveryScreeningAbilityHandsBackWhatTheTradingServiceSaidWordForWord(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		name     string
 		response apitool.TradingServiceResponseVo
@@ -236,7 +244,10 @@ func TestEveryScreeningAbilityHandsBackWhatTheTradingServiceSaidWordForWord(t *t
 	for _, abilityName := range symbolScreeningAbilityNames {
 		for _, testCase := range testCases {
 			t.Run(abilityName+" "+testCase.name, func(t *testing.T) {
-				assert.Equal(t, testCase.response, answerOf(t, abilityName, testCase.response))
+				wanted := apitooltest.Reply{
+					Content: testCase.response.Content, IsError: testCase.response.Outcome != apitool.TradingServiceSucceeded}
+
+				assert.Equal(t, wanted, assistant.ReplyOf(t, abilityName, testCase.response))
 			})
 		}
 	}

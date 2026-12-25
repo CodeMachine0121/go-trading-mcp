@@ -11,11 +11,12 @@ import (
 )
 
 func TestWritingAStrategyBotAsksForARequiredListOfSymbols(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range bothStrategyBotWrites {
 		t.Run(abilityName, func(t *testing.T) {
-			ability := toolNamed(t, abilityName)
+			ability := assistant.Tool(t, abilityName)
 
-			symbols, isDeclared := boxNamed(ability, "symbols")
+			symbols, isDeclared := ability.Parameter("symbols")
 			require.True(t, isDeclared)
 			assert.True(t, symbols.IsRequired)
 			assert.Equal(t, string(apitool.ToolParameterKindArray), symbols.Kind)
@@ -28,13 +29,14 @@ func TestWritingAStrategyBotAsksForARequiredListOfSymbols(t *testing.T) {
 				assert.Contains(t, symbols.Description, phrase)
 			}
 
-			_, isSingleSymbolDeclared := boxNamed(ability, "symbol")
+			_, isSingleSymbolDeclared := ability.Parameter("symbol")
 			assert.False(t, isSingleSymbolDeclared)
 		})
 	}
 }
 
 func TestWritingAStrategyBotForwardsTheSymbolListAsGiven(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range bothStrategyBotWrites {
 		for _, givenSymbols := range []string{
 			`["BTCUSDT","ETHUSDT"]`,
@@ -44,7 +46,7 @@ func TestWritingAStrategyBotForwardsTheSymbolListAsGiven(t *testing.T) {
 			`["BTCUSDT","btcusdt"]`,
 		} {
 			t.Run(abilityName+" "+givenSymbols, func(t *testing.T) {
-				request, err := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"symbols": json.RawMessage(givenSymbols)}))
+				request, err := assistant.RequestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"symbols": json.RawMessage(givenSymbols)}))
 
 				require.NoError(t, err)
 				assert.Contains(t, string(request.Body), `"symbols":`+givenSymbols)
@@ -56,9 +58,10 @@ func TestWritingAStrategyBotForwardsTheSymbolListAsGiven(t *testing.T) {
 // The single-symbol parameter is gone, so an assistant still filling it in sends nothing the trading service would
 // refuse.
 func TestWritingAStrategyBotNeverForwardsASingleSymbol(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range bothStrategyBotWrites {
 		t.Run(abilityName, func(t *testing.T) {
-			request, err := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"symbol": json.RawMessage(`"SOLUSDT"`)}))
+			request, err := assistant.RequestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"symbol": json.RawMessage(`"SOLUSDT"`)}))
 
 			require.NoError(t, err)
 			assert.NotContains(t, string(request.Body), `"symbol"`)
@@ -68,9 +71,10 @@ func TestWritingAStrategyBotNeverForwardsASingleSymbol(t *testing.T) {
 }
 
 func TestWritingAStrategyBotWithoutSymbolsIsNotSent(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range bothStrategyBotWrites {
 		t.Run(abilityName, func(t *testing.T) {
-			_, err := requestOf(t, abilityName, map[string]json.RawMessage{
+			_, err := assistant.RequestOf(t, abilityName, map[string]json.RawMessage{
 				"id":                     json.RawMessage(`"7"`),
 				"name":                   json.RawMessage(`"BTC 永續五倍"`),
 				"tradingStrategyId":      json.RawMessage(`3`),
@@ -83,14 +87,14 @@ func TestWritingAStrategyBotWithoutSymbolsIsNotSent(t *testing.T) {
 }
 
 func TestCreatingAStrategyBotSaysItWatchesUpToTenSymbols(t *testing.T) {
-	description := toolNamed(t, "trading_create_strategy_bot").Description
+	description := newAssistant(t).Tool(t, "trading_create_strategy_bot").Description
 
 	assert.Contains(t, description, "在 1 到 10 個監聽標的上定時自己跑")
 	assert.NotContains(t, description, "在一個交易標的上")
 }
 
 func TestRewritingAStrategyBotSaysTheListIsCompleteAndWhyARemovalIsRefused(t *testing.T) {
-	description := toolNamed(t, "trading_update_strategy_bot").Description
+	description := newAssistant(t).Tool(t, "trading_update_strategy_bot").Description
 
 	for _, phrase := range []string{
 		"**symbols 是修改後的完整清單**", "只改別的也要照抄",
@@ -104,9 +108,10 @@ func TestRewritingAStrategyBotSaysTheListIsCompleteAndWhyARemovalIsRefused(t *te
 }
 
 func TestEveryAbilityAnsweringWithABotSaysHowToReadEachWatchedSymbol(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range everyAbilityThatExplainsAStrategyBot {
 		t.Run(abilityName, func(t *testing.T) {
-			hint := readingHintOf(t, abilityName, aStrategyBotReply)
+			hint := assistant.ReadingHintOf(t, abilityName, aStrategyBotReply)
 			for _, phrase := range []string{
 				"各標的狀態在 watchedSymbols", "lastSentSignal（沒送過就沒有）", "conflicting", "autoOrderPosition",
 				"機器人上的 haltReason 是整台停擺；標的上的只停那個標的，其他照常",
@@ -117,33 +122,34 @@ func TestEveryAbilityAnsweringWithABotSaysHowToReadEachWatchedSymbol(t *testing.
 			}
 		})
 	}
-	assert.Contains(t, toolNamed(t, "trading_run_strategy_bot_now").Description, "停擺的標的也會跑")
+	assert.Contains(t, assistant.Tool(t, "trading_run_strategy_bot_now").Description, "停擺的標的也會跑")
 }
 
 func TestReadingABotsRoundsCanAskForOneSymbol(t *testing.T) {
-	ability := toolNamed(t, "trading_list_strategy_bot_runs")
+	assistant := newAssistant(t)
+	ability := assistant.Tool(t, "trading_list_strategy_bot_runs")
 
-	symbol, isDeclared := boxNamed(ability, "symbol")
+	symbol, isDeclared := ability.Parameter("symbol")
 	require.True(t, isDeclared)
 	assert.False(t, symbol.IsRequired)
 	for _, phrase := range []string{"只看這個監聽標的"} {
 		assert.Contains(t, symbol.Description, phrase)
 	}
 
-	narrowedRequest, err := requestOf(t, "trading_list_strategy_bot_runs", map[string]json.RawMessage{
+	narrowedRequest, err := assistant.RequestOf(t, "trading_list_strategy_bot_runs", map[string]json.RawMessage{
 		"id":     json.RawMessage(`"3"`),
 		"symbol": json.RawMessage(`"ETHUSDT"`),
 	})
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"symbol": "ETHUSDT"}, narrowedRequest.Query)
 
-	everyRequest, err := requestOf(t, "trading_list_strategy_bot_runs", map[string]json.RawMessage{"id": json.RawMessage(`"3"`)})
+	everyRequest, err := assistant.RequestOf(t, "trading_list_strategy_bot_runs", map[string]json.RawMessage{"id": json.RawMessage(`"3"`)})
 	require.NoError(t, err)
 	assert.Empty(t, everyRequest.Query)
 }
 
 func TestReadingABotsRoundsSaysTheirOrderAndHowManyAreKept(t *testing.T) {
-	description := toolNamed(t, "trading_list_strategy_bot_runs").Description
+	description := newAssistant(t).Tool(t, "trading_list_strategy_bot_runs").Description
 
 	for _, phrase := range []string{
 		"新到舊",
@@ -154,13 +160,14 @@ func TestReadingABotsRoundsSaysTheirOrderAndHowManyAreKept(t *testing.T) {
 }
 
 func TestASkippedContractRoundIsOnlyThatSymbols(t *testing.T) {
-	assert.Contains(t, toolNamed(t, "trading_list_strategy_bot_runs").Description,
+	assistant := newAssistant(t)
+	assert.Contains(t, assistant.Tool(t, "trading_list_strategy_bot_runs").Description,
 		"最新合約 K 線早超過 5 分鐘時那個標的會跳過")
-	assert.Contains(t, toolNamed(t, "trading_run_strategy_bot_now").Description, "trading_list_strategy_bot_runs")
+	assert.Contains(t, assistant.Tool(t, "trading_run_strategy_bot_now").Description, "trading_list_strategy_bot_runs")
 }
 
 func TestRemovingAContractFromTheWatchlistBlindsOnlyThatWatchedSymbol(t *testing.T) {
-	description := toolNamed(t, "trading_remove_from_contract_watchlist").Description
+	description := newAssistant(t).Tool(t, "trading_remove_from_contract_watchlist").Description
 
 	assert.Contains(t, description, "監聽它的合約機器人會每一輪跳過它")
 	assert.Contains(t, description, "移除前先用 trading_list_strategy_bots 確認")

@@ -29,6 +29,7 @@ var everySpotTradeJournalAbility = []string{
 }
 
 func TestEverySpotAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		abilityName  string
 		expectedVerb apitool.RequestVerb
@@ -52,7 +53,7 @@ func TestEverySpotAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			filledIn := everyBoxFilledIn(t)
+			filledIn := assistant.EveryArgument()
 			filledIn["id"] = json.RawMessage(`"7"`)
 			filledIn["fillId"] = json.RawMessage(`"3"`)
 
@@ -77,15 +78,17 @@ func TestRecordingASpotTradeSendsTheFirstBuyNested(t *testing.T) {
 }
 
 func TestASpotTradeOffersNoDirectionAndNoLeverage(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range everySpotTradeJournalAbility {
 		for _, forbiddenBox := range []string{"direction", "leverage", "liquidity"} {
-			_, isDeclared := boxNamed(toolNamed(t, abilityName), forbiddenBox)
+			_, isDeclared := assistant.Tool(t, abilityName).Parameter(forbiddenBox)
 			assert.False(t, isDeclared, "%s 不該有 %s", abilityName, forbiddenBox)
 		}
 	}
 }
 
 func TestEachSpotAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		abilityName  string
 		requiredness map[string]bool
@@ -120,10 +123,10 @@ func TestEachSpotAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) 
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			ability := toolNamed(t, testCase.abilityName)
+			ability := assistant.Tool(t, testCase.abilityName)
 			require.Len(t, ability.Parameters, len(testCase.requiredness), "宣告了沒被釘住的欄位")
 			for boxName, isRequired := range testCase.requiredness {
-				box, isDeclared := boxNamed(ability, boxName)
+				box, isDeclared := ability.Parameter(boxName)
 
 				require.True(t, isDeclared, boxName)
 				assert.Equal(t, isRequired, box.IsRequired, boxName)
@@ -133,6 +136,7 @@ func TestEachSpotAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) 
 }
 
 func TestEverySpotAbilitySaysWhatWillGetItRefusedAndWhatToDo(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		abilityName     string
 		requiredPhrases []string
@@ -158,7 +162,7 @@ func TestEverySpotAbilitySaysWhatWillGetItRefusedAndWhatToDo(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			description := toolNamed(t, testCase.abilityName).Description
+			description := assistant.Tool(t, testCase.abilityName).Description
 			for _, phrase := range testCase.requiredPhrases {
 				assert.Contains(t, description, phrase)
 			}
@@ -172,25 +176,27 @@ func TestEverySpotAbilitySaysWhatWillGetItRefusedAndWhatToDo(t *testing.T) {
 }
 
 func TestSpotQuantitiesPricesAndFeesSayWhatTheAssistantMustKnow(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range []string{"trading_add_spot_trade_fill", "trading_update_spot_trade_fill"} {
 		for _, phrase := range []string{"台股以股計、須為整數", "1,000 股", "請他確認"} {
-			assert.Contains(t, boxDescription(t, abilityName, "quantity"), phrase, abilityName)
+			assert.Contains(t, assistant.ParameterDescription(t, abilityName, "quantity"), phrase, abilityName)
 		}
 		for _, phrase := range []string{"沒說即 0", "併入證交稅"} {
-			assert.Contains(t, boxDescription(t, abilityName, "fee"), phrase, abilityName)
+			assert.Contains(t, assistant.ParameterDescription(t, abilityName, "fee"), phrase, abilityName)
 		}
-		assert.Contains(t, boxDescription(t, abilityName, "price"), "不是機器人參考價；沒說先問他", abilityName)
-		assert.Contains(t, boxDescription(t, abilityName, "filledAt"), "省略即以現在記下；回覆後說出時間請他確認", abilityName)
+		assert.Contains(t, assistant.ParameterDescription(t, abilityName, "price"), "不是機器人參考價；沒說先問他", abilityName)
+		assert.Contains(t, assistant.ParameterDescription(t, abilityName, "filledAt"), "省略即以現在記下；回覆後說出時間請他確認", abilityName)
 	}
 	assert.Contains(t, serverInstructions(t), "交易日誌的 filledAt 帶使用者時區")
 
-	firstBuyFill := boxDescription(t, "trading_record_spot_trade", "firstBuyFill")
+	firstBuyFill := assistant.ParameterDescription(t, "trading_record_spot_trade", "firstBuyFill")
 	for _, phrase := range []string{"台股以股計、須為整數", "沒說即 0", "使用者說的實際買進價", `"kind":"buy"`} {
 		assert.Contains(t, firstBuyFill, phrase)
 	}
 }
 
 func TestASpotPlanSaysWhichSideTheStopBelongsOn(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		abilityName string
 		boxName     string
@@ -200,7 +206,7 @@ func TestASpotPlanSaysWhichSideTheStopBelongsOn(t *testing.T) {
 	}
 
 	for _, testCase := range testCases {
-		assert.Contains(t, boxDescription(t, testCase.abilityName, testCase.boxName), "低於第一筆買進價", testCase.abilityName)
+		assert.Contains(t, assistant.ParameterDescription(t, testCase.abilityName, testCase.boxName), "低於第一筆買進價", testCase.abilityName)
 	}
 }
 
@@ -215,10 +221,11 @@ func TestASpotTradeFollowsOnlyASpotStrategy(t *testing.T) {
 }
 
 func TestASpotStrategyBoxSaysOnlyASpotStrategyFits(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, phrase := range []string{"須為使用者自己的、同一種行情", "不給即自行判斷"} {
-		assert.Contains(t, boxDescription(t, "trading_record_spot_trade", "tradingStrategyId"), phrase)
+		assert.Contains(t, assistant.ParameterDescription(t, "trading_record_spot_trade", "tradingStrategyId"), phrase)
 	}
-	assertRefusalReaches(t, "trading_record_spot_trade", "只能指名 K 線（現貨）交易策略")
+	assistant.AssertRefusalReaches(t, "trading_record_spot_trade", "只能指名 K 線（現貨）交易策略")
 }
 
 func TestSpotDefaultsAreLeftToTheTradingService(t *testing.T) {
@@ -257,12 +264,13 @@ func TestSpotDefaultsAreLeftToTheTradingService(t *testing.T) {
 			}
 		})
 	}
-	assert.Contains(t, boxDescription(t, "trading_get_spot_trade_statistics", "period"), "省略即最近 30 天")
+	assert.Contains(t, newAssistant(t).ParameterDescription(t, "trading_get_spot_trade_statistics", "period"), "省略即最近 30 天")
 }
 
 func TestNoSpotAbilityLetsTheAssistantNameAnOwner(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range everySpotTradeJournalAbility {
-		for _, parameter := range toolNamed(t, abilityName).Parameters {
+		for _, parameter := range assistant.Tool(t, abilityName).Parameters {
 			assert.NotContains(t, strings.ToLower(parameter.Name), "owner", abilityName)
 			assert.NotContains(t, strings.ToLower(parameter.Name), "user", abilityName)
 		}
@@ -270,8 +278,9 @@ func TestNoSpotAbilityLetsTheAssistantNameAnOwner(t *testing.T) {
 }
 
 func TestOnlyTheSpotBacktestComparisonWaitsLikeABacktest(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range everySpotTradeJournalAbility {
-		filledIn := everyBoxFilledIn(t)
+		filledIn := assistant.EveryArgument()
 		filledIn["id"] = json.RawMessage(`"7"`)
 		filledIn["fillId"] = json.RawMessage(`"3"`)
 

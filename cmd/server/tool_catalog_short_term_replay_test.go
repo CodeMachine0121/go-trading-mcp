@@ -39,9 +39,10 @@ func backtestArgumentsWith(extra map[string]json.RawMessage) map[string]json.Raw
 }
 
 func TestEveryBacktestForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range backtestAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
-			request, err := requestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{
+			request, err := assistant.RequestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{
 				"fillTiming":          json.RawMessage(`"nextOpen"`),
 				"validationStartTime": json.RawMessage(`"2026-01-21T00:00:00Z"`),
 			}))
@@ -54,8 +55,9 @@ func TestEveryBacktestForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
 }
 
 func TestABacktestWithNeitherSendsWhatItSentBefore(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range backtestAbilityNames {
-		request, err := requestOf(t, abilityName, backtestArgumentsWith(nil))
+		request, err := assistant.RequestOf(t, abilityName, backtestArgumentsWith(nil))
 
 		require.NoError(t, err)
 		assert.NotContains(t, string(request.Body), "fillTiming", abilityName)
@@ -82,7 +84,7 @@ func TestEachAbilityWaitsAsLongAsItsTierSaysAndNoLonger(t *testing.T) {
 
 	foundLong := 0
 	foundBacktest := 0
-	for _, apiTool := range everyTool(t) {
+	for _, apiTool := range newAssistant(t).Tools() {
 		request, err := apiTool.RequestFrom(t, backtestArgumentsWith(map[string]json.RawMessage{
 			"market": json.RawMessage(`"crypto"`),
 		}))
@@ -115,8 +117,8 @@ func TestOnlyLookingAtABacktestRunCondensesWhatItHandsOn(t *testing.T) {
 	longResult := `{"summary":{},"equityCurve":[` + strings.Join(equityPoints, ",") + `]}`
 	succeeded := apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: longResult}
 
-	for _, apiTool := range everyTool(t) {
-		relayed := apiTool.AnswerTo(t, succeeded).Content
+	for _, apiTool := range newAssistant(t).Tools() {
+		relayed := apiTool.ReplyTo(t, succeeded).Content
 		if apiTool.Name == "trading_get_backtest_run" {
 			assert.Contains(t, relayed, `"equityCurvePointTotalCount":300`)
 			continue
@@ -126,15 +128,16 @@ func TestOnlyLookingAtABacktestRunCondensesWhatItHandsOn(t *testing.T) {
 }
 
 func TestEveryBacktestTeachesShortTermBacktesting(t *testing.T) {
-	assert.Contains(t, toolNamed(t, "trading_backtest_strategy_script").Description,
+	assistant := newAssistant(t)
+	assert.Contains(t, assistant.Tool(t, "trading_backtest_strategy_script").Description,
 		"研發策略時給 validationStartTime：只拿調參段調參數，只拿驗證段判斷好壞")
 	for _, abilityName := range backtestAbilityNames {
-		assert.Contains(t, boxDescription(t, abilityName, "fillTiming"), "研發短線策略請用 nextOpen", abilityName)
-		assert.Contains(t, boxDescription(t, abilityName, "validationStartTime"), "兩段各自空手重演", abilityName)
+		assert.Contains(t, assistant.ParameterDescription(t, abilityName, "fillTiming"), "研發短線策略請用 nextOpen", abilityName)
+		assert.Contains(t, assistant.ParameterDescription(t, abilityName, "validationStartTime"), "兩段各自空手重演", abilityName)
 	}
 
 	for _, reply := range []string{aSpotReportReply, aContractReportReply} {
-		hint := readingHintOf(t, "trading_get_backtest_run", reply)
+		hint := assistant.ReadingHintOf(t, "trading_get_backtest_run", reply)
 		for _, taught := range []string{
 			"只拿 inSample 調參數，只拿 validation 判斷好壞",
 			"profitFactor 一筆都沒虧時是 null", "costToGrossProfitRatio 價差沒賺時是 null",
@@ -146,13 +149,13 @@ func TestEveryBacktestTeachesShortTermBacktesting(t *testing.T) {
 }
 
 func TestTheSpotScriptBacktestNoLongerSaysItHasNoEquityCurve(t *testing.T) {
-	description := toolNamed(t, "trading_backtest_strategy_script").Description
+	description := newAssistant(t).Tool(t, "trading_backtest_strategy_script").Description
 
 	assert.NotContains(t, description, "沒有資金曲線")
 }
 
 func TestTheSpotScriptBacktestTeachesRiskAdjustedReturns(t *testing.T) {
-	hint := readingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
+	hint := newAssistant(t).ReadingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
 	for _, taught := range []string{
 		"sharpeRatio／sortinoRatio／calmarRatio",
@@ -165,20 +168,22 @@ func TestTheSpotScriptBacktestTeachesRiskAdjustedReturns(t *testing.T) {
 }
 
 func TestTheOtherBacktestsPointBackToTheRiskAdjustedReturnRules(t *testing.T) {
+	assistant := newAssistant(t)
 	// Every kind of backtest is read at the same place, so the contract one gets the same rules.
-	assert.Contains(t, readingHintOf(t, "trading_get_backtest_run", aContractReportReply),
-		readingHintOf(t, "trading_get_backtest_run", aSpotReportReply))
-	assert.Contains(t, toolNamed(t, "trading_get_backtest_run").Description, "怎麼讀成績單寫在 result.readingHint")
+	assert.Contains(t, assistant.ReadingHintOf(t, "trading_get_backtest_run", aContractReportReply),
+		assistant.ReadingHintOf(t, "trading_get_backtest_run", aSpotReportReply))
+	assert.Contains(t, assistant.Tool(t, "trading_get_backtest_run").Description, "怎麼讀成績單寫在 result.readingHint")
 }
 
 func TestLookingAtABacktestRunSaysTheRatiosCameFromTheFullCurve(t *testing.T) {
-	hint := readingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
+	hint := newAssistant(t).ReadingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
 	assert.Contains(t, hint, "以完整資金曲線")
 	assert.Contains(t, hint, "不要用精簡後的 equityCurve 自己估")
 }
 
 func TestCondensingABacktestRunLeavesTheRiskAdjustedReturnsAlone(t *testing.T) {
+	assistant := newAssistant(t)
 	equityPoints := make([]string, 0, 50000)
 	for pointIndex := range 50000 {
 		equityPoints = append(equityPoints, fmt.Sprintf(`{"equity":"%d"}`, pointIndex))
@@ -205,7 +210,7 @@ func TestCondensingABacktestRunLeavesTheRiskAdjustedReturnsAlone(t *testing.T) {
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			result := `{"summary":` + testCase.summary + `,"equityCurve":[` + strings.Join(equityPoints, ",") + `]}`
-			relayed := answerOf(t, "trading_get_backtest_run", apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: result}).Content
+			relayed := assistant.ReplyOf(t, "trading_get_backtest_run", apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: result}).Content
 
 			condensed := struct {
 				Summary     map[string]any    `json:"summary"`
@@ -219,7 +224,7 @@ func TestCondensingABacktestRunLeavesTheRiskAdjustedReturnsAlone(t *testing.T) {
 }
 
 func TestTheSpotScriptBacktestTeachesTheBuyAndHoldBenchmark(t *testing.T) {
-	hint := readingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
+	hint := newAssistant(t).ReadingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
 	for _, taught := range []string{
 		"totalReturnRate−buyAndHoldTotalReturnRate", "-0.05 即落後 5 個百分點",
@@ -233,8 +238,9 @@ func TestTheSpotScriptBacktestTeachesTheBuyAndHoldBenchmark(t *testing.T) {
 }
 
 func TestLookingAtABacktestRunSaysAMissingBenchmarkWasNeverComputed(t *testing.T) {
-	assert.Contains(t, readingHintOf(t, "trading_get_backtest_run", aSpotReportReply),
+	assistant := newAssistant(t)
+	assert.Contains(t, assistant.ReadingHintOf(t, "trading_get_backtest_run", aSpotReportReply),
 		"整個欄位不存在表示當時還沒算，要比較就重跑")
-	assert.Contains(t, readingHintOf(t, "trading_get_backtest_run", aFinishedSweepReply),
+	assert.Contains(t, assistant.ReadingHintOf(t, "trading_get_backtest_run", aFinishedSweepReply),
 		"缺少買進持有對照三格表示當時還沒算，不是 0")
 }

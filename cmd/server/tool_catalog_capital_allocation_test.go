@@ -9,6 +9,7 @@ import (
 )
 
 func TestWritingAStrategyBotForwardsTheCapitalAllocationsAsGiven(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range bothStrategyBotWrites {
 		for _, givenPositionPlan := range []string{
 			`{"capital":"1000","capitalAllocations":[{"symbol":"BTCUSDT","allocationPercentage":"60"},{"symbol":"ETHUSDT","allocationPercentage":"40"}]}`,
@@ -19,7 +20,7 @@ func TestWritingAStrategyBotForwardsTheCapitalAllocationsAsGiven(t *testing.T) {
 			`{"capital":"1000","capitalAllocations":[{"symbol":"SOLUSDT","allocationPercentage":"10"}]}`,
 		} {
 			t.Run(abilityName+" "+givenPositionPlan, func(t *testing.T) {
-				request, err := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
+				request, err := assistant.RequestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
 					"symbols":      json.RawMessage(`["BTCUSDT","ETHUSDT"]`),
 					"positionPlan": json.RawMessage(givenPositionPlan),
 				}))
@@ -32,9 +33,10 @@ func TestWritingAStrategyBotForwardsTheCapitalAllocationsAsGiven(t *testing.T) {
 }
 
 func TestWritingAStrategyBotWithoutCapitalAllocationsSendsNone(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range bothStrategyBotWrites {
 		t.Run(abilityName, func(t *testing.T) {
-			request, err := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
+			request, err := assistant.RequestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
 				"symbols":      json.RawMessage(`["BTCUSDT","ETHUSDT","SOLUSDT"]`),
 				"positionPlan": json.RawMessage(`{"capital":"1000"}`),
 			}))
@@ -65,11 +67,12 @@ func TestWritingAStrategyBotSaysHowToGiveCapitalAllocations(t *testing.T) {
 }
 
 func TestWritingAStrategyBotSaysTheCapitalIsTheBotsTotalSplitAcrossItsSymbols(t *testing.T) {
-	create := toolNamed(t, "trading_create_strategy_bot").Description
+	assistant := newAssistant(t)
+	create := assistant.Tool(t, "trading_create_strategy_bot").Description
 	assert.Contains(t, create, "分到的資金＝capital × 分配比例 ÷ 100，沒用到的不借給別的標的")
 
 	for _, abilityName := range bothStrategyBotWrites {
-		described := toolNamed(t, abilityName).Description + positionPlanDescriptionOf(t, abilityName)
+		described := assistant.Tool(t, abilityName).Description + positionPlanDescriptionOf(t, abilityName)
 		assert.Contains(t, described, "capital 是整台機器人的總金額（合約為保證金、非名目）", abilityName)
 		assert.NotContains(t, described, "各自照整份算", abilityName)
 		assert.NotContains(t, described, "N 倍", abilityName)
@@ -77,7 +80,7 @@ func TestWritingAStrategyBotSaysTheCapitalIsTheBotsTotalSplitAcrossItsSymbols(t 
 }
 
 func TestRewritingAStrategyBotSaysWhenTheAllocationIsKeptOrSplitAgain(t *testing.T) {
-	description := toolNamed(t, "trading_update_strategy_bot").Description
+	description := newAssistant(t).Tool(t, "trading_update_strategy_bot").Description
 
 	for _, phrase := range []string{
 		"positionPlan 整組改寫",
@@ -90,9 +93,10 @@ func TestRewritingAStrategyBotSaysWhenTheAllocationIsKeptOrSplitAgain(t *testing
 }
 
 func TestEveryAbilityAnsweringWithABotSaysHowToReadEachSymbolsAllocation(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range everyAbilityThatExplainsAStrategyBot {
 		t.Run(abilityName, func(t *testing.T) {
-			assert.Contains(t, readingHintOf(t, abilityName, aStrategyBotReply),
+			assert.Contains(t, assistant.ReadingHintOf(t, abilityName, aStrategyBotReply),
 				"分到的資金要自己算：capital × allocationPercentage ÷ 100，少於 100 的部分是沒動用的錢")
 		})
 	}

@@ -47,7 +47,7 @@ func TestEveryToolWaitsAsLongAsWrittenHere(t *testing.T) {
 	}
 
 	actual := map[string]waitLimits{}
-	for _, tool := range everyTool(t) {
+	for _, tool := range newAssistant(t).Tools() {
 		request, err := tool.RequestFrom(t, tool.RequiredArguments())
 		require.NoError(t, err, tool.Name)
 		actual[tool.Name] = waitLimits{response: request.ResponseWaitLimit, liveUpdate: request.LiveUpdateWaitLimit}

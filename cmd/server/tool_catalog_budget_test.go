@@ -1,14 +1,11 @@
 package main
 
 import (
-	"context"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // The budget every conversation pays before it starts. When something does not fit, move
@@ -25,16 +22,6 @@ const (
 	maximumAbilitiesPerLongSentence = 2
 )
 
-// listedTools is the catalogue exactly as a connected assistant receives it.
-func listedTools(t *testing.T) *mcp.ListToolsResult {
-	t.Helper()
-
-	listed, err := connectedServer(t).session.ListTools(context.Background(), nil)
-	require.NoError(t, err)
-
-	return listed
-}
-
 // approximateTokensOf counts one for each Chinese or full-width character and one for
 // every four others. Only good for comparing one catalogue with another.
 func approximateTokensOf(text string) int {
@@ -50,7 +37,7 @@ func approximateTokensOf(text string) int {
 
 func TestNoLongSentenceIsRepeatedAcrossAbilities(t *testing.T) {
 	abilityNamesBySentence := map[string][]string{}
-	for _, definition := range everyTool(t) {
+	for _, definition := range newAssistant(t).Tools() {
 		sentences := map[string]bool{}
 		for _, sentence := range strings.FieldsFunc(definition.Description, func(character rune) bool {
 			return strings.ContainsRune("。；\n", character)

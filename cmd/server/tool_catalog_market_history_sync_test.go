@@ -9,6 +9,7 @@ import (
 // A history sync that finished with little stored must not read as broken, and the
 // closed days it skipped must not be mistaken for skipped candles.
 func TestTheSpotHistorySyncAbilitiesSayWhatAPresumedClosedDayIs(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		abilityName string
 		mustSay     []string
@@ -31,7 +32,7 @@ func TestTheSpotHistorySyncAbilitiesSayWhatAPresumedClosedDayIs(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			ability := toolNamed(t, testCase.abilityName)
+			ability := assistant.Tool(t, testCase.abilityName)
 			described := ability.Description
 			for _, parameter := range ability.Parameters {
 				described += parameter.Description

@@ -48,6 +48,7 @@ func portfolioSettings() map[string]json.RawMessage {
 }
 
 func TestTheSpotBacktestsSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
+	assistant := newAssistant(t)
 	stretch := map[string]json.RawMessage{
 		"startTime": json.RawMessage(`"2025-01-01T00:00:00Z"`),
 		"endTime":   json.RawMessage(`"2026-01-01T00:00:00Z"`),
@@ -76,7 +77,7 @@ func TestTheSpotBacktestsSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 				arguments := maps.Clone(expectedBody)
 				arguments["id"] = json.RawMessage(`11`)
 
-				request, err := requestOf(t, abilityName, arguments)
+				request, err := assistant.RequestOf(t, abilityName, arguments)
 
 				require.NoError(t, err)
 				assert.Equal(t, path, request.Path)
@@ -89,6 +90,7 @@ func TestTheSpotBacktestsSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 }
 
 func TestOnlyTheSpotBacktestsOfferSmartDCAAndPortfolios(t *testing.T) {
+	assistant := newAssistant(t)
 	expectedKinds := map[string]apitool.ToolParameterKind{
 		"executionMode":    apitool.ToolParameterKindString,
 		"recurringDeposit": apitool.ToolParameterKindObject,
@@ -101,7 +103,7 @@ func TestOnlyTheSpotBacktestsOfferSmartDCAAndPortfolios(t *testing.T) {
 		_, isSpot := spotBacktestPaths[abilityName]
 		for _, boxName := range spotOnlyBacktestBoxes {
 			t.Run(abilityName+" "+boxName, func(t *testing.T) {
-				box, isDeclared := boxNamed(toolNamed(t, abilityName), boxName)
+				box, isDeclared := assistant.Tool(t, abilityName).Parameter(boxName)
 
 				assert.Equal(t, isSpot, isDeclared)
 				if isSpot {
@@ -114,10 +116,11 @@ func TestOnlyTheSpotBacktestsOfferSmartDCAAndPortfolios(t *testing.T) {
 }
 
 func TestAContractBacktestWithoutStartingCapitalIsHeldBack(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range []string{
 		"trading_backtest_contract_strategy_script", "trading_backtest_contract_trading_strategy",
 	} {
-		_, err := requestOf(t, abilityName,
+		_, err := assistant.RequestOf(t, abilityName,
 			map[string]json.RawMessage{
 				"id":        json.RawMessage(`11`),
 				"symbol":    json.RawMessage(`"BTCUSDT"`),
@@ -131,7 +134,8 @@ func TestAContractBacktestWithoutStartingCapitalIsHeldBack(t *testing.T) {
 }
 
 func TestLookingAtABacktestRunTeachesSubmittingASmartDCAAndAPortfolio(t *testing.T) {
-	guide := toolNamed(t, "trading_get_backtest_run").Description
+	assistant := newAssistant(t)
+	guide := assistant.Tool(t, "trading_get_backtest_run").Description
 	for _, taught := range []string{
 		"executionMode 給 dcaAccumulation", "**只買不賣**", "只限現貨",
 		`recurringDeposit：{"amount":"10000","interval":"monthly","forceDeployDaysBeforeEnd":2}`, "weekly", "0 即不強制",
@@ -144,26 +148,29 @@ func TestLookingAtABacktestRunTeachesSubmittingASmartDCAAndAPortfolio(t *testing
 	}
 
 	for abilityName := range spotBacktestPaths {
-		description := toolNamed(t, abilityName).Description
+		description := assistant.Tool(t, abilityName).Description
 		assert.Contains(t, description, "定期定額累積", abilityName)
 		assert.Contains(t, description, "投資組合", abilityName)
 		for _, pointingBox := range []string{"executionMode", "portfolio"} {
-			assert.Contains(t, boxDescription(t, abilityName, pointingBox), "trading_get_backtest_run", abilityName)
+			assert.Contains(t, assistant.ParameterDescription(t, abilityName, pointingBox), "trading_get_backtest_run", abilityName)
 		}
 	}
 }
 
 func TestListingBacktestRunsTellsASmartDCAAndAPortfolioApart(t *testing.T) {
-	description := toolNamed(t, "trading_list_backtest_runs").Description
+	assistant := newAssistant(t)
+	description := assistant.Tool(t, "trading_list_backtest_runs").Description
 	assert.Contains(t, description, "executionMode 為 dcaAccumulation 的是定期定額累積")
 	assert.Contains(t, description, "投資組合的 symbol 是各標的以逗號相連")
 
 	rows := `{"runs":[{"id":31,"symbol":"0050,2330","tradingMode":null,"executionMode":"dcaAccumulation","totalReturnRate":0.12},` +
 		`{"id":30,"symbol":"BTCUSDT","tradingMode":null,"executionMode":"singlePosition","totalReturnRate":0.1}],"totalCount":2}`
-	assert.Equal(t, rows, relayedBy(t, "trading_list_backtest_runs", apitool.TradingServiceSucceeded, rows))
+	assert.Equal(t, rows, assistant.ReplyOf(t, "trading_list_backtest_runs",
+		apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: rows}).Content)
 }
 
 func TestAFinishedSmartDCAOrPortfolioKeepsEveryFigureAndGainsItsGuide(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		name   string
 		reply  string
@@ -177,13 +184,14 @@ func TestAFinishedSmartDCAOrPortfolioKeepsEveryFigureAndGainsItsGuide(t *testing
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			hint := readingHintOf(t, "trading_get_backtest_run", testCase.reply)
+			hint := assistant.ReadingHintOf(t, "trading_get_backtest_run", testCase.reply)
 			for _, guide := range testCase.guides {
 				assert.Contains(t, hint, guide)
 			}
 
 			original, explained := finishedRunFields(t, testCase.reply), finishedRunFields(t,
-				relayedBy(t, "trading_get_backtest_run", apitool.TradingServiceSucceeded, testCase.reply))
+				assistant.ReplyOf(t, "trading_get_backtest_run",
+					apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: testCase.reply}).Content)
 			delete(explained, "readingHint")
 			assert.Equal(t, original, explained)
 		})
@@ -203,17 +211,21 @@ func finishedRunFields(t *testing.T, reply string) map[string]json.RawMessage {
 }
 
 func TestASmartDCAThatIsNotFinishedOrOnlySubmittedIsHandedOnUntouched(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, status := range []string{"queued", "running"} {
 		reply := `{"id":44,"status":"` + status + `","progressPercent":40,"executionMode":"dcaAccumulation","result":null}`
-		assert.Equal(t, reply, relayedBy(t, "trading_get_backtest_run", apitool.TradingServiceSucceeded, reply))
+		assert.Equal(t, reply, assistant.ReplyOf(t, "trading_get_backtest_run",
+			apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: reply}).Content)
 
 		for abilityName := range spotBacktestPaths {
-			assert.Equal(t, reply, relayedBy(t, abilityName, apitool.TradingServiceSucceeded, reply), abilityName)
+			assert.Equal(t, reply, assistant.ReplyOf(t, abilityName,
+				apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: reply}).Content, abilityName)
 		}
 	}
 }
 
 func TestARefusedSmartDCAOrPortfolioReachesTheAssistantWordForWord(t *testing.T) {
+	assistant := newAssistant(t)
 	refusals := []string{
 		`{"message":"權重加起來要等於 1，這次是 0.9","field":"portfolio.weights"}`,
 		`{"message":"期末強制買進的天數不得為負——不要強制買進請填 0","field":"recurringDeposit.forceDeployDaysBeforeEnd"}`,
@@ -225,11 +237,11 @@ func TestARefusedSmartDCAOrPortfolioReachesTheAssistantWordForWord(t *testing.T)
 
 	for _, refusal := range refusals {
 		for abilityName := range spotBacktestPaths {
-			relayed := answerOf(t, abilityName, apitool.TradingServiceResponseVo{
+			relayed := assistant.ReplyOf(t, abilityName, apitool.TradingServiceResponseVo{
 				Outcome: apitool.TradingServiceRefused, Content: refusal,
 			})
 
-			assert.Equal(t, apitool.TradingServiceRefused, relayed.Outcome, abilityName)
+			assert.True(t, relayed.IsError, abilityName)
 			assert.Equal(t, refusal, relayed.Content, abilityName)
 		}
 	}

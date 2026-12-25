@@ -28,40 +28,8 @@ var everyAbilityThatExplainsAStrategyBot = []string{
 	"trading_run_strategy_bot_now",
 }
 
-// assertRefusalReaches says this tool hands the trading service's own refusal on word
-// for word, which is why its description does not have to repeat the rule.
-func assertRefusalReaches(t *testing.T, abilityName string, refusal string) {
-	t.Helper()
-
-	reply := `{"message":"` + refusal + `"}`
-	assert.Equal(t, reply, relayedBy(t, abilityName, apitool.TradingServiceRefused, reply), abilityName)
-}
-
-func relayedBy(t *testing.T, abilityName string, outcome apitool.TradingServiceOutcome, reply string) string {
-	t.Helper()
-
-	return answerOf(t, abilityName, apitool.TradingServiceResponseVo{Outcome: outcome, Content: reply}).Content
-}
-
-// readingHintOf is the guide that arrives with this tool's answer, wherever it is put.
-func readingHintOf(t *testing.T, abilityName string, reply string) string {
-	t.Helper()
-
-	explained := struct {
-		ReadingHint string `json:"readingHint"`
-		Result      struct {
-			ReadingHint string `json:"readingHint"`
-		} `json:"result"`
-	}{}
-	require.NoError(t, json.Unmarshal(
-		[]byte(relayedBy(t, abilityName, apitool.TradingServiceSucceeded, reply)), &explained))
-	hint := explained.ReadingHint + explained.Result.ReadingHint
-	require.NotEmpty(t, hint, abilityName)
-
-	return hint
-}
-
 func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		abilityName string
 		reply       string
@@ -80,7 +48,8 @@ func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
 		t.Run(testCase.abilityName, func(t *testing.T) {
 			explained := map[string]json.RawMessage{}
 			require.NoError(t, json.Unmarshal([]byte(
-				relayedBy(t, testCase.abilityName, apitool.TradingServiceSucceeded, testCase.reply)), &explained))
+				assistant.ReplyOf(t, testCase.abilityName,
+					apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: testCase.reply}).Content), &explained))
 			if testCase.isInResult {
 				result := map[string]json.RawMessage{}
 				require.NoError(t, json.Unmarshal(explained["result"], &result))
@@ -94,7 +63,7 @@ func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
 			require.NoError(t, err)
 
 			assert.JSONEq(t, testCase.reply, string(unexplained))
-			assert.LessOrEqual(t, utf8.RuneCountInString(readingHintOf(t, testCase.abilityName, testCase.reply)), maximumReadingHintCharacters)
+			assert.LessOrEqual(t, utf8.RuneCountInString(assistant.ReadingHintOf(t, testCase.abilityName, testCase.reply)), maximumReadingHintCharacters)
 		})
 	}
 }
@@ -102,12 +71,13 @@ func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
 // A bot is not a run that finishes: whatever state it is in, what stopped a symbol and
 // whether real money is at stake have to reach the assistant.
 func TestAStrategyBotIsExplainedWhateverStateItIsIn(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, state := range []string{
 		`"runState":"running"`, `"runState":"stopped"`, `"status":"running"`, `"status":"queued"`,
 	} {
 		for _, abilityName := range everyAbilityThatExplainsAStrategyBot {
 			t.Run(abilityName+" "+state, func(t *testing.T) {
-				hint := readingHintOf(t, abilityName,
+				hint := assistant.ReadingHintOf(t, abilityName,
 					`{"id":7,`+state+`,"watchedSymbols":[{"symbol":"BTCUSDT","haltReason":"scriptFailed"}],"autoOrderEnabled":true}`)
 
 				assert.Contains(t, hint, "haltReason")
@@ -118,6 +88,7 @@ func TestAStrategyBotIsExplainedWhateverStateItIsIn(t *testing.T) {
 }
 
 func TestAnswersWithNothingToExplainAreHandedOnUntouched(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		name        string
 		abilityName string
@@ -138,7 +109,8 @@ func TestAnswersWithNothingToExplainAreHandedOnUntouched(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			assert.Equal(t, testCase.reply, relayedBy(t, testCase.abilityName, testCase.outcome, testCase.reply))
+			assert.Equal(t, testCase.reply, assistant.ReplyOf(t, testCase.abilityName,
+				apitool.TradingServiceResponseVo{Outcome: testCase.outcome, Content: testCase.reply}).Content)
 		})
 	}
 }

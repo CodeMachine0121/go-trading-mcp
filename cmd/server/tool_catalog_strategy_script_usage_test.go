@@ -27,6 +27,7 @@ func aScriptWriteForm(extraBoxes map[string]json.RawMessage) map[string]json.Raw
 // Creating a script forwards the usage only when one is given; left out, the trading
 // service makes it a calculation script.
 func TestCreatingAStrategyScriptForwardsTheUsageOnlyWhenGiven(t *testing.T) {
+	assistant := newAssistant(t)
 	testCases := []struct {
 		name        string
 		givenUsage  string
@@ -46,7 +47,7 @@ func TestCreatingAStrategyScriptForwardsTheUsageOnlyWhenGiven(t *testing.T) {
 				extraBoxes["usage"] = json.RawMessage(testCase.givenUsage)
 			}
 
-			request, err := requestOf(t, "trading_create_strategy_script", aScriptWriteForm(extraBoxes))
+			request, err := assistant.RequestOf(t, "trading_create_strategy_script", aScriptWriteForm(extraBoxes))
 
 			require.NoError(t, err)
 			if testCase.mustSend != "" {
@@ -60,9 +61,9 @@ func TestCreatingAStrategyScriptForwardsTheUsageOnlyWhenGiven(t *testing.T) {
 }
 
 func TestCreatingAStrategyScriptSaysWhatTheUsageIs(t *testing.T) {
-	ability := toolNamed(t, "trading_create_strategy_script")
+	ability := newAssistant(t).Tool(t, "trading_create_strategy_script")
 
-	usage, isDeclared := boxNamed(ability, "usage")
+	usage, isDeclared := ability.Parameter("usage")
 	require.True(t, isDeclared)
 	assert.False(t, usage.IsRequired)
 	assert.Equal(t, "chart 或 calculation（預設）", usage.Description)
@@ -73,13 +74,14 @@ func TestCreatingAStrategyScriptSaysWhatTheUsageIs(t *testing.T) {
 // A rewrite never carries a usage: the trading service refuses a rewrite that does, so
 // one the assistant sends anyway is dropped rather than forwarded to be refused.
 func TestRewritingAStrategyScriptNeverCarriesAUsage(t *testing.T) {
-	ability := toolNamed(t, "trading_update_strategy_script")
+	assistant := newAssistant(t)
+	ability := assistant.Tool(t, "trading_update_strategy_script")
 
-	_, isDeclared := boxNamed(ability, "usage")
+	_, isDeclared := ability.Parameter("usage")
 	assert.False(t, isDeclared)
 	assert.Contains(t, ability.Description, "改用途用 trading_switch_strategy_script_usage")
 
-	request, err := requestOf(t, "trading_update_strategy_script", aScriptWriteForm(map[string]json.RawMessage{"usage": json.RawMessage(`"chart"`)}))
+	request, err := assistant.RequestOf(t, "trading_update_strategy_script", aScriptWriteForm(map[string]json.RawMessage{"usage": json.RawMessage(`"chart"`)}))
 	require.NoError(t, err)
 	assert.Equal(t, "/strategy-scripts/5", request.Path)
 	assert.NotContains(t, string(request.Body), "usage")
@@ -87,9 +89,10 @@ func TestRewritingAStrategyScriptNeverCarriesAUsage(t *testing.T) {
 
 // Switching goes to the script's own usage address with nothing but the usage.
 func TestSwitchingAStrategyScriptsUsageSendsOnlyTheUsage(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, givenUsage := range []string{"chart", "calculation"} {
 		t.Run(givenUsage, func(t *testing.T) {
-			request, err := requestOf(t, "trading_switch_strategy_script_usage", map[string]json.RawMessage{
+			request, err := assistant.RequestOf(t, "trading_switch_strategy_script_usage", map[string]json.RawMessage{
 				"id":    json.RawMessage(`"5"`),
 				"usage": json.RawMessage(`"` + givenUsage + `"`),
 				"name":  json.RawMessage(`"不該送出"`),
@@ -104,14 +107,14 @@ func TestSwitchingAStrategyScriptsUsageSendsOnlyTheUsage(t *testing.T) {
 }
 
 func TestSwitchingAStrategyScriptsUsageHoldsBackAMissingUsage(t *testing.T) {
-	_, err := requestOf(t, "trading_switch_strategy_script_usage", map[string]json.RawMessage{"id": json.RawMessage(`"5"`)})
+	_, err := newAssistant(t).RequestOf(t, "trading_switch_strategy_script_usage", map[string]json.RawMessage{"id": json.RawMessage(`"5"`)})
 
 	require.ErrorIs(t, err, apitool.ErrRequiredArgumentMissing)
 	assert.ErrorContains(t, err, "usage")
 }
 
 func TestSwitchingAStrategyScriptsUsageSaysWhenItIsRefusedAndWhatItKeeps(t *testing.T) {
-	description := toolNamed(t, "trading_switch_strategy_script_usage").Description
+	description := newAssistant(t).Tool(t, "trading_switch_strategy_script_usage").Description
 
 	for _, phrase := range []string{
 		"含市集副本",
@@ -135,14 +138,16 @@ func TestEveryAbilityAboutAScriptsUsageSaysWhereEachUsageGoes(t *testing.T) {
 }
 
 func TestTheMarketplaceSaysScriptsCarryTheirUsageIntoCopies(t *testing.T) {
-	assert.Contains(t, toolNamed(t, "trading_adopt_strategy_script").Description, "作者之後的改動不會影響它")
-	assert.Contains(t, toolNamed(t, "trading_switch_strategy_script_usage").Description, "含市集副本")
+	assistant := newAssistant(t)
+	assert.Contains(t, assistant.Tool(t, "trading_adopt_strategy_script").Description, "作者之後的改動不會影響它")
+	assert.Contains(t, assistant.Tool(t, "trading_switch_strategy_script_usage").Description, "含市集副本")
 }
 
 func TestBothTradingStrategyWritesSayOnlyCalculationScriptsMayBeSignalSources(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
 		t.Run(abilityName, func(t *testing.T) {
-			signalSources, isDeclared := boxNamed(toolNamed(t, abilityName), "signalSources")
+			signalSources, isDeclared := assistant.Tool(t, abilityName).Parameter("signalSources")
 
 			require.True(t, isDeclared)
 			assert.Contains(t, signalSources.Description, "只能指名你自己的（含市集副本）、計算用的策略腳本")
@@ -151,9 +156,10 @@ func TestBothTradingStrategyWritesSayOnlyCalculationScriptsMayBeSignalSources(t 
 }
 
 func TestBothScriptBacktestsSayTheNamedScriptMustBeACalculationOne(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range []string{"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script"} {
 		t.Run(abilityName, func(t *testing.T) {
-			strategyScriptID, isDeclared := boxNamed(toolNamed(t, abilityName), "strategyScriptId")
+			strategyScriptID, isDeclared := assistant.Tool(t, abilityName).Parameter("strategyScriptId")
 
 			require.True(t, isDeclared)
 			assert.Contains(t, strategyScriptID.Description, "既有的計算用策略腳本")
@@ -163,9 +169,10 @@ func TestBothScriptBacktestsSayTheNamedScriptMustBeACalculationOne(t *testing.T)
 }
 
 func TestBothScreeningProfileWritesSayTheScriptMustBeACalculationOne(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range []string{"trading_create_symbol_screening_profile", "trading_update_symbol_screening_profile"} {
 		t.Run(abilityName, func(t *testing.T) {
-			strategyScriptID, _ := boxNamed(toolNamed(t, abilityName), "strategyScriptId")
+			strategyScriptID, _ := assistant.Tool(t, abilityName).Parameter("strategyScriptId")
 
 			assert.Contains(t, strategyScriptID.Description, "計算用策略腳本")
 		})
@@ -173,9 +180,10 @@ func TestBothScreeningProfileWritesSayTheScriptMustBeACalculationOne(t *testing.
 }
 
 func TestBothIndicatorCalculationsSayEitherUsageCalculates(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, abilityName := range []string{"trading_calculate_indicator", "trading_calculate_contract_indicator"} {
 		t.Run(abilityName, func(t *testing.T) {
-			strategyScriptID, _ := boxNamed(toolNamed(t, abilityName), "strategyScriptId")
+			strategyScriptID, _ := assistant.Tool(t, abilityName).Parameter("strategyScriptId")
 
 			assert.Contains(t, strategyScriptID.Description, "兩種用途都能算")
 		})
@@ -184,6 +192,7 @@ func TestBothIndicatorCalculationsSayEitherUsageCalculates(t *testing.T) {
 
 // Both parameters that take a usage spell the same two, and only the switch insists on one.
 func TestEveryUsageBoxSpellsTheSameTwoUsages(t *testing.T) {
+	assistant := newAssistant(t)
 	for _, testCase := range []struct {
 		abilityName string
 		isRequired  bool
@@ -192,7 +201,7 @@ func TestEveryUsageBoxSpellsTheSameTwoUsages(t *testing.T) {
 		{abilityName: "trading_switch_strategy_script_usage", isRequired: true},
 	} {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			usage, isDeclared := boxNamed(toolNamed(t, testCase.abilityName), "usage")
+			usage, isDeclared := assistant.Tool(t, testCase.abilityName).Parameter("usage")
 
 			require.True(t, isDeclared)
 			assert.Equal(t, testCase.isRequired, usage.IsRequired)
