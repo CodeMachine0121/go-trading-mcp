@@ -80,11 +80,17 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 	request apitool.TradingServiceRequestVo,
 	accessToken string,
 ) (apitool.TradingServiceResponseVo, error) {
+	question := questionVo{
+		method: methodsPerVerbs[request.Verb], path: request.Path, query: request.Query,
+		body: request.Body, contentType: "application/json", accepting: "application/json", accessToken: accessToken,
+	}
+
 	if request.LiveUpdateWaitLimit > 0 {
 		watchCtx, stopWatching := context.WithTimeout(ctx, request.LiveUpdateWaitLimit)
 		defer stopWatching()
 
-		httpResponse, sendError := tradingServiceProxy.send(watchCtx, request, accessToken, "text/event-stream") //nolint:bodyclose // closed by FirstUpdate
+		question.accepting = "text/event-stream"
+		httpResponse, sendError := tradingServiceProxy.ask(watchCtx, question) //nolint:bodyclose // closed by FirstUpdate
 		if sendError != nil {
 			return apitool.TradingServiceResponseVo{}, sendError
 		}
@@ -101,27 +107,12 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 	askCtx, stopWaiting := context.WithTimeout(ctx, responseWaitLimit)
 	defer stopWaiting()
 
-	httpResponse, sendError := tradingServiceProxy.send(askCtx, request, accessToken, "application/json") //nolint:bodyclose // closed by drainAndClose
+	httpResponse, sendError := tradingServiceProxy.ask(askCtx, question) //nolint:bodyclose // closed by Response
 	if sendError != nil {
 		return apitool.TradingServiceResponseVo{}, sendError
 	}
-	defer drainAndClose(httpResponse.Body)
 
-	// One byte past the ceiling tells an answer that just fits from one that was cut.
-	content, readError := io.ReadAll(io.LimitReader(httpResponse.Body, answerSizeCeiling+1))
-	if readError != nil {
-		return apitool.TradingServiceResponseVo{}, tradingServiceProxy.transportError(askCtx, readError)
-	}
-
-	// Decided before the answer becomes a string, which would copy all of it. A refusal that was cut is still a refusal,
-	// and an unknown identity still asks to reconnect.
-	if len(content) > answerSizeCeiling && outcomeOf(httpResponse.StatusCode) == apitool.TradingServiceSucceeded {
-		return apitool.TradingServiceResponseVo{}, fmt.Errorf(
-			"%w：超過 %d MiB", domainerror.ErrTradingServiceAnswerTooLarge, answerSizeCeiling>>20)
-	}
-
-	return responseOf(
-		httpResponse.StatusCode, string(content[:min(len(content), answerSizeCeiling)])), nil
+	return wholeAnswer{httpResponse: httpResponse}.Response(askCtx)
 }
 
 func (tradingServiceProxy *TradingServiceProxy) Inspect(
@@ -131,20 +122,13 @@ func (tradingServiceProxy *TradingServiceProxy) Inspect(
 	askCtx, stopWaiting := context.WithTimeout(ctx, tradingServiceProxy.requestTimeout)
 	defer stopWaiting()
 
-	httpRequest, buildError := http.NewRequestWithContext(
-		askCtx, http.MethodPost, tradingServiceProxy.baseUrl+"/oauth/introspection",
-		strings.NewReader(url.Values{"token": {accessToken}}.Encode()))
-	if buildError != nil {
-		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
-			"%w：%s", domainerror.ErrTradingServiceUnreachable, buildError.Error())
-	}
-
-	httpRequest.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	httpRequest.Header.Set("Accept", "application/json")
-
-	httpResponse, sendError := tradingServiceProxy.httpClient.Do(httpRequest) //nolint:bodyclose // closed by drainAndClose
+	httpResponse, sendError := tradingServiceProxy.ask(askCtx, questionVo{ //nolint:bodyclose // closed by drainAndClose
+		method: http.MethodPost, path: "/oauth/introspection",
+		body:        []byte(url.Values{"token": {accessToken}}.Encode()),
+		contentType: "application/x-www-form-urlencoded", accepting: "application/json",
+	})
 	if sendError != nil {
-		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, tradingServiceProxy.transportError(askCtx, sendError)
+		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, sendError
 	}
 	defer drainAndClose(httpResponse.Body)
 
@@ -154,61 +138,69 @@ func (tradingServiceProxy *TradingServiceProxy) Inspect(
 	}
 
 	var inspection connectorAuthorizationInspectionWire
-	if decodeError := json.NewDecoder(
-		io.LimitReader(httpResponse.Body, answerSizeCeiling)).Decode(&inspection); decodeError != nil {
-		if errors.Is(decodeError, context.DeadlineExceeded) || errors.Is(askCtx.Err(), context.DeadlineExceeded) {
-			return connectorauthorization.ConnectorAuthorizationInspectionVo{}, tradingServiceProxy.transportError(askCtx, decodeError)
-		}
-
+	decodeError := json.NewDecoder(io.LimitReader(httpResponse.Body, answerSizeCeiling)).Decode(&inspection)
+	switch {
+	case decodeError == nil:
+		return inspection.ToConnectorAuthorizationInspectionVo(), nil
+	case hasTimedOut(askCtx, decodeError):
+		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, transportError(askCtx, decodeError)
+	default:
 		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
 			"%w：交易服務回了一份看不懂的外掛授權確認", domainerror.ErrTradingServiceUnreachable)
 	}
-
-	return inspection.ToConnectorAuthorizationInspectionVo(), nil
 }
 
-// send is the one place a request actually leaves this process.
-func (tradingServiceProxy *TradingServiceProxy) send(
-	ctx context.Context,
-	request apitool.TradingServiceRequestVo,
-	accessToken string,
-	accepting string,
-) (*http.Response, error) {
+// questionVo is one request as it goes over the wire.
+type questionVo struct {
+	method string
+	path   string
+	query  map[string]string
+	body   []byte
+	// contentType is only sent together with a body.
+	contentType string
+	accepting   string
+	// accessToken is empty when the caller brought none, and when the question is about a token.
+	accessToken string
+}
+
+// ask is the one place a request actually leaves this process. The caller closes the body of the answer.
+func (tradingServiceProxy *TradingServiceProxy) ask(ctx context.Context, question questionVo) (*http.Response, error) {
 	query := url.Values{}
-	for name, value := range request.Query {
+	for name, value := range question.query {
 		query.Set(name, value)
 	}
-
-	address := tradingServiceProxy.baseUrl + request.Path
+	address := tradingServiceProxy.baseUrl + question.path
 	if len(query) > 0 {
 		address += "?" + query.Encode()
 	}
 
-	httpRequest, buildError := http.NewRequestWithContext(
-		ctx, methodsPerVerbs[request.Verb], address, bytes.NewReader(request.Body))
+	httpRequest, buildError := http.NewRequestWithContext(ctx, question.method, address, bytes.NewReader(question.body))
 	if buildError != nil {
 		return nil, fmt.Errorf("%w：%s", domainerror.ErrTradingServiceUnreachable, buildError.Error())
 	}
-
-	httpRequest.Header.Set("Accept", accepting)
-	if len(request.Body) > 0 {
-		httpRequest.Header.Set("Content-Type", "application/json")
+	httpRequest.Header.Set("Accept", question.accepting)
+	if len(question.body) > 0 {
+		httpRequest.Header.Set("Content-Type", question.contentType)
 	}
-
-	if accessToken != "" {
-		httpRequest.Header.Set("Authorization", "Bearer "+accessToken)
+	if question.accessToken != "" {
+		httpRequest.Header.Set("Authorization", "Bearer "+question.accessToken)
 	}
 
 	httpResponse, sendError := tradingServiceProxy.httpClient.Do(httpRequest)
 	if sendError != nil {
-		return nil, tradingServiceProxy.transportError(ctx, sendError)
+		return nil, transportError(ctx, sendError)
 	}
 
 	return httpResponse, nil
 }
 
-func (tradingServiceProxy *TradingServiceProxy) transportError(ctx context.Context, cause error) error {
-	if errors.Is(cause, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+func hasTimedOut(ctx context.Context, cause error) bool {
+	return errors.Is(cause, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded)
+}
+
+// transportError tells a wait that ran out from a trading service that could not be reached.
+func transportError(ctx context.Context, cause error) error {
+	if hasTimedOut(ctx, cause) {
 		return fmt.Errorf("%w：%s", domainerror.ErrTradingServiceTimedOut, cause.Error())
 	}
 
