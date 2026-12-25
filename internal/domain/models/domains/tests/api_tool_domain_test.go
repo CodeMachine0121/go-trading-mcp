@@ -55,10 +55,40 @@ func TestBuildRequestEscapesAValueThatWouldOtherwiseNameSomethingElse(t *testing
 		vo.NewToolParameterVo("symbol", vo.ToolParameterKindString, "代號", true, vo.ToolParameterInPath),
 	)
 
-	request, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{"symbol": "a/b"}))
+	tests := []struct {
+		name     string
+		symbol   string
+		wantPath string
+	}{
+		{name: "Success: a query and a fragment mark", symbol: "a?b#c", wantPath: "/watchlist/a%3Fb%23c"},
+		{name: "Success: an escaped slash stays the text it is", symbol: "a%2Fb", wantPath: "/watchlist/a%252Fb"},
+		{name: "Success: dots inside a value", symbol: "BRK.B", wantPath: "/watchlist/BRK.B"},
+		{name: "Success: more dots than a parent folder", symbol: "...", wantPath: "/watchlist/..."},
+	}
 
-	require.NoError(t, buildError)
-	assert.Equal(t, "/watchlist/a%2Fb", request.Path)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			request, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{"symbol": tt.symbol}))
+
+			require.NoError(t, buildError)
+			assert.Equal(t, tt.wantPath, request.Path)
+		})
+	}
+}
+
+func TestBuildRequestRefusesAPathValueThatWouldNameSomethingElse(t *testing.T) {
+	apiTool := domains.NewApiToolDomain(
+		"trading_delete_strategy_script", "刪策略腳本", vo.RequestVerbRemove, "/strategy-scripts/{id}",
+		vo.NewToolParameterVo("id", vo.ToolParameterKindString, "識別碼", true, vo.ToolParameterInPath),
+	)
+	for _, id := range []string{".", "..", "/", "a/b", "../watchlist"} {
+		t.Run("Failure: "+id, func(t *testing.T) {
+			_, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{"id": id}))
+
+			require.ErrorIs(t, buildError, domains.ErrPathValueNotAllowed)
+			assert.EqualError(t, buildError, "放進網址的欄位不能是「.」或「..」，也不能含有「/」：id")
+		})
+	}
 }
 
 func TestBuildRequestLeavesOutBoxesThatWereNotFilledIn(t *testing.T) {

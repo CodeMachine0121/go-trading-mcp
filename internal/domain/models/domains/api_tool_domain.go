@@ -16,6 +16,11 @@ import (
 // again.
 var ErrRequiredArgumentMissing = errors.New("必填欄位沒有填")
 
+// ErrPathValueNotAllowed is what a value gets that would make the address name something else.
+// Escaping does not help: "." and ".." have nothing to escape, and the trading service reads an
+// escaped "/" as a "/" when it looks for the route.
+var ErrPathValueNotAllowed = errors.New("放進網址的欄位不能是「.」或「..」，也不能含有「/」")
+
 // ApiToolDomain is one thing this connector can do, and everything about how one
 // filled-in form turns into an ask the trading service understands.
 //
@@ -222,8 +227,8 @@ func (apiToolDomain ApiToolDomain) ToDefinitionDto() dto.ToolDefinitionDto {
 // BuildRequest turns one filled-in form into one ask.
 //
 // The caller says this once and gets something ready to send. Behind it: every
-// required box checked, every placeholder in the address filled and escaped, every
-// value routed to the place its declaration named, and whatever is left over
+// required box checked, every placeholder in the address filled and escaped (or refused
+// when its value would name something else), every value routed to the place its declaration named, and whatever is left over
 // gathered into the contents. A caller that had to sequence those four would be a
 // caller that could sequence them differently for the fifty-first ability.
 func (apiToolDomain ApiToolDomain) BuildRequest(
@@ -245,8 +250,11 @@ func (apiToolDomain ApiToolDomain) BuildRequest(
 
 		switch parameter.Location {
 		case vo.ToolParameterInPath:
-			path = strings.ReplaceAll(
-				path, "{"+parameter.Name+"}", url.PathEscape(arguments.PlainTextAt(parameter.Name)))
+			pathValue := arguments.PlainTextAt(parameter.Name)
+			if pathValue == "." || pathValue == ".." || strings.Contains(pathValue, "/") {
+				return vo.TradingServiceRequestVo{}, fmt.Errorf("%w：%s", ErrPathValueNotAllowed, parameter.Name)
+			}
+			path = strings.ReplaceAll(path, "{"+parameter.Name+"}", url.PathEscape(pathValue))
 		case vo.ToolParameterInQuery:
 			query[parameter.Name] = arguments.PlainTextAt(parameter.Name)
 		case vo.ToolParameterInBody:

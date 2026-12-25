@@ -88,6 +88,19 @@ func TestConnector_RefusesAnEmptyPathValueWithoutAskingTheTradingService(t *test
 	}
 }
 
+func TestConnector_RefusesAPathValueThatNamesSomethingElseWithoutAskingTheTradingService(t *testing.T) {
+	backend := startBackendStandIn(t, answerWith(http.StatusOK, []byte(`{}`)))
+	connector := startConnector(t, backend.URL)
+	for _, arguments := range []string{`{"id":"."}`, `{"id":".."}`, `{"id":"1/publication"}`} {
+		t.Run(arguments, func(t *testing.T) {
+			reply := connector.CallTool(t, "trading_delete_strategy_script", json.RawMessage(arguments))
+
+			assert.Equal(t, toolReply{Text: "放進網址的欄位不能是「.」或「..」，也不能含有「/」：id", IsError: true}, reply)
+			assert.Empty(t, backend.Received())
+		})
+	}
+}
+
 func TestConnector_RefusesAToolItDoesNotOfferWithoutAskingTheTradingService(t *testing.T) {
 	backend := startBackendStandIn(t, answerWith(http.StatusOK, []byte(`{}`)))
 	connector := startConnector(t, backend.URL)

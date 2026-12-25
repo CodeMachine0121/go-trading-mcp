@@ -203,8 +203,14 @@ func TestEveryAbilityTellsTheAssistantWhatItIsForAndWhatEachBoxMeans(t *testing.
 	}
 }
 
-func TestEveryAbilityRefusesAnEmptyValueInItsAddress(t *testing.T) {
+func TestEveryAbilityRefusesAValueThatWouldNameSomethingElseInItsAddress(t *testing.T) {
 	const marker = "in-the-address"
+	const missing = "必填欄位沒有填："
+	const unfit = "放進網址的欄位不能是「.」或「..」，也不能含有「/」："
+	refusalsPerValue := map[string]string{
+		`null`: missing, `""`: missing,
+		`"."`: unfit, `".."`: unfit, `"/"`: unfit, `"a/b"`: unfit, `"../watchlist"`: unfit, `"\u002e\u002e"`: unfit,
+	}
 	checkedParameterCount := 0
 	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
 		parameters := apiTool.ToDefinitionDto().Parameters
@@ -221,10 +227,10 @@ func TestEveryAbilityRefusesAnEmptyValueInItsAddress(t *testing.T) {
 			}
 
 			checkedParameterCount++
-			for _, empty := range []string{`null`, `""`} {
-				filledIn[parameter.Name] = json.RawMessage(empty)
+			for value, refusal := range refusalsPerValue {
+				filledIn[parameter.Name] = json.RawMessage(value)
 				_, buildError = apiTool.BuildRequest(domains.NewToolArgumentsDomain(filledIn))
-				assert.EqualError(t, buildError, "必填欄位沒有填："+parameter.Name, "%s with %s", apiTool.Name(), empty)
+				assert.EqualError(t, buildError, refusal+parameter.Name, "%s with %s", apiTool.Name(), value)
 			}
 		}
 	}
