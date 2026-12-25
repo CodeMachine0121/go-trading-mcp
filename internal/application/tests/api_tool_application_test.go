@@ -101,6 +101,16 @@ func TestAHalfFilledFormNamesTheMissingBoxAndIsNotSent(t *testing.T) {
 	assert.Contains(t, resultDto.Content, "lookbackDays")
 }
 
+// The proxy expects no call: what was never declared has no address to send anything to.
+func TestAnAbilityNeverDeclaredIsRefusedAndNothingIsSent(t *testing.T) {
+	connector := newConnector(t, checkHealth())
+
+	resultDto := connector.call("trading_no_such_ability", jamesAccessToken)
+
+	assert.Equal(t, dto.ToolOutcomeInvalidArguments, resultDto.Outcome)
+	assert.Equal(t, "外掛沒有這個能力", resultDto.Content)
+}
+
 func TestListingAbilitiesDescribesEveryOneOfThem(t *testing.T) {
 	connector := newConnector(t, listStrategyScripts(), checkHealth())
 
