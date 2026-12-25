@@ -7,7 +7,7 @@ import (
 )
 
 type connectorAuthorizationInspectionWire struct {
-	Active     bool   `json:"active"`
+	IsActive   bool   `json:"active"`
 	Subject    string `json:"sub"`
 	Audience   string `json:"aud"`
 	Expiration int64  `json:"exp"`
@@ -20,7 +20,7 @@ func (connectorAuthorizationInspectionWire connectorAuthorizationInspectionWire)
 	}
 
 	return connectorauthorization.ConnectorAuthorizationInspectionVo{
-		IsActive:  connectorAuthorizationInspectionWire.Active,
+		IsActive:  connectorAuthorizationInspectionWire.IsActive,
 		Subject:   connectorAuthorizationInspectionWire.Subject,
 		Audience:  connectorAuthorizationInspectionWire.Audience,
 		ExpiresAt: expiresAt,

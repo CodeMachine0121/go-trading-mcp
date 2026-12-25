@@ -44,9 +44,9 @@ func (apiToolDomain ApiToolDomain) Relay(
 
 	if apiToolDomain.tool.ReadingHint.Text != "" {
 		explained := NewReadingHintDomain(response.Content, apiToolDomain.tool.ReadingHint.Text)
-		isExplained := explained.ExplainsReplyWith(apiToolDomain.tool.ReadingHint.RecognisedByField)
+		isExplained := explained.CanExplain(apiToolDomain.tool.ReadingHint.RecognisedByField)
 		if apiToolDomain.tool.ReadingHint.NeedsFinishedRun {
-			isExplained = explained.ExplainsFinishedReplyWith(apiToolDomain.tool.ReadingHint.RecognisedByField)
+			isExplained = explained.CanExplainFinished(apiToolDomain.tool.ReadingHint.RecognisedByField)
 		}
 		if isExplained {
 			response.Content = explained.ToExplainedContent()

@@ -20,17 +20,17 @@ func NewReadingHintDomain(content string, hint string) ReadingHintDomain {
 	return ReadingHintDomain{content: content, hint: hint}
 }
 
-// ExplainsReplyWith is whether the reply is an object that has this field filled in,
+// CanExplain is whether the reply is an object that has this field filled in,
 // whatever state it says it is in.
-func (readingHintDomain ReadingHintDomain) ExplainsReplyWith(fieldName string) bool {
+func (readingHintDomain ReadingHintDomain) CanExplain(fieldName string) bool {
 	reply, _ := rawjson.ParseObject([]byte(readingHintDomain.content))
 
 	return rawjson.IsPresent(reply[fieldName])
 }
 
-// ExplainsFinishedReplyWith is the same for a run that is asked for now and finishes
+// CanExplainFinished is the same for a run that is asked for now and finishes
 // later: while it is still queued or running there is nothing in it to read.
-func (readingHintDomain ReadingHintDomain) ExplainsFinishedReplyWith(fieldName string) bool {
+func (readingHintDomain ReadingHintDomain) CanExplainFinished(fieldName string) bool {
 	reply, _ := rawjson.ParseObject([]byte(readingHintDomain.content))
 	switch string(reply["status"]) {
 	case `"queued"`, `"running"`:

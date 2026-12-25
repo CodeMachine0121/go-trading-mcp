@@ -46,7 +46,7 @@ func TestAReplyThatIsNotARunIsExplainedInAnyState(t *testing.T) {
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.expected,
-				NewReadingHintDomain(testCase.content, "讀法").ExplainsReplyWith("watchedSymbols"))
+				NewReadingHintDomain(testCase.content, "讀法").CanExplain("watchedSymbols"))
 		})
 	}
 }
@@ -71,7 +71,7 @@ func TestOnlyAFinishedReplyOfTheRightKindIsExplained(t *testing.T) {
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.expected,
-				NewReadingHintDomain(testCase.content, "讀法").ExplainsFinishedReplyWith("candidates"))
+				NewReadingHintDomain(testCase.content, "讀法").CanExplainFinished("candidates"))
 		})
 	}
 }

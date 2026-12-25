@@ -79,7 +79,7 @@ type walkForwardWindow struct {
 	ChosenValues          json.RawMessage `json:"chosenValues"`
 	TuningSelectionFigure json.RawMessage `json:"tuningSelectionFigure"`
 	ValidationSummary     json.RawMessage `json:"validationSummary"`
-	NoSelectableValues    bool            `json:"noSelectableValues"`
+	HasNoSelectableValues bool            `json:"noSelectableValues"`
 	FailureReason         string          `json:"failureReason"`
 }
 
@@ -103,7 +103,7 @@ func (w walkForwardWindow) Row() json.RawMessage {
 		{Name: "validationPositionOpenCount", Value: rawjson.OrNull(figures.PositionOpenCount)},
 	}
 	switch {
-	case w.NoSelectableValues:
+	case w.HasNoSelectableValues:
 		row = append(row, rawjson.Field{Name: "remark", Value: rawjson.Text(walkForwardNoSelectableValues)})
 	case w.FailureReason != "":
 		row = append(row, rawjson.Field{Name: "remark", Value: rawjson.Text(w.FailureReason)})

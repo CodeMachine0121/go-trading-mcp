@@ -16,7 +16,7 @@ type condensedStrategyBotRunsPayload struct {
 	Runs          rawjson.List `json:"runs"`
 	TotalCount    int          `json:"totalCount"`
 	ReturnedCount int          `json:"returnedCount"`
-	Truncated     bool         `json:"truncated"`
+	IsTruncated   bool         `json:"truncated"`
 	Hint          string       `json:"hint"`
 }
 
@@ -44,7 +44,7 @@ func (strategyBotRunsResponseDomain StrategyBotRunsResponseDomain) Condense() st
 		Runs:          runs[:condensedStrategyBotRunLimit],
 		TotalCount:    len(runs),
 		ReturnedCount: condensedStrategyBotRunLimit,
-		Truncated:     true,
+		IsTruncated:   true,
 		Hint:          strategyBotRunsTruncatedHint,
 	}))
 }

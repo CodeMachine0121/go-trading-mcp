@@ -19,8 +19,8 @@ var gzipWriterPool = sync.Pool{
 
 type gzipResponseWriter struct {
 	http.ResponseWriter
-	gzipWriter    *gzip.Writer
-	headerWritten bool
+	gzipWriter      *gzip.Writer
+	isHeaderWritten bool
 }
 
 func (writer *gzipResponseWriter) WriteHeader(statusCode int) {
@@ -28,10 +28,10 @@ func (writer *gzipResponseWriter) WriteHeader(statusCode int) {
 		writer.ResponseWriter.WriteHeader(statusCode)
 		return
 	}
-	if writer.headerWritten {
+	if writer.isHeaderWritten {
 		return
 	}
-	writer.headerWritten = true
+	writer.isHeaderWritten = true
 
 	header := writer.Header()
 	contentType := strings.ToLower(strings.TrimSpace(header.Get("Content-Type")))
@@ -52,7 +52,7 @@ func (writer *gzipResponseWriter) WriteHeader(statusCode int) {
 }
 
 func (writer *gzipResponseWriter) Write(data []byte) (int, error) {
-	if !writer.headerWritten {
+	if !writer.isHeaderWritten {
 		if writer.Header().Get("Content-Type") == "" {
 			writer.Header().Set("Content-Type", http.DetectContentType(data))
 		}
@@ -67,7 +67,7 @@ func (writer *gzipResponseWriter) Write(data []byte) (int, error) {
 }
 
 func (writer *gzipResponseWriter) Flush() {
-	if !writer.headerWritten {
+	if !writer.isHeaderWritten {
 		writer.WriteHeader(http.StatusOK)
 	}
 	if writer.gzipWriter != nil {
