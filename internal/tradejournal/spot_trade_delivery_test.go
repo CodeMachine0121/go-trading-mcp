@@ -1,4 +1,4 @@
-package main
+package tradejournal
 
 import (
 	"encoding/json"
@@ -26,6 +26,19 @@ var everySpotTradeJournalAbility = []string{
 	"trading_delete_spot_trade",
 	"trading_get_spot_trade_statistics",
 	"trading_compare_spot_trades_with_backtest",
+}
+
+func buildTradeJournalRequest(
+	t *testing.T,
+	abilityName string,
+	boxes map[string]json.RawMessage,
+) apitool.TradingServiceRequestVo {
+	t.Helper()
+
+	request, err := newAssistant(t).RequestOf(t, abilityName, boxes)
+	require.NoError(t, err)
+
+	return request
 }
 
 func TestEverySpotAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {

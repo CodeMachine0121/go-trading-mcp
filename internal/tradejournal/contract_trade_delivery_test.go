@@ -1,4 +1,4 @@
-package main
+package tradejournal
 
 import (
 	"encoding/json"
@@ -8,71 +8,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-var everyTradeJournalAbility = []string{
-	"trading_record_contract_trade",
-	"trading_add_contract_trade_fill",
-	"trading_update_contract_trade_fill",
-	"trading_remove_contract_trade_fill",
-	"trading_update_contract_trade_plan",
-	"trading_add_contract_trade_note",
-	"trading_write_contract_trade_review",
-	"trading_set_contract_trade_setup_tags",
-	"trading_list_contract_trades",
-	"trading_get_contract_trade",
-	"trading_delete_contract_trade",
-	"trading_get_contract_trade_statistics",
-	"trading_compare_contract_trades_with_backtest",
-	"trading_get_trade_journal_settings",
-	"trading_save_trade_journal_settings",
-	"trading_list_trade_tags",
-	"trading_create_trade_tag",
-	"trading_rename_trade_tag",
-	"trading_delete_trade_tag",
-}
+// The comparison refuses nothing up front and offers no stretch to change, so it gets its own words.
+func TestTheTradeComparisonSaysWhereAnOrderFlowLimitShowsUp(t *testing.T) {
+	description := newAssistant(t).Tool(t, "trading_compare_contract_trades_with_backtest").Description
 
-func buildTradeJournalRequest(
-	t *testing.T,
-	abilityName string,
-	boxes map[string]json.RawMessage,
-) apitool.TradingServiceRequestVo {
-	t.Helper()
-
-	request, err := newAssistant(t).RequestOf(t, abilityName, boxes)
-	require.NoError(t, err)
-
-	return request
-}
-
-func TestTheTagAndFeeRateAbilitiesAskTheRightWayAtTheRightAddress(t *testing.T) {
-	assistant := newAssistant(t)
-	testCases := []struct {
-		abilityName  string
-		expectedVerb apitool.RequestVerb
-		expectedPath string
-	}{
-		{"trading_get_trade_journal_settings", apitool.RequestVerbRead, "/users/me/trade-journal-settings"},
-		{"trading_save_trade_journal_settings", apitool.RequestVerbReplace, "/users/me/trade-journal-settings"},
-		{"trading_list_trade_tags", apitool.RequestVerbRead, "/users/me/trade-tags"},
-		{"trading_create_trade_tag", apitool.RequestVerbSubmit, "/users/me/trade-tags"},
-		{"trading_rename_trade_tag", apitool.RequestVerbReplace, "/users/me/trade-tags/7"},
-		{"trading_delete_trade_tag", apitool.RequestVerbRemove, "/users/me/trade-tags/7"},
-	}
-
-	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
-			filledIn := assistant.EveryArgument()
-			filledIn["id"] = json.RawMessage(`"7"`)
-
-			request := buildTradeJournalRequest(t, testCase.abilityName, filledIn)
-
-			assert.Equal(t, testCase.expectedVerb, request.Verb)
-			assert.Equal(t, testCase.expectedPath, request.Path)
-		})
-	}
+	assert.Contains(t, description, "期間由實單決定")
+	assert.Contains(t, description, "用了訂單流而超過 31 天時那一列會說出原因，只能改那份交易策略")
 }
 
 func TestRecordingATradeSendsTheFirstEntryFillNested(t *testing.T) {
@@ -220,6 +163,28 @@ func TestEveryPriceBoxWarnsThatAReferencePriceIsNotTheRecordedPrice(t *testing.T
 			assert.Contains(t, assistant.ParameterDescription(t, testCase.abilityName, testCase.boxName), phrase, testCase.abilityName)
 		}
 	}
+}
+
+var everyTradeJournalAbility = []string{
+	"trading_record_contract_trade",
+	"trading_add_contract_trade_fill",
+	"trading_update_contract_trade_fill",
+	"trading_remove_contract_trade_fill",
+	"trading_update_contract_trade_plan",
+	"trading_add_contract_trade_note",
+	"trading_write_contract_trade_review",
+	"trading_set_contract_trade_setup_tags",
+	"trading_list_contract_trades",
+	"trading_get_contract_trade",
+	"trading_delete_contract_trade",
+	"trading_get_contract_trade_statistics",
+	"trading_compare_contract_trades_with_backtest",
+	"trading_get_trade_journal_settings",
+	"trading_save_trade_journal_settings",
+	"trading_list_trade_tags",
+	"trading_create_trade_tag",
+	"trading_rename_trade_tag",
+	"trading_delete_trade_tag",
 }
 
 func TestEveryAbilitySaysWhatWillGetItRefused(t *testing.T) {

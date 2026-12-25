@@ -74,11 +74,3 @@ func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
 	}
 	assert.Contains(t, assistant.ReadingHintOf(t, "trading_update_strategy_bot", aStrategyBotReply), "orderFlowRefused 是訂單流超過上限")
 }
-
-// The comparison refuses nothing up front and offers no stretch to change, so it gets its own words.
-func TestTheTradeComparisonSaysWhereAnOrderFlowLimitShowsUp(t *testing.T) {
-	description := newAssistant(t).Tool(t, "trading_compare_contract_trades_with_backtest").Description
-
-	assert.Contains(t, description, "期間由實單決定")
-	assert.Contains(t, description, "用了訂單流而超過 31 天時那一列會說出原因，只能改那份交易策略")
-}
