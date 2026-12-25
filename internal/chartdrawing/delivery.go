@@ -1,10 +1,11 @@
-package main
+package chartdrawing
 
 import (
 	"slices"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 var chartDrawingBoardParameters = []apitool.ToolParameterVo{
@@ -12,7 +13,7 @@ var chartDrawingBoardParameters = []apitool.ToolParameterVo{
 	apitool.NewPathParameterVo("symbol", "交易標的"),
 }
 
-var chartDrawingApiTools = []apitool.ApiToolVo{
+var tools = []apitool.ApiToolVo{
 	{
 		Name:        "trading_get_chart_drawings",
 		Description: "看一份繪圖板，**畫線或移除前先讀一次**。source 為 assistant 的是助手畫的，manual 的是使用者手畫的。brush（奇異筆）是手畫曲線，錨點時間不一定對得上 K 線，過密時只回取樣的 20 點。",
@@ -20,7 +21,7 @@ var chartDrawingApiTools = []apitool.ApiToolVo{
 		Path:        "/users/me/chart-drawings/{market}/{symbol}",
 		Parameters:  chartDrawingBoardParameters,
 		Condense: func(content string) string {
-			return domains.NewChartDrawingBoardResponseDomain(content).ToCondensedContent()
+			return NewChartDrawingBoardResponseDomain(content).ToCondensedContent()
 		},
 	},
 	{
@@ -50,4 +51,14 @@ var chartDrawingApiTools = []apitool.ApiToolVo{
 			},
 		),
 	},
+}
+
+// Deps is what the composition root hands over.
+type Deps struct {
+	ToolHandler *apitool.Handler
+}
+
+// Register offers the tools of the drawings on a chart on the server.
+func Register(server *mcp.Server, deps Deps) {
+	deps.ToolHandler.Register(server, tools...)
 }

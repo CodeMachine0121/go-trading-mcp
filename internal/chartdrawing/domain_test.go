@@ -1,4 +1,4 @@
-package domains_test
+package chartdrawing
 
 import (
 	"encoding/json"
@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 func aBrushDrawingWith(id int, anchorCount int) string {
@@ -31,7 +31,7 @@ func TestChartDrawingBoardSamplesOversizedBrushAndLeavesOtherDrawingsUntouched(t
 	raw := `{"market":"contract","symbol":"BTCUSDT","revision":7,"drawings":[` +
 		trendLine + `,` + shortBrush + `,` + longBrush + `]}`
 
-	condensed := domains.NewChartDrawingBoardResponseDomain(raw).ToCondensedContent()
+	condensed := NewChartDrawingBoardResponseDomain(raw).ToCondensedContent()
 
 	assert.Contains(t, condensed, `"label":"<手畫> & 筆跡"`, "must not HTML-escape")
 
@@ -81,7 +81,7 @@ func TestChartDrawingBoardSamplesOversizedBrushAndLeavesOtherDrawingsUntouched(t
 func TestChartDrawingBoardSamplesBrushAtLimitPlusOneKeepingBothEnds(t *testing.T) {
 	raw := `{"market":"spot","symbol":"BTCUSDT","revision":2,"drawings":[` + aBrushDrawingWith(9, 21) + `]}`
 
-	condensed := domains.NewChartDrawingBoardResponseDomain(raw).ToCondensedContent()
+	condensed := NewChartDrawingBoardResponseDomain(raw).ToCondensedContent()
 
 	decoded := struct {
 		Drawings []struct {
@@ -116,7 +116,30 @@ func TestChartDrawingBoardHandsBackUntouchedWhenNoBrushExceedsLimitOrUnrecognize
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.content,
-				domains.NewChartDrawingBoardResponseDomain(testCase.content).ToCondensedContent())
+				NewChartDrawingBoardResponseDomain(testCase.content).ToCondensedContent())
 		})
 	}
+}
+
+func TestChartDrawingBoardIsCondensedOnlyWhenSucceeded(t *testing.T) {
+	largePayload := `{"market":"spot","symbol":"BTCUSDT","revision":1,"drawings":[` + aBrushDrawingWith(1, 30) + `]}`
+	tool := apitool.ApiToolVo{
+		Name: "board", Description: "繪圖板",
+		Verb: apitool.RequestVerbRead, Path: "/d",
+		Condense: func(content string) string {
+			return NewChartDrawingBoardResponseDomain(content).ToCondensedContent()
+		},
+	}.ToDomain(apitool.WaitLimitsVo{})
+
+	succeeded := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceSucceeded, Content: largePayload})
+	assert.Contains(t, succeeded.Content, `"anchorTotalCount":30`)
+
+	refused := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceRefused, Content: largePayload})
+	assert.Equal(t, largePayload, refused.Content)
+
+	unrecognized := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceIdentityNotRecognized, Content: largePayload})
+	assert.Equal(t, largePayload, unrecognized.Content)
 }

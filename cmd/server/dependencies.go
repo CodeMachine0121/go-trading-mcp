@@ -7,6 +7,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/chartdrawing"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/contractkcandle"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/contractmarketdata"
@@ -121,6 +122,7 @@ func buildMcpServer(
 	tradingsymbol.Register(server, tradingsymbol.Deps{ToolHandler: toolHandler})
 	watchlist.Register(server, watchlist.Deps{ToolHandler: toolHandler})
 	indicator.Register(server, indicator.Deps{ToolHandler: toolHandler})
+	chartdrawing.Register(server, chartdrawing.Deps{ToolHandler: toolHandler})
 
 	return server
 }

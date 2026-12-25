@@ -99,6 +99,5 @@ func apiToolCatalog() []apitool.ApiToolVo {
 		tradeJournalApiTools,
 		spotTradeJournalApiTools,
 		symbolScreeningApiTools,
-		chartDrawingApiTools,
 	)
 }

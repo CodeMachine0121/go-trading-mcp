@@ -227,18 +227,6 @@ func TestEveryCondensationKindCondensesOnlyWhenSucceeded(t *testing.T) {
 			largePayload:       aBotRunsArrayWith(55),
 			expectedMarkerJson: `"totalCount":55`,
 		},
-		{
-			name: "chart drawing board",
-			tool: apitool.ApiToolVo{
-				Name: "board", Description: "繪圖板",
-				Verb: apitool.RequestVerbRead, Path: "/d",
-				Condense: func(content string) string {
-					return domains.NewChartDrawingBoardResponseDomain(content).ToCondensedContent()
-				},
-			},
-			largePayload:       `{"market":"spot","symbol":"BTCUSDT","revision":1,"drawings":[` + aBrushDrawingWith(1, 30) + `]}`,
-			expectedMarkerJson: `"anchorTotalCount":30`,
-		},
 	}
 
 	for _, testCase := range testCases {

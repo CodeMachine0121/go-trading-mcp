@@ -1,4 +1,4 @@
-package domains
+package chartdrawing
 
 import (
 	"encoding/json"
