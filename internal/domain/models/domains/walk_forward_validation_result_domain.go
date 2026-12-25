@@ -1,9 +1,9 @@
 package domains
 
 import (
-	"bytes"
 	"encoding/json"
-	"strconv"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/rawjson"
 )
 
 const (
@@ -38,101 +38,76 @@ func (walkForwardValidationResultDomain WalkForwardValidationResultDomain) ToCon
 		Axes            []struct {
 			Label json.RawMessage `json:"label"`
 		} `json:"axes"`
-		Windows []struct {
-			ValidationStartTime   json.RawMessage `json:"validationStartTime"`
-			ValidationEndTime     json.RawMessage `json:"validationEndTime"`
-			ChosenValues          json.RawMessage `json:"chosenValues"`
-			TuningSelectionFigure json.RawMessage `json:"tuningSelectionFigure"`
-			ValidationSummary     json.RawMessage `json:"validationSummary"`
-			NoSelectableValues    bool            `json:"noSelectableValues"`
-			FailureReason         string          `json:"failureReason"`
-		} `json:"windows"`
-		WalkForwardEfficiency        json.RawMessage `json:"walkForwardEfficiency"`
-		CombinedValidationReturnRate json.RawMessage `json:"combinedValidationReturnRate"`
+		Windows                      []walkForwardWindow `json:"windows"`
+		WalkForwardEfficiency        json.RawMessage     `json:"walkForwardEfficiency"`
+		CombinedValidationReturnRate json.RawMessage     `json:"combinedValidationReturnRate"`
 	}{}
 	if json.Unmarshal(walkForwardValidationResultDomain.content, &result) != nil || result.Windows == nil {
 		return "", false
 	}
 
-	// rawOrNull copies a figure as written, and one left out as null.
-	rawOrNull := func(raw json.RawMessage) []byte {
-		trimmed := bytes.TrimSpace(raw)
-		if len(trimmed) == 0 {
-			return []byte("null")
-		}
-
-		return trimmed
+	labels := rawjson.List{}
+	for _, axis := range result.Axes {
+		labels = append(labels, rawjson.OrNull(axis.Label))
 	}
-	writeString := func(buffer *bytes.Buffer, text string) {
-		encoder := json.NewEncoder(buffer)
-		encoder.SetEscapeHTML(false)
-		_ = encoder.Encode(text)
-		buffer.Truncate(buffer.Len() - 1)
+	rows := rawjson.List{}
+	for _, window := range result.Windows {
+		rows = append(rows, window.Row())
 	}
-	// writeFigure writes a summary figure, or "無法計算" where the trading service could not work it out.
-	writeFigure := func(buffer *bytes.Buffer, raw json.RawMessage) {
-		figure := rawOrNull(raw)
-		if bytes.Equal(figure, []byte("null")) {
-			writeString(buffer, walkForwardFigureUnworkable)
-			return
+	totals := rawjson.Fields{
+		{Name: "walkForwardEfficiency", Value: result.WalkForwardEfficiency},
+		{Name: "combinedValidationReturnRate", Value: result.CombinedValidationReturnRate},
+	}
+	for index, total := range totals {
+		if !rawjson.IsPresent(total.Value) {
+			totals[index].Value = rawjson.Text(walkForwardFigureUnworkable)
 		}
-		buffer.Write(figure)
 	}
 
-	output := bytes.Buffer{}
-	output.WriteString(`{"selectionMetric":`)
-	output.Write(rawOrNull(result.SelectionMetric))
-	output.WriteString(`,"axes":[`)
-	for axisIndex, axis := range result.Axes {
-		if axisIndex > 0 {
-			output.WriteByte(',')
-		}
-		output.Write(rawOrNull(axis.Label))
-	}
-	output.WriteString(`],"windowCount":`)
-	output.WriteString(strconv.Itoa(len(result.Windows)))
-	output.WriteString(`,"windows":[`)
-	for windowIndex, window := range result.Windows {
-		validationFigures := struct {
-			TotalReturnRate   json.RawMessage `json:"totalReturnRate"`
-			MaximumDrawdown   json.RawMessage `json:"maximumDrawdown"`
-			PositionOpenCount json.RawMessage `json:"positionOpenCount"`
-		}{}
-		// A window with no validation summary reads every validation figure as null.
-		_ = json.Unmarshal(rawOrNull(window.ValidationSummary), &validationFigures)
+	return string(append(rawjson.Fields{
+		{Name: "selectionMetric", Value: rawjson.OrNull(result.SelectionMetric)},
+		{Name: "axes", Value: labels.Encode()},
+		{Name: "windowCount", Value: rawjson.Count(len(result.Windows))},
+		{Name: "windows", Value: rows.Encode()},
+	}, totals...).Encode()), true
+}
 
-		if windowIndex > 0 {
-			output.WriteByte(',')
-		}
-		output.WriteString(`{"validationStartTime":`)
-		output.Write(rawOrNull(window.ValidationStartTime))
-		output.WriteString(`,"validationEndTime":`)
-		output.Write(rawOrNull(window.ValidationEndTime))
-		output.WriteString(`,"chosenValues":`)
-		output.Write(rawOrNull(window.ChosenValues))
-		output.WriteString(`,"tuningSelectionFigure":`)
-		output.Write(rawOrNull(window.TuningSelectionFigure))
-		output.WriteString(`,"validationTotalReturnRate":`)
-		output.Write(rawOrNull(validationFigures.TotalReturnRate))
-		output.WriteString(`,"validationMaximumDrawdown":`)
-		output.Write(rawOrNull(validationFigures.MaximumDrawdown))
-		output.WriteString(`,"validationPositionOpenCount":`)
-		output.Write(rawOrNull(validationFigures.PositionOpenCount))
-		switch {
-		case window.NoSelectableValues:
-			output.WriteString(`,"remark":`)
-			writeString(&output, walkForwardNoSelectableValues)
-		case window.FailureReason != "":
-			output.WriteString(`,"remark":`)
-			writeString(&output, window.FailureReason)
-		}
-		output.WriteByte('}')
-	}
-	output.WriteString(`],"walkForwardEfficiency":`)
-	writeFigure(&output, result.WalkForwardEfficiency)
-	output.WriteString(`,"combinedValidationReturnRate":`)
-	writeFigure(&output, result.CombinedValidationReturnRate)
-	output.WriteByte('}')
+// walkForwardWindow is one window as the trading service answered it. A figure that was left out reads as null.
+type walkForwardWindow struct {
+	ValidationStartTime   json.RawMessage `json:"validationStartTime"`
+	ValidationEndTime     json.RawMessage `json:"validationEndTime"`
+	ChosenValues          json.RawMessage `json:"chosenValues"`
+	TuningSelectionFigure json.RawMessage `json:"tuningSelectionFigure"`
+	ValidationSummary     json.RawMessage `json:"validationSummary"`
+	NoSelectableValues    bool            `json:"noSelectableValues"`
+	FailureReason         string          `json:"failureReason"`
+}
 
-	return output.String(), true
+// Row is the window as one row of the table, with a remark when nothing could be chosen or its validation failed.
+func (w walkForwardWindow) Row() json.RawMessage {
+	figures := struct {
+		TotalReturnRate   json.RawMessage `json:"totalReturnRate"`
+		MaximumDrawdown   json.RawMessage `json:"maximumDrawdown"`
+		PositionOpenCount json.RawMessage `json:"positionOpenCount"`
+	}{}
+	// A window without a validation summary has none of these figures.
+	_ = json.Unmarshal(w.ValidationSummary, &figures)
+
+	row := rawjson.Fields{
+		{Name: "validationStartTime", Value: rawjson.OrNull(w.ValidationStartTime)},
+		{Name: "validationEndTime", Value: rawjson.OrNull(w.ValidationEndTime)},
+		{Name: "chosenValues", Value: rawjson.OrNull(w.ChosenValues)},
+		{Name: "tuningSelectionFigure", Value: rawjson.OrNull(w.TuningSelectionFigure)},
+		{Name: "validationTotalReturnRate", Value: rawjson.OrNull(figures.TotalReturnRate)},
+		{Name: "validationMaximumDrawdown", Value: rawjson.OrNull(figures.MaximumDrawdown)},
+		{Name: "validationPositionOpenCount", Value: rawjson.OrNull(figures.PositionOpenCount)},
+	}
+	switch {
+	case w.NoSelectableValues:
+		row = append(row, rawjson.Field{Name: "remark", Value: rawjson.Text(walkForwardNoSelectableValues)})
+	case w.FailureReason != "":
+		row = append(row, rawjson.Field{Name: "remark", Value: rawjson.Text(w.FailureReason)})
+	}
+
+	return row.Encode()
 }
