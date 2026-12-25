@@ -23,9 +23,9 @@ func NewKCandleSeriesResponseDomain(content string) KCandleSeriesResponseDomain 
 	return KCandleSeriesResponseDomain{content: content}
 }
 
-// ToCondensedContent returns the series condensed to the latest 200 candles when over
+// Condense returns the series condensed to the latest 200 candles when over
 // limit, or the original content untouched otherwise.
-func (kCandleSeriesResponseDomain KCandleSeriesResponseDomain) ToCondensedContent() string {
+func (kCandleSeriesResponseDomain KCandleSeriesResponseDomain) Condense() string {
 	series, isObject := rawjson.ParseObject([]byte(kCandleSeriesResponseDomain.content))
 	if !isObject {
 		return kCandleSeriesResponseDomain.content

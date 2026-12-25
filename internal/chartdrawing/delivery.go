@@ -21,7 +21,7 @@ var tools = []apitool.ApiToolVo{
 		Path:        "/users/me/chart-drawings/{market}/{symbol}",
 		Parameters:  chartDrawingBoardParameters,
 		Condense: func(content string) string {
-			return NewChartDrawingBoardResponseDomain(content).ToCondensedContent()
+			return NewChartDrawingBoardResponseDomain(content).Condense()
 		},
 	},
 	{

@@ -30,9 +30,9 @@ func NewWalkForwardValidationResultDomain(content []byte) WalkForwardValidationR
 	return WalkForwardValidationResultDomain{content: content}
 }
 
-// ToCondensedContent is the windows laid out as a short table; false means this is not a
+// Condense is the windows laid out as a short table; false means this is not a
 // walk-forward validation result, and the caller passes the answer on untouched.
-func (walkForwardValidationResultDomain WalkForwardValidationResultDomain) ToCondensedContent() (string, bool) {
+func (walkForwardValidationResultDomain WalkForwardValidationResultDomain) Condense() (string, bool) {
 	result := struct {
 		SelectionMetric json.RawMessage `json:"selectionMetric"`
 		Axes            []struct {

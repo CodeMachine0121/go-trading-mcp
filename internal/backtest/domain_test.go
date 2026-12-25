@@ -45,7 +45,7 @@ func condensedOf(t *testing.T, content string) condensedBacktest {
 
 	condensed := condensedBacktest{}
 	require.NoError(t, json.Unmarshal(
-		[]byte(NewBacktestResultDomain(content).ToCondensedContent()), &condensed))
+		[]byte(NewBacktestResultDomain(content).Condense()), &condensed))
 
 	return condensed
 }
@@ -65,7 +65,7 @@ func TestAShortBacktestResultIsHandedOnExactlyAsItArrived(t *testing.T) {
 		aBacktestResultWith(200, 100, ""),
 		aBacktestResultWith(3, 1, ""),
 	} {
-		assert.Equal(t, content, NewBacktestResultDomain(content).ToCondensedContent())
+		assert.Equal(t, content, NewBacktestResultDomain(content).Condense())
 	}
 }
 
@@ -116,7 +116,7 @@ func TestOnlyTheMostRecentDepositsAndPurchasesAreKeptAndTheTotalIsSaid(t *testin
 			}{}
 			require.NoError(t, json.Unmarshal([]byte(NewBacktestResultDomain(
 				`{"id":40,"status":"succeeded","result":{"twr":0.1425,"deposits":[`+strings.Join(deposits, ",")+
-					`],"orders":[`+strings.Join(orders, ",")+`]}}`).ToCondensedContent()), &detail))
+					`],"orders":[`+strings.Join(orders, ",")+`]}}`).Condense()), &detail))
 
 			assert.Equal(t, `[`+strings.Join(deposits[testCase.firstKeptDeposit-1:], ",")+`]`, string(detail.Result["deposits"]))
 			assert.Equal(t, `[`+strings.Join(orders[testCase.firstKeptOrder-1:], ",")+`]`, string(detail.Result["orders"]))
@@ -151,13 +151,13 @@ func TestTheReportCardIsNeverTouched(t *testing.T) {
 
 func TestWhatIsNotABacktestResultIsHandedOnUntouched(t *testing.T) {
 	for _, content := range []string{"已完成（交易服務沒有回傳內容）", "[1,2,3]", `{"message":"驗證起點必須落在期間之內"}`} {
-		assert.Equal(t, content, NewBacktestResultDomain(content).ToCondensedContent())
+		assert.Equal(t, content, NewBacktestResultDomain(content).Condense())
 	}
 }
 
 func TestCondensingDoesNotEscapeWhatTheTradingServiceWrote(t *testing.T) {
 	content := NewBacktestResultDomain(
-		aBacktestResultWith(300, 0, `,"note":"<短線> & 合約"`)).ToCondensedContent()
+		aBacktestResultWith(300, 0, `,"note":"<短線> & 合約"`)).Condense()
 
 	assert.Contains(t, content, `"note":"<短線> & 合約"`)
 }
@@ -173,7 +173,7 @@ func condensedDetailOf(t *testing.T, content string) condensedRunDetail {
 
 	detail := condensedRunDetail{}
 	require.NoError(t, json.Unmarshal(
-		[]byte(NewBacktestResultDomain(content).ToCondensedContent()), &detail))
+		[]byte(NewBacktestResultDomain(content).Condense()), &detail))
 
 	return detail
 }
@@ -204,7 +204,7 @@ func TestABacktestRunWithoutAResultIsHandedOnUntouched(t *testing.T) {
 		`{"id":41,"status":"queued"}`,
 		`{"id":42,"status":"failed","failureReason":"超過時間上限","result":null}`,
 	} {
-		assert.Equal(t, content, NewBacktestResultDomain(content).ToCondensedContent())
+		assert.Equal(t, content, NewBacktestResultDomain(content).Condense())
 	}
 }
 
@@ -212,7 +212,7 @@ func TestNestedBacktestResultCondensationPreservesExactDecimalsAndReturnsUntouch
 	shortNestedResult := aBacktestResultWith(50, 20,
 		`,"inSample":`+aBacktestResultWith(30, 10, "")+`,"validation":`+aBacktestResultWith(40, 15, ""))
 	shortNested := `{"id":40,"status":"succeeded","result":` + shortNestedResult + `}`
-	content, hint := withoutReadingHint(t, NewBacktestResultDomain(shortNested).ToCondensedContent())
+	content, hint := withoutReadingHint(t, NewBacktestResultDomain(shortNested).Condense())
 	assert.NotEmpty(t, hint)
 	assert.JSONEq(t, `{"id":40,"status":"succeeded"}`, content.runWithoutResult)
 	assert.Equal(t, shortNestedResult, content.result)
@@ -288,19 +288,19 @@ func TestBacktestResultIsCondensedOnlyWhenSucceeded(t *testing.T) {
 		Name: "backtest", Description: "重演",
 		Verb: apitool.RequestVerbRead, Path: "/r",
 		Condense: func(content string) string {
-			return NewBacktestResultDomain(content).ToCondensedContent()
+			return NewBacktestResultDomain(content).Condense()
 		},
 	}.ToDomain(apitool.WaitLimitsVo{})
 
-	succeeded := tool.Relayed(apitool.TradingServiceResponseVo{
+	succeeded := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceSucceeded, Content: largePayload})
 	assert.Contains(t, succeeded.Content, `"equityCurvePointTotalCount":300`)
 
-	refused := tool.Relayed(apitool.TradingServiceResponseVo{
+	refused := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceRefused, Content: largePayload})
 	assert.Equal(t, largePayload, refused.Content)
 
-	unrecognized := tool.Relayed(apitool.TradingServiceResponseVo{
+	unrecognized := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceIdentityNotRecognized, Content: largePayload})
 	assert.Equal(t, largePayload, unrecognized.Content)
 }

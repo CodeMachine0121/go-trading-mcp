@@ -36,7 +36,7 @@ func newConnector(t *testing.T, apiTools ...apitool.ApiToolVo) *connector {
 }
 
 func (connector *connector) call(toolName string, accessToken string) apitool.ToolResultDto {
-	return connector.apiTools.CallApiTool(context.Background(), apitool.ToolCallDto{
+	return connector.apiTools.Call(context.Background(), apitool.ToolCallDto{
 		ToolName: toolName, Arguments: map[string]json.RawMessage{}, AccessToken: accessToken})
 }
 
@@ -55,7 +55,7 @@ func backtestStrategyScript() apitool.ApiToolVo {
 		Verb: apitool.RequestVerbSubmit, Path: "/backtests",
 		WaitTier: apitool.WaitTierBacktest,
 		Condense: func(content string) string {
-			return NewBacktestResultDomain(content).ToCondensedContent()
+			return NewBacktestResultDomain(content).Condense()
 		},
 	}
 }
@@ -130,7 +130,7 @@ func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing
 					return refusedWith(refusal), nil
 				})
 
-			resultDto := connector.apiTools.CallApiTool(context.Background(), apitool.ToolCallDto{
+			resultDto := connector.apiTools.Call(context.Background(), apitool.ToolCallDto{
 				ToolName: spotBacktest.Name,
 				Arguments: map[string]json.RawMessage{
 					"id":                 json.RawMessage(`11`),
@@ -152,7 +152,7 @@ func TestABacktestAbilityWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) 
 		Verb: apitool.RequestVerbSubmit, Path: "/backtests",
 		WaitTier: apitool.WaitTierBacktest,
 		Condense: func(content string) string {
-			return NewBacktestResultDomain(content).ToCondensedContent()
+			return NewBacktestResultDomain(content).Condense()
 		},
 	}.ToDomain(apitool.WaitLimitsVo{Backtest: 120 * time.Second})
 
@@ -160,11 +160,11 @@ func TestABacktestAbilityWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) 
 	require.NoError(t, buildError)
 	assert.Equal(t, 120*time.Second, request.ResponseWaitLimit)
 
-	succeeded := backtest.Relayed(apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: longContent})
+	succeeded := backtest.Relay(apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: longContent})
 	assert.NotEqual(t, longContent, succeeded.Content)
 	assert.Contains(t, succeeded.Content, `"equityCurvePointTotalCount":500`)
 
-	refused := backtest.Relayed(apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceRefused, Content: longContent})
+	refused := backtest.Relay(apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceRefused, Content: longContent})
 	assert.Equal(t, longContent, refused.Content)
 }
 
@@ -179,6 +179,6 @@ func TestAnOrdinaryAbilityNeitherWaitsLongerNorCondenses(t *testing.T) {
 	require.NoError(t, buildError)
 	assert.Zero(t, request.ResponseWaitLimit)
 
-	relayed := ordinary.Relayed(apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: longContent})
+	relayed := ordinary.Relay(apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: longContent})
 	assert.Equal(t, longContent, relayed.Content)
 }

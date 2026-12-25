@@ -25,10 +25,10 @@ func NewChartDrawingBoardResponseDomain(content string) ChartDrawingBoardRespons
 	return ChartDrawingBoardResponseDomain{content: content}
 }
 
-// ToCondensedContent returns the chart drawing board with oversized brush strokes
+// Condense returns the chart drawing board with oversized brush strokes
 // sampled to 20 anchors, or the original content untouched when no brush exceeds the
 // limit or the payload is not the expected object shape.
-func (chartDrawingBoardResponseDomain ChartDrawingBoardResponseDomain) ToCondensedContent() string {
+func (chartDrawingBoardResponseDomain ChartDrawingBoardResponseDomain) Condense() string {
 	board, isObject := rawjson.ParseObject([]byte(chartDrawingBoardResponseDomain.content))
 	if !isObject {
 		return chartDrawingBoardResponseDomain.content

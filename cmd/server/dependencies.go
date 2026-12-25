@@ -117,7 +117,7 @@ func registerFeatures(
 	contractkcandle.Register(server, contractkcandle.Deps{
 		ToolHandler: toolHandler,
 		CondenseKCandleSeries: func(content string) string {
-			return kcandle.NewKCandleSeriesResponseDomain(content).ToCondensedContent()
+			return kcandle.NewKCandleSeriesResponseDomain(content).Condense()
 		},
 	})
 	contractmarketdata.Register(server, contractmarketdata.Deps{ToolHandler: toolHandler})

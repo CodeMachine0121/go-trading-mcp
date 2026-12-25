@@ -45,7 +45,7 @@ type condensedWalkForward struct {
 
 func condensedWalkForwardOf(t *testing.T, result string) (condensedWalkForward, string) {
 	t.Helper()
-	content, isWalkForward := NewWalkForwardValidationResultDomain([]byte(result)).ToCondensedContent()
+	content, isWalkForward := NewWalkForwardValidationResultDomain([]byte(result)).Condense()
 	require.True(t, isWalkForward)
 	condensed := condensedWalkForward{}
 	require.NoError(t, json.Unmarshal([]byte(content), &condensed))
@@ -138,7 +138,7 @@ func TestWhatIsNotAWalkForwardValidationResultIsLeftAlone(t *testing.T) {
 		`{"windows":null}`,
 		`not json`,
 	} {
-		_, isWalkForward := NewWalkForwardValidationResultDomain([]byte(content)).ToCondensedContent()
+		_, isWalkForward := NewWalkForwardValidationResultDomain([]byte(content)).Condense()
 
 		assert.False(t, isWalkForward, content)
 	}
@@ -151,9 +151,9 @@ func TestABacktestRunDetailLaysOutAWalkForwardValidationAndLeavesASweepToItsTabl
 		aSweepCell(`"2"`, aSweepSummary("a")) + `,` + aSweepCell(`"3"`, aSweepSummary("b")) + `]}}`
 
 	walking := map[string]json.RawMessage{}
-	require.NoError(t, json.Unmarshal([]byte(NewBacktestResultDomain(walkingDetail).ToCondensedContent()), &walking))
+	require.NoError(t, json.Unmarshal([]byte(NewBacktestResultDomain(walkingDetail).Condense()), &walking))
 	swept := map[string]json.RawMessage{}
-	require.NoError(t, json.Unmarshal([]byte(NewBacktestResultDomain(sweptDetail).ToCondensedContent()), &swept))
+	require.NoError(t, json.Unmarshal([]byte(NewBacktestResultDomain(sweptDetail).Condense()), &swept))
 
 	walkingResult := condensedWalkForward{}
 	require.NoError(t, json.Unmarshal(walking["result"], &walkingResult))
@@ -163,9 +163,9 @@ func TestABacktestRunDetailLaysOutAWalkForwardValidationAndLeavesASweepToItsTabl
 	assert.Contains(t, string(swept["result"]), `"segments"`)
 	assert.NotContains(t, string(swept["result"]), `"windows"`)
 
-	_, walkingHint := withoutReadingHint(t, NewBacktestResultDomain(walkingDetail).ToCondensedContent())
+	_, walkingHint := withoutReadingHint(t, NewBacktestResultDomain(walkingDetail).Condense())
 	assert.Contains(t, walkingHint, "walkForwardEfficiency")
-	_, sweptHint := withoutReadingHint(t, NewBacktestResultDomain(sweptDetail).ToCondensedContent())
+	_, sweptHint := withoutReadingHint(t, NewBacktestResultDomain(sweptDetail).Condense())
 	assert.NotContains(t, sweptHint, "walkForwardEfficiency")
 }
 

@@ -225,7 +225,7 @@ func outcomeOf(statusCode int) apitool.TradingServiceOutcome {
 	}
 }
 
-func responseOf(statusCode int, content string) apitool.TradingServiceResponseVo {
+func toResponse(statusCode int, content string) apitool.TradingServiceResponseVo {
 	outcome := outcomeOf(statusCode)
 	if outcome == apitool.TradingServiceSucceeded && strings.TrimSpace(content) == "" {
 		content = "已完成（交易服務沒有回傳內容）"

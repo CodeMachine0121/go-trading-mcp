@@ -31,7 +31,7 @@ func TestChartDrawingBoardSamplesOversizedBrushAndLeavesOtherDrawingsUntouched(t
 	raw := `{"market":"contract","symbol":"BTCUSDT","revision":7,"drawings":[` +
 		trendLine + `,` + shortBrush + `,` + longBrush + `]}`
 
-	condensed := NewChartDrawingBoardResponseDomain(raw).ToCondensedContent()
+	condensed := NewChartDrawingBoardResponseDomain(raw).Condense()
 
 	assert.Contains(t, condensed, `"label":"<手畫> & 筆跡"`, "must not HTML-escape")
 
@@ -81,7 +81,7 @@ func TestChartDrawingBoardSamplesOversizedBrushAndLeavesOtherDrawingsUntouched(t
 func TestChartDrawingBoardSamplesBrushAtLimitPlusOneKeepingBothEnds(t *testing.T) {
 	raw := `{"market":"spot","symbol":"BTCUSDT","revision":2,"drawings":[` + aBrushDrawingWith(9, 21) + `]}`
 
-	condensed := NewChartDrawingBoardResponseDomain(raw).ToCondensedContent()
+	condensed := NewChartDrawingBoardResponseDomain(raw).Condense()
 
 	decoded := struct {
 		Drawings []struct {
@@ -116,7 +116,7 @@ func TestChartDrawingBoardHandsBackUntouchedWhenNoBrushExceedsLimitOrUnrecognize
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.content,
-				NewChartDrawingBoardResponseDomain(testCase.content).ToCondensedContent())
+				NewChartDrawingBoardResponseDomain(testCase.content).Condense())
 		})
 	}
 }
@@ -127,19 +127,19 @@ func TestChartDrawingBoardIsCondensedOnlyWhenSucceeded(t *testing.T) {
 		Name: "board", Description: "繪圖板",
 		Verb: apitool.RequestVerbRead, Path: "/d",
 		Condense: func(content string) string {
-			return NewChartDrawingBoardResponseDomain(content).ToCondensedContent()
+			return NewChartDrawingBoardResponseDomain(content).Condense()
 		},
 	}.ToDomain(apitool.WaitLimitsVo{})
 
-	succeeded := tool.Relayed(apitool.TradingServiceResponseVo{
+	succeeded := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceSucceeded, Content: largePayload})
 	assert.Contains(t, succeeded.Content, `"anchorTotalCount":30`)
 
-	refused := tool.Relayed(apitool.TradingServiceResponseVo{
+	refused := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceRefused, Content: largePayload})
 	assert.Equal(t, largePayload, refused.Content)
 
-	unrecognized := tool.Relayed(apitool.TradingServiceResponseVo{
+	unrecognized := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceIdentityNotRecognized, Content: largePayload})
 	assert.Equal(t, largePayload, unrecognized.Content)
 }

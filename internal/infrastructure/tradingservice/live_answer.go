@@ -33,7 +33,7 @@ func (a liveAnswer) FirstUpdate() (apitool.TradingServiceResponseVo, error) {
 		defer drainAndClose(a.httpResponse.Body)
 		content, _ := io.ReadAll(io.LimitReader(a.httpResponse.Body, answerSizeCeiling))
 
-		return responseOf(a.httpResponse.StatusCode, string(content)), nil
+		return toResponse(a.httpResponse.StatusCode, string(content)), nil
 	}
 	// Do not drain 200 SSE streams: closing immediately after the first event keeps
 	// the return instant rather than waiting on a continuous server stream.

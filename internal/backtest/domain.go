@@ -35,11 +35,11 @@ func NewBacktestResultDomain(content string) BacktestResultDomain {
 	return BacktestResultDomain{content: content}
 }
 
-// ToCondensedContent is the backtest result an assistant is handed. A result with
+// Condense is the backtest result an assistant is handed. A result with
 // nothing too long in it and nothing to explain comes back exactly as it arrived,
 // and so does anything that is not a backtest result at all — condensing must never be the
 // reason an answer does not reach the assistant.
-func (backtestResultDomain BacktestResultDomain) ToCondensedContent() string {
+func (backtestResultDomain BacktestResultDomain) Condense() string {
 	condensed, isChanged := backtestPart{content: []byte(backtestResultDomain.content)}.Condense()
 	if !isChanged {
 		return backtestResultDomain.content
@@ -100,9 +100,9 @@ func newRunResult(run rawjson.Object) runResult {
 // whole result once: its in-sample and validation parts are read by the same one. False means it stays as it is.
 func (r runResult) Condense() (json.RawMessage, bool) {
 	condensed, isChanged := r.content, false
-	if windows, isWalkForward := NewWalkForwardValidationResultDomain(r.content).ToCondensedContent(); isWalkForward {
+	if windows, isWalkForward := NewWalkForwardValidationResultDomain(r.content).Condense(); isWalkForward {
 		condensed, isChanged = json.RawMessage(windows), true
-	} else if matrix, isMatrix := NewParameterSweepResultDomain(r.content).ToCondensedContent(); isMatrix {
+	} else if matrix, isMatrix := NewParameterSweepResultDomain(r.content).Condense(); isMatrix {
 		condensed, isChanged = json.RawMessage(matrix), true
 	} else if backtest, isCondensed := (backtestPart{content: r.content}).Condense(); isCondensed {
 		condensed, isChanged = backtest, true

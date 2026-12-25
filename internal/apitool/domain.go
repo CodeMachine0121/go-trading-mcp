@@ -26,12 +26,12 @@ type ApiToolDomain struct {
 	responseWaitLimit time.Duration
 }
 
-// Relayed is the trading service's answer as this ability hands it on. Only a
+// Relay is the trading service's answer as this ability hands it on. Only a
 // successful answer from an ability that declares how is condensed, and
 // only a successful one from an ability that explains its answers gets a guide; a
 // refusal is the trading service's own sentence and always reaches the assistant
 // exactly as it was said.
-func (apiToolDomain ApiToolDomain) Relayed(
+func (apiToolDomain ApiToolDomain) Relay(
 	response TradingServiceResponseVo,
 ) TradingServiceResponseVo {
 	if response.Outcome != TradingServiceSucceeded {

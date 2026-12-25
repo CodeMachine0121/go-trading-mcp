@@ -32,9 +32,9 @@ func NewStrategyBotRunsResponseDomain(content string) StrategyBotRunsResponseDom
 	return StrategyBotRunsResponseDomain{content: content}
 }
 
-// ToCondensedContent returns the condensed run-list envelope when more than 50 runs
+// Condense returns the condensed run-list envelope when more than 50 runs
 // were returned, or the original content untouched otherwise.
-func (strategyBotRunsResponseDomain StrategyBotRunsResponseDomain) ToCondensedContent() string {
+func (strategyBotRunsResponseDomain StrategyBotRunsResponseDomain) Condense() string {
 	runs, isList := rawjson.ParseList([]byte(strategyBotRunsResponseDomain.content))
 	if !isList || len(runs) <= condensedStrategyBotRunLimit {
 		return strategyBotRunsResponseDomain.content

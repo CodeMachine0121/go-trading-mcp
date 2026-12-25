@@ -28,7 +28,7 @@ func TestStrategyBotRunsCondensesArraysLongerThanFifty(t *testing.T) {
 		t.Run(fmt.Sprintf("%d runs", totalCount), func(t *testing.T) {
 			raw := aBotRunsArrayWith(totalCount)
 
-			condensed := NewStrategyBotRunsResponseDomain(raw).ToCondensedContent()
+			condensed := NewStrategyBotRunsResponseDomain(raw).Condense()
 
 			assert.Contains(t, condensed, `"note":"<run> & 0"`, "must not HTML-escape raw entries")
 			assert.Contains(t, condensed, `"suggestedStake":"100.123456789012345678"`)
@@ -69,7 +69,7 @@ func TestStrategyBotRunsHandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *te
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.content,
-				NewStrategyBotRunsResponseDomain(testCase.content).ToCondensedContent())
+				NewStrategyBotRunsResponseDomain(testCase.content).Condense())
 		})
 	}
 }
@@ -80,19 +80,19 @@ func TestStrategyBotRunsAreCondensedOnlyWhenSucceeded(t *testing.T) {
 		Name: "runs", Description: "紀錄",
 		Verb: apitool.RequestVerbRead, Path: "/b",
 		Condense: func(content string) string {
-			return NewStrategyBotRunsResponseDomain(content).ToCondensedContent()
+			return NewStrategyBotRunsResponseDomain(content).Condense()
 		},
 	}.ToDomain(apitool.WaitLimitsVo{})
 
-	succeeded := tool.Relayed(apitool.TradingServiceResponseVo{
+	succeeded := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceSucceeded, Content: largePayload})
 	assert.Contains(t, succeeded.Content, `"totalCount":55`)
 
-	refused := tool.Relayed(apitool.TradingServiceResponseVo{
+	refused := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceRefused, Content: largePayload})
 	assert.Equal(t, largePayload, refused.Content)
 
-	unrecognized := tool.Relayed(apitool.TradingServiceResponseVo{
+	unrecognized := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceIdentityNotRecognized, Content: largePayload})
 	assert.Equal(t, largePayload, unrecognized.Content)
 }

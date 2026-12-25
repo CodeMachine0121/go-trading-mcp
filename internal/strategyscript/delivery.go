@@ -46,7 +46,7 @@ var tools = []apitool.ApiToolVo{
 		Verb:        apitool.RequestVerbRead,
 		Path:        "/strategy-scripts",
 		Condense: func(content string) string {
-			return NewStrategyScriptListResponseDomain(content).ToCondensedContent()
+			return NewStrategyScriptListResponseDomain(content).Condense()
 		},
 	},
 	{

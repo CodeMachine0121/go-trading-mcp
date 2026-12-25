@@ -20,7 +20,7 @@ func TestStrategyScriptListOmitsNonEmptyScriptsAndAddsMetadata(t *testing.T) {
 		`{"id":4,"name":"罕見帶碼副本","script":"package main"}` +
 		`]}`
 
-	condensed := NewStrategyScriptListResponseDomain(raw).ToCondensedContent()
+	condensed := NewStrategyScriptListResponseDomain(raw).Condense()
 
 	assert.Contains(t, condensed, `"name":"<均線> & 訊號"`, "must not HTML-escape characters")
 
@@ -69,7 +69,7 @@ func TestStrategyScriptListHandsBackUntouchedWhenNothingToOmitOrUnrecognized(t *
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.content,
-				NewStrategyScriptListResponseDomain(testCase.content).ToCondensedContent())
+				NewStrategyScriptListResponseDomain(testCase.content).Condense())
 		})
 	}
 }
@@ -98,19 +98,19 @@ func TestStrategyScriptListIsCondensedOnlyWhenSucceeded(t *testing.T) {
 		Name: "scripts", Description: "清單",
 		Verb: apitool.RequestVerbRead, Path: "/s",
 		Condense: func(content string) string {
-			return NewStrategyScriptListResponseDomain(content).ToCondensedContent()
+			return NewStrategyScriptListResponseDomain(content).Condense()
 		},
 	}.ToDomain(apitool.WaitLimitsVo{})
 
-	succeeded := tool.Relayed(apitool.TradingServiceResponseVo{
+	succeeded := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceSucceeded, Content: largePayload})
 	assert.Contains(t, succeeded.Content, `"scriptOmitted":true`)
 
-	refused := tool.Relayed(apitool.TradingServiceResponseVo{
+	refused := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceRefused, Content: largePayload})
 	assert.Equal(t, largePayload, refused.Content)
 
-	unrecognized := tool.Relayed(apitool.TradingServiceResponseVo{
+	unrecognized := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceIdentityNotRecognized, Content: largePayload})
 	assert.Equal(t, largePayload, unrecognized.Content)
 }

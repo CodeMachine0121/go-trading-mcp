@@ -31,9 +31,9 @@ func (apiToolUseCase *ApiToolUseCase) Declare(apiTool ApiToolVo) {
 	apiToolUseCase.apiToolsPerNames[apiTool.Name] = apiTool.ToDomain(apiToolUseCase.waitLimits)
 }
 
-// CallApiTool refuses a name that was never declared before anything is sent. The MCP server refuses such a name earlier
+// Call refuses a name that was never declared before anything is sent. The MCP server refuses such a name earlier
 // still, because only the declared ones are registered on it.
-func (apiToolUseCase *ApiToolUseCase) CallApiTool(
+func (apiToolUseCase *ApiToolUseCase) Call(
 	ctx context.Context,
 	toolCallDto ToolCallDto,
 ) ToolResultDto {
@@ -63,5 +63,5 @@ func (apiToolUseCase *ApiToolUseCase) CallApiTool(
 		return NewFailureReasonDomain(ErrReconnectRequired).ToToolResultDto()
 	}
 
-	return apiTool.Relayed(response).ToToolResultDto()
+	return apiTool.Relay(response).ToToolResultDto()
 }

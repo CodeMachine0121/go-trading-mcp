@@ -143,7 +143,7 @@ func TestABacktestRunThatIsNotFinishedOrNotRecognisedIsHandedOnWithoutAGuide(t *
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			assert.Equal(t, testCase.content, NewBacktestResultDomain(testCase.content).ToCondensedContent())
+			assert.Equal(t, testCase.content, NewBacktestResultDomain(testCase.content).Condense())
 		})
 	}
 }
@@ -151,7 +151,7 @@ func TestABacktestRunThatIsNotFinishedOrNotRecognisedIsHandedOnWithoutAGuide(t *
 func TestOnlyTheWholeResultCarriesTheGuide(t *testing.T) {
 	content := NewBacktestResultDomain(`{"id":1,"status":"succeeded","result":` +
 		aBacktestResultWith(500, 1, `,"inSample":`+aBacktestResultWith(500, 1, "")+`,"validation":`+aBacktestResultWith(500, 1, "")) + `}`).
-		ToCondensedContent()
+		Condense()
 
 	detail := struct {
 		Result map[string]json.RawMessage `json:"result"`

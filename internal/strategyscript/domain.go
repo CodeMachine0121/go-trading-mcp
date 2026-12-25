@@ -25,10 +25,10 @@ func NewStrategyScriptListResponseDomain(content string) StrategyScriptListRespo
 	return StrategyScriptListResponseDomain{content: content}
 }
 
-// ToCondensedContent returns the strategy-script list with non-empty script bodies
+// Condense returns the strategy-script list with non-empty script bodies
 // omitted, or the original content untouched when nothing was omitted or the payload
 // is not the expected object shape.
-func (strategyScriptListResponseDomain StrategyScriptListResponseDomain) ToCondensedContent() string {
+func (strategyScriptListResponseDomain StrategyScriptListResponseDomain) Condense() string {
 	lists, isObject := rawjson.ParseObject([]byte(strategyScriptListResponseDomain.content))
 	if !isObject {
 		return strategyScriptListResponseDomain.content

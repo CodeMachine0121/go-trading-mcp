@@ -179,7 +179,7 @@ var tools = []apitool.ApiToolVo{
 		},
 		WaitTier: apitool.WaitTierBacktest,
 		Condense: func(content string) string {
-			return NewBacktestResultDomain(content).ToCondensedContent()
+			return NewBacktestResultDomain(content).Condense()
 		},
 	},
 	{

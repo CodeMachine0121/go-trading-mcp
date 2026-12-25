@@ -36,7 +36,7 @@ func aSweepMatrix(axes []string, cells []string) string {
 
 func condensedMatrixOf(t *testing.T, matrix string) condensedMatrix {
 	t.Helper()
-	content, isMatrix := NewParameterSweepResultDomain([]byte(matrix)).ToCondensedContent()
+	content, isMatrix := NewParameterSweepResultDomain([]byte(matrix)).Condense()
 	require.True(t, isMatrix)
 	condensed := condensedMatrix{}
 	require.NoError(t, json.Unmarshal([]byte(content), &condensed))
@@ -92,7 +92,7 @@ func TestAParameterSweepIsLaidOutAsOneTablePerFigure(t *testing.T) {
 		assert.NotContains(t, condensed.Segments["whole"], "maintenanceMarginBasis")
 		assert.Empty(t, condensed.FailedCells)
 		content, _ := NewParameterSweepResultDomain(
-			[]byte(aSweepMatrix([]string{emaPeriodAxis, stopLossAxis}, twoAxisCells(aSweepSummary)))).ToCondensedContent()
+			[]byte(aSweepMatrix([]string{emaPeriodAxis, stopLossAxis}, twoAxisCells(aSweepSummary)))).Condense()
 		assert.Equal(t, 1, strings.Count(content, `"totalReturnRate":[`), "one table per figure")
 	})
 
@@ -188,7 +188,7 @@ func TestAnythingButAReadableMatrixIsNotLaidOut(t *testing.T) {
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			_, isMatrix := NewParameterSweepResultDomain([]byte(testCase.content)).ToCondensedContent()
+			_, isMatrix := NewParameterSweepResultDomain([]byte(testCase.content)).Condense()
 
 			assert.False(t, isMatrix)
 		})
@@ -200,7 +200,7 @@ func TestABacktestRunDetailCarryingAMatrixIsLaidOut(t *testing.T) {
 	detail := `{"id":40,"status":"succeeded","parameterSweep":{"axes":[],"cellCount":6},"result":` + matrix + `}`
 
 	condensed := map[string]json.RawMessage{}
-	require.NoError(t, json.Unmarshal([]byte(NewBacktestResultDomain(detail).ToCondensedContent()), &condensed))
+	require.NoError(t, json.Unmarshal([]byte(NewBacktestResultDomain(detail).Condense()), &condensed))
 
 	assert.JSONEq(t, `"succeeded"`, string(condensed["status"]))
 	assert.JSONEq(t, `{"axes":[],"cellCount":6}`, string(condensed["parameterSweep"]))
@@ -209,17 +209,17 @@ func TestABacktestRunDetailCarryingAMatrixIsLaidOut(t *testing.T) {
 	assert.Equal(t, 6, result.CellCount)
 	assert.Contains(t, result.Segments["whole"], "totalReturnRate")
 
-	_, hint := withoutReadingHint(t, NewBacktestResultDomain(detail).ToCondensedContent())
+	_, hint := withoutReadingHint(t, NewBacktestResultDomain(detail).Condense())
 	assert.Contains(t, hint, "不挑最佳一組")
 }
 
 func TestABacktestRunDetailWithoutAMatrixIsPassedOnAsBefore(t *testing.T) {
 	stillRunning := `{"id":40,"status":"running","progressPercent":50,"parameterSweep":{"axes":[],"cellCount":6},"result":null}`
-	assert.Equal(t, stillRunning, NewBacktestResultDomain(stillRunning).ToCondensedContent())
+	assert.Equal(t, stillRunning, NewBacktestResultDomain(stillRunning).Condense())
 
 	shortReport := aBacktestResultWith(3, 2, "")
 	content, hint := withoutReadingHint(t, NewBacktestResultDomain(
-		`{"id":41,"status":"succeeded","result":`+shortReport+`}`).ToCondensedContent())
+		`{"id":41,"status":"succeeded","result":`+shortReport+`}`).Condense())
 	assert.NotEmpty(t, hint)
 	assert.JSONEq(t, `{"id":41,"status":"succeeded"}`, content.runWithoutResult)
 	assert.Equal(t, shortReport, content.result)
@@ -242,7 +242,7 @@ func TestAHundredCellSplitContractSweepComesBackAsOneSmallerAnswer(t *testing.T)
 	}
 	matrix := aSweepMatrix([]string{axis, strings.Replace(axis, "stopLossPercentage", "leverage", 1)}, cells)
 
-	content, isMatrix := NewParameterSweepResultDomain([]byte(matrix)).ToCondensedContent()
+	content, isMatrix := NewParameterSweepResultDomain([]byte(matrix)).Condense()
 
 	require.True(t, isMatrix)
 	assert.Less(t, len(content), len(matrix))

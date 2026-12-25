@@ -25,9 +25,9 @@ func NewParameterSweepResultDomain(content []byte) ParameterSweepResultDomain {
 	return ParameterSweepResultDomain{content: content}
 }
 
-// ToCondensedContent is the matrix laid out as tables; false means this is not a matrix it
+// Condense is the matrix laid out as tables; false means this is not a matrix it
 // can read, and the caller passes the answer on untouched.
-func (parameterSweepResultDomain ParameterSweepResultDomain) ToCondensedContent() (string, bool) {
+func (parameterSweepResultDomain ParameterSweepResultDomain) Condense() (string, bool) {
 	matrix, isMatrix := newSweepMatrix(parameterSweepResultDomain.content)
 	if !isMatrix || !matrix.IsInOrder() {
 		return "", false

@@ -28,7 +28,7 @@ func TestKCandleSeriesKeepsLatestTwoHundredContiguousCandles(t *testing.T) {
 		t.Run(fmt.Sprintf("%d candles", totalCount), func(t *testing.T) {
 			raw := aKCandleSeriesWith(totalCount)
 
-			condensed := NewKCandleSeriesResponseDomain(raw).ToCondensedContent()
+			condensed := NewKCandleSeriesResponseDomain(raw).Condense()
 
 			assert.Contains(t, condensed, `"note":"<K線> & 合約"`, "must not HTML-escape")
 			assert.Contains(t, condensed, `"open":"100.123456789012345678"`)
@@ -83,7 +83,7 @@ func TestKCandleSeriesHandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *test
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.content,
-				NewKCandleSeriesResponseDomain(testCase.content).ToCondensedContent())
+				NewKCandleSeriesResponseDomain(testCase.content).Condense())
 		})
 	}
 }
@@ -94,19 +94,19 @@ func TestKCandleSeriesIsCondensedOnlyWhenSucceeded(t *testing.T) {
 		Name: "series", Description: "序列",
 		Verb: apitool.RequestVerbRead, Path: "/k",
 		Condense: func(content string) string {
-			return NewKCandleSeriesResponseDomain(content).ToCondensedContent()
+			return NewKCandleSeriesResponseDomain(content).Condense()
 		},
 	}.ToDomain(apitool.WaitLimitsVo{})
 
-	succeeded := tool.Relayed(apitool.TradingServiceResponseVo{
+	succeeded := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceSucceeded, Content: largePayload})
 	assert.Contains(t, succeeded.Content, `"kCandleTotalCount":250`)
 
-	refused := tool.Relayed(apitool.TradingServiceResponseVo{
+	refused := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceRefused, Content: largePayload})
 	assert.Equal(t, largePayload, refused.Content)
 
-	unrecognized := tool.Relayed(apitool.TradingServiceResponseVo{
+	unrecognized := tool.Relay(apitool.TradingServiceResponseVo{
 		Outcome: apitool.TradingServiceIdentityNotRecognized, Content: largePayload})
 	assert.Equal(t, largePayload, unrecognized.Content)
 }

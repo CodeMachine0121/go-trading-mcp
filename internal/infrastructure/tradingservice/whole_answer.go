@@ -32,6 +32,6 @@ func (a wholeAnswer) Response(ctx context.Context) (apitool.TradingServiceRespon
 			"%w：超過 %d MiB", domainerror.ErrTradingServiceAnswerTooLarge, answerSizeCeiling>>20)
 	}
 
-	return responseOf(
+	return toResponse(
 		a.httpResponse.StatusCode, string(content[:min(len(content), answerSizeCeiling)])), nil
 }

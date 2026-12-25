@@ -130,7 +130,7 @@ var tools = []apitool.ApiToolVo{
 				"只看這個監聽標的"),
 		},
 		Condense: func(content string) string {
-			return NewStrategyBotRunsResponseDomain(content).ToCondensedContent()
+			return NewStrategyBotRunsResponseDomain(content).Condense()
 		},
 	},
 	{

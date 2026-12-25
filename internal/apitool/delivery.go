@@ -38,7 +38,7 @@ func (h *Handler) Register(server *mcp.Server, apiTools ...ApiToolVo) {
 			}
 		}
 
-		return replyTo(request.Params.Name, h.apiToolUseCase.CallApiTool(ctx, ToolCallDto{
+		return replyTo(request.Params.Name, h.apiToolUseCase.Call(ctx, ToolCallDto{
 			ToolName:    request.Params.Name,
 			Arguments:   arguments,
 			AccessToken: mcpCaller{request: request}.AccessToken(),

@@ -62,7 +62,7 @@ var tools = []apitool.ApiToolVo{
 			apitool.NewOptionalQueryParameterVo("displayableCandleCount", apitool.ToolParameterKindInteger, "可顯示根數，與 interval 擇一"),
 		},
 		Condense: func(content string) string {
-			return NewKCandleSeriesResponseDomain(content).ToCondensedContent()
+			return NewKCandleSeriesResponseDomain(content).Condense()
 		},
 	},
 	{

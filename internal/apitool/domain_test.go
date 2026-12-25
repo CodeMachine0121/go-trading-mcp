@@ -235,7 +235,7 @@ func TestAnAbilityAnsweringWithARunExplainsOnlyFinishedSuccessfulAnswers(t *test
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			relayed := explained.Relayed(TradingServiceResponseVo{Outcome: testCase.outcome, Content: testCase.content})
+			relayed := explained.Relay(TradingServiceResponseVo{Outcome: testCase.outcome, Content: testCase.content})
 
 			assert.Equal(t, testCase.expected, relayed.Content)
 		})

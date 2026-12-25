@@ -89,7 +89,7 @@ func notRecognized() TradingServiceResponseVo {
 }
 
 func (connector *connector) call(toolName string, accessToken string) ToolResultDto {
-	return connector.apiTools.CallApiTool(context.Background(), ToolCallDto{
+	return connector.apiTools.Call(context.Background(), ToolCallDto{
 		ToolName: toolName, Arguments: noArguments(), AccessToken: accessToken})
 }
 
@@ -167,7 +167,7 @@ func TestAHalfFilledFormNamesTheMissingBoxAndIsNotSent(t *testing.T) {
 		},
 	})
 
-	resultDto := connector.apiTools.CallApiTool(context.Background(), ToolCallDto{
+	resultDto := connector.apiTools.Call(context.Background(), ToolCallDto{
 		ToolName:    "trading_sync_k_candle_history",
 		Arguments:   map[string]json.RawMessage{"symbol": json.RawMessage(`"BTCUSDT"`)},
 		AccessToken: jamesAccessToken,
