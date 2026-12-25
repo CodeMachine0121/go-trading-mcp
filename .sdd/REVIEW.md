@@ -27,7 +27,7 @@ A hit on any of these is always `Important`, even if the code otherwise works.
 - **Interface / abstraction violations:** `interface` declared inside an implementation file or used to abstract pure data instead of behavior; external service interface named after a provider rather than a capability (`I{Capability}Proxy`).
 - **Catalogue budget:** a size limit raised, or how-to-read text added to a tool description instead of a `readingHint`.
 - **What the assistant sees changed without saying so:** a golden (`test/acceptance/testdata/golden/**`) or a recorded answer (`test/acceptance/testdata/backend/**`) differs, and the commit does not state the external change that caused it. A commit that claims to move or tidy code never changes one.
-- **A grown baseline:** an entry added to `tools/singleuse/baseline.go`, or its ceiling raised. An entry added to `tools/singleuse/exceptions.go` needs the owner's agreement.
+- **An exception nobody agreed to:** an entry added to `tools/singleuse/exceptions.go` without the owner's agreement.
 - **A test that no longer runs:** a move leaves fewer tests than before (`go test -list . ./...`), or an expected value was edited to make a refactor pass.
 
 ## Do not report
@@ -74,7 +74,7 @@ be covered by CODEOWNERS (or the platform's equivalent).
 - `Dockerfile`
 - `docker-compose.yml`
 - `.golangci.yml`
-- `tools/singleuse/baseline.go`
+- `tools/singleuse/exceptions.go`
 - `test/acceptance/testdata/**`
 
 ## Security scanners
@@ -103,4 +103,4 @@ survives.
 | Date | Rule added or changed | Why |
 |---|---|---|
 | 2026-12-18 | Initial rules | Derived from `CLAUDE.md`, `.claude/rules/`, `Makefile`, and `.github/workflows/ci.yml` |
-| 2026-12-25 | Goldens, recorded answers and the `singleuse` baseline: fail conditions and Sensitive paths; lint replaces `gofmt` | They are what proves that the move to feature folders changes nothing, so a quiet edit to them hides exactly what they are there to show |
+| 2026-12-25 | Goldens, recorded answers and the `singleuse` exceptions: fail conditions and Sensitive paths; lint replaces `gofmt` | They are what proves that the move to feature folders changes nothing, so a quiet edit to them hides exactly what they are there to show |

@@ -1,6 +1,0 @@
-package main
-
-// baselineExceptions are the functions that were used in one place only when the check arrived. They stand until their
-// code moves, so the list may only get shorter: the check fails on an entry that is no longer needed, and a test holds
-// the number. The waves are those of the refactoring plan.
-var baselineExceptions = []exceptionVo{}

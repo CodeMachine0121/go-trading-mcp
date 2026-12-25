@@ -63,4 +63,4 @@
 
 `go build`、`go vet`、`golangci-lint run`、`go run ./tools/singleuse`、單元測試（含 `-race`）與驗收測試全部通過，而且沒有任何
 既有的預期值因為重構而改變。搬測試時，搬之前與之後的 `go test -list . ./...` 數量要一樣。`tools/singleuse/exceptions.go` 不因
-重構而變長，除非 owner 同意；`tools/singleuse/baseline.go` 只准變短。
+重構而變長，除非 owner 同意。

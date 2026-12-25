@@ -143,7 +143,7 @@ English Conventional Commits per `/commit`: small, one thing each, every one gre
 ```bash
 go build ./... && go vet ./...     # always
 golangci-lint run                  # make lint; formatting and import groups included
-go run ./tools/singleuse           # make singleuse; exceptions.go needs the owner, baseline.go may only shrink
+go run ./tools/singleuse           # make singleuse; a new entry in exceptions.go needs the owner
 make mock                          # after an interface changed; commit the result (CI fails on stale mocks)
 make test                          # go test -race ./...
 make acceptance                    # builds the connector, starts it and calls it over HTTP; needs only Go

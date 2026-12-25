@@ -7,8 +7,8 @@ type exceptionVo struct {
 	reason   string
 }
 
-// agreedExceptions are those the owner agreed to for good. A new one needs the owner's word; one that is no longer needed
-// fails the check. Those that only wait for their package to move are in baseline.go.
+// agreedExceptions are those the owner agreed to. A new one needs the owner's word; one that is no longer needed fails the
+// check.
 var agreedExceptions = []exceptionVo{
 	{
 		function: "cmd/server.registerFeatures",
