@@ -9,6 +9,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/contractkcandle"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/contractmarketdata"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/health"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/memory"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
@@ -113,6 +114,7 @@ func buildMcpServer(
 			return kcandle.NewKCandleSeriesResponseDomain(content).ToCondensedContent()
 		},
 	})
+	contractmarketdata.Register(server, contractmarketdata.Deps{ToolHandler: toolHandler})
 
 	return server
 }
