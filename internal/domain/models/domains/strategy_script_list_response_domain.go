@@ -1,12 +1,12 @@
 package domains
 
 import (
-	"bytes"
 	"encoding/json"
-	"strconv"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/rawjson"
 )
 
-const strategyScriptSourceHintJson = `"清單已省略策略腳本原始碼，閱讀或修改完整算式請用 trading_get_strategy_script 依 id 讀取"`
+const strategyScriptSourceHint = "清單已省略策略腳本原始碼，閱讀或修改完整算式請用 trading_get_strategy_script 依 id 讀取"
 
 // StrategyScriptListResponseDomain is one strategy-script list answer as the trading
 // service returned it (`{"mine":[...],"adopted":[...]}`), and condenses it by omitting
@@ -29,92 +29,57 @@ func NewStrategyScriptListResponseDomain(content string) StrategyScriptListRespo
 // omitted, or the original content untouched when nothing was omitted or the payload
 // is not the expected object shape.
 func (strategyScriptListResponseDomain StrategyScriptListResponseDomain) ToCondensedContent() string {
-	fields := map[string]json.RawMessage{}
-	if decodeError := json.Unmarshal([]byte(strategyScriptListResponseDomain.content), &fields); decodeError != nil || fields == nil {
+	lists, isObject := rawjson.ParseObject([]byte(strategyScriptListResponseDomain.content))
+	if !isObject {
 		return strategyScriptListResponseDomain.content
 	}
 
 	isShortened := false
 	for _, listName := range []string{"mine", "adopted"} {
-		rawItems, hasList := fields[listName]
-		if !hasList {
-			continue
-		}
-
-		items := []json.RawMessage{}
-		if decodeError := json.Unmarshal(rawItems, &items); decodeError != nil {
-			continue
-		}
-
-		listShortened := false
-		for itemIndex, rawItem := range items {
-			itemFields := map[string]json.RawMessage{}
-			if decodeError := json.Unmarshal(rawItem, &itemFields); decodeError != nil || itemFields == nil {
-				continue
+		// A list that is missing or not a list has no entries here, and stays as it is.
+		entries, _ := rawjson.ParseList(lists[listName])
+		isListShortened := false
+		for index, entry := range entries {
+			if withoutSource, hadSource := (scriptEntry{content: entry}).WithoutSource(); hadSource {
+				entries[index] = withoutSource
+				isListShortened = true
 			}
-
-			rawScript, hasScript := itemFields["script"]
-			if !hasScript {
-				continue
-			}
-
-			scriptSource := ""
-			if decodeError := json.Unmarshal(rawScript, &scriptSource); decodeError != nil || len(scriptSource) == 0 {
-				continue
-			}
-
-			delete(itemFields, "script")
-			itemFields["scriptOmitted"] = json.RawMessage("true")
-			itemFields["scriptByteLength"] = json.RawMessage(strconv.Itoa(len(scriptSource)))
-
-			itemBuffer := bytes.Buffer{}
-			itemBuffer.Grow(len(rawItem))
-			itemEncoder := json.NewEncoder(&itemBuffer)
-			itemEncoder.SetEscapeHTML(false)
-			_ = itemEncoder.Encode(itemFields)
-
-			items[itemIndex] = bytes.TrimSuffix(itemBuffer.Bytes(), []byte{'\n'})
-			listShortened = true
 		}
-
-		if !listShortened {
-			continue
+		if isListShortened {
+			lists[listName] = entries.Encode()
+			isShortened = true
 		}
-
-		estimatedListSize := len(items) + 1
-		for _, item := range items {
-			estimatedListSize += len(item)
-		}
-		joined := bytes.Buffer{}
-		joined.Grow(estimatedListSize)
-		joined.WriteByte('[')
-		for itemIndex, item := range items {
-			if itemIndex > 0 {
-				joined.WriteByte(',')
-			}
-			joined.Write(item)
-		}
-		joined.WriteByte(']')
-
-		fields[listName] = joined.Bytes()
-		isShortened = true
 	}
-
 	if !isShortened {
 		return strategyScriptListResponseDomain.content
 	}
 
-	fields["scriptSourceHint"] = json.RawMessage(strategyScriptSourceHintJson)
+	lists["scriptSourceHint"] = rawjson.Text(strategyScriptSourceHint)
 
-	estimatedObjectSize := 2
-	for fieldName, fieldValue := range fields {
-		estimatedObjectSize += len(fieldName) + len(fieldValue) + 4
+	return string(lists.Encode())
+}
+
+// scriptEntry is one strategy script of a list, as the trading service wrote it.
+type scriptEntry struct {
+	content json.RawMessage
+}
+
+// WithoutSource is the entry with the length of its source in place of the source. False means there is no source in it
+// to leave out.
+func (e scriptEntry) WithoutSource() (json.RawMessage, bool) {
+	entry, isObject := rawjson.ParseObject(e.content)
+	if !isObject {
+		return nil, false
 	}
-	buffer := bytes.Buffer{}
-	buffer.Grow(estimatedObjectSize)
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	_ = encoder.Encode(fields)
 
-	return string(bytes.TrimSuffix(buffer.Bytes(), []byte{'\n'}))
+	source := ""
+	if err := json.Unmarshal(entry["script"], &source); err != nil || source == "" {
+		return nil, false
+	}
+
+	delete(entry, "script")
+	entry["scriptOmitted"] = rawjson.Encode(true)
+	entry["scriptByteLength"] = rawjson.Count(len(source))
+
+	return entry.Encode(), true
 }
