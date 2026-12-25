@@ -20,6 +20,8 @@ import (
 const (
 	programStartLimit = time.Minute
 	programStopLimit  = 30 * time.Second
+	// healthAnswerLimit bounds one health question; Start asks again until programStartLimit.
+	healthAnswerLimit = time.Second
 	lastOutputLimit   = 4000
 
 	withBackgroundJobs    = "BACKGROUND_JOBS_ENABLED=true"
@@ -124,6 +126,10 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 	}
 
 	p.URL = "http://127.0.0.1:" + port
+	healthQuestion, err := http.NewRequestWithContext(ctx, http.MethodGet, p.URL+"/health", nil)
+	if err != nil {
+		return err
+	}
 	p.output.Reset()
 	command := exec.Command(filepath.Join(p.folder, "server"))
 	command.Dir, command.Env = p.folder, append([]string{"SERVER_PORT=" + port, setting}, p.environment...)
@@ -137,9 +143,10 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 		close(p.ended)
 	}()
 
+	healthClient := &http.Client{Timeout: healthAnswerLimit}
 	deadline := time.After(programStartLimit)
 	for {
-		if response, err := http.Get(p.URL + "/health"); err == nil {
+		if response, err := healthClient.Do(healthQuestion); err == nil {
 			_, _ = io.Copy(io.Discard, response.Body)
 			_ = response.Body.Close()
 			if response.StatusCode == http.StatusOK {
