@@ -155,23 +155,26 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 	}
 }
 
-// Stop does nothing when the service is not running.
+// Stop does nothing when the service is not running. It returns only once the service has ended, also when the signal
+// fails: until then the service may still write its output.
 func (p *backendProgram) Stop() error {
 	if p.running == nil {
 		return nil
 	}
 	stopping := p.running
 	p.running = nil
-	if err := stopping.Process.Signal(syscall.SIGTERM); err != nil {
-		return fmt.Errorf("stop the trading service: %w", err)
+	signalError := stopping.Process.Signal(syscall.SIGTERM)
+	if signalError != nil {
+		signalError = fmt.Errorf("stop the trading service: %w", signalError)
 	}
 	select {
 	case <-p.ended:
-		return nil
+		return signalError
 	case <-time.After(programStopLimit):
 		_ = stopping.Process.Kill()
 		<-p.ended
-		return fmt.Errorf("the trading service did not stop within %s and was killed", programStopLimit)
+		return errors.Join(signalError,
+			fmt.Errorf("the trading service did not stop within %s and was killed", programStopLimit))
 	}
 }
 
