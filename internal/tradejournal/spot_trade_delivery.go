@@ -1,4 +1,4 @@
-package main
+package tradejournal
 
 import (
 	"slices"
@@ -16,7 +16,7 @@ var spotTradeFillParameters = []apitool.ToolParameterVo{
 
 var spotTradeIdentifierParameter = apitool.NewPathParameterVo("id", "現貨交易編號")
 
-var spotTradeJournalApiTools = []apitool.ApiToolVo{
+var spotTradeTools = []apitool.ApiToolVo{
 	{
 		Name:        "trading_record_spot_trade",
 		Description: "記一筆使用者手動買進的現貨交易（不下單；只有先買後賣，沒有做空與槓桿）。回覆時說出編號與時間。同一標的已有持有中會被拒絕，改用 trading_add_spot_trade_fill。多筆依序送，中途被拒就停下。",

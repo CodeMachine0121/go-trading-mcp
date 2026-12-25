@@ -1,4 +1,4 @@
-package main
+package tradejournal
 
 import (
 	"slices"
@@ -24,7 +24,7 @@ var contractTradePlanParameters = []apitool.ToolParameterVo{
 
 var contractTradeIdentifierParameter = apitool.NewPathParameterVo("id", "交易編號")
 
-var tradeJournalApiTools = []apitool.ApiToolVo{
+var contractTradeTools = []apitool.ApiToolVo{
 	{
 		Name:        "trading_record_contract_trade",
 		Description: "記一筆使用者手動下的永續合約交易（不下單）。回覆時說出編號、開倉均價、計畫風險與時間。同一標的同一方向已有持倉中會被拒絕，改用 trading_add_contract_trade_fill。多筆依序送，中途被拒就停下。",
@@ -172,56 +172,5 @@ var tradeJournalApiTools = []apitool.ApiToolVo{
 			apitool.NewPathParameterVo("id", "合約交易策略 ID"),
 		},
 		WaitTier: apitool.WaitTierBacktest,
-	},
-	{
-		Name:        "trading_get_trade_journal_settings",
-		Description: "查看合約日誌的掛單／吃單手續費率（沒設則說未設定）。",
-		Verb:        apitool.RequestVerbRead,
-		Path:        "/users/me/trade-journal-settings",
-	},
-	{
-		Name:        "trading_save_trade_journal_settings",
-		Description: "設定合約日誌的掛單／吃單手續費率（整組取代，不得為負；舊紀錄不變）。",
-		Verb:        apitool.RequestVerbReplace,
-		Path:        "/users/me/trade-journal-settings",
-		Parameters: []apitool.ToolParameterVo{
-			apitool.NewOptionalBodyParameterVo("makerFeeRate", apitool.ToolParameterKindString, "掛單費率百分比（字串精確小數）"),
-			apitool.NewOptionalBodyParameterVo("takerFeeRate", apitool.ToolParameterKindString, "吃單費率百分比（字串精確小數）"),
-		},
-	},
-	{
-		Name:        "trading_list_trade_tags",
-		Description: "列出失誤標籤與型態標籤（兩本日誌共用）。",
-		Verb:        apitool.RequestVerbRead,
-		Path:        "/users/me/trade-tags",
-	},
-	{
-		Name:        "trading_create_trade_tag",
-		Description: "新增標籤（**同一類不能重名**，不同類可以）。",
-		Verb:        apitool.RequestVerbSubmit,
-		Path:        "/users/me/trade-tags",
-		Parameters: []apitool.ToolParameterVo{
-			apitool.NewRequiredBodyParameterVo("kind", apitool.ToolParameterKindString, "mistake（失誤）或 setup（型態）"),
-			apitool.NewRequiredBodyParameterVo("name", apitool.ToolParameterKindString, "標籤名稱"),
-		},
-	},
-	{
-		Name:        "trading_rename_trade_tag",
-		Description: "標籤改名（貼著它的交易跟著改名）。",
-		Verb:        apitool.RequestVerbReplace,
-		Path:        "/users/me/trade-tags/{id}",
-		Parameters: []apitool.ToolParameterVo{
-			apitool.NewPathParameterVo("id", "標籤編號"),
-			apitool.NewRequiredBodyParameterVo("name", apitool.ToolParameterKindString, "新名稱"),
-		},
-	},
-	{
-		Name:        "trading_delete_trade_tag",
-		Description: "刪除標籤；還貼在交易上的不能刪，會說出還有幾筆。",
-		Verb:        apitool.RequestVerbRemove,
-		Path:        "/users/me/trade-tags/{id}",
-		Parameters: []apitool.ToolParameterVo{
-			apitool.NewPathParameterVo("id", "標籤編號"),
-		},
 	},
 }

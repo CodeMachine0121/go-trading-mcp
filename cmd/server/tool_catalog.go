@@ -34,7 +34,5 @@ func apiToolCatalog() []apitool.ApiToolVo {
 	return slices.Concat(
 		telegramDeliveryApiTools,
 		binanceTradingKeyApiTools,
-		tradeJournalApiTools,
-		spotTradeJournalApiTools,
 	)
 }
