@@ -37,7 +37,7 @@
 
 搬遷期間的規則：
 
-- **舊的層可以 import 已搬的 feature；已搬的 feature 絕不 import 舊的層。** 所以先搬引擎（`apitool`、`authorization`），再搬其他 feature。
+- **舊的層可以 import 已搬的 feature；已搬的 feature 絕不 import 舊的層。** 所以先搬引擎（`apitool`、`connectorauthorization`），再搬其他 feature。
 - 搬的 PR 只搬：程式碼、測試、mock、註冊與 `.sdd/REVIEW.md` 的路徑一起走。行為整理留在另外的 commit。
 - 搬動時 `test/acceptance/testdata/golden/` 一個位元組都不能變。
 - 全部搬完就刪掉本節。
@@ -53,23 +53,24 @@ go-trading-mcp/
 │   └── instructions.go         系統說明（三個以上 feature 共用的規則）
 ├── internal/
 │   ├── apitool/                引擎：宣告一個能力、組出請求、轉交回答
-│   ├── authorization/          確認外掛授權、授權說明的端點、記住的結果
+│   ├── connectorauthorization/ 確認外掛授權、授權說明的端點、記住的結果
 │   ├── health/                 外掛自己的 GET /health 與 trading_health
-│   ├── account/                目前的使用者、改密碼
-│   ├── marketdata/             現貨 K 線、交易標的、觀察清單
-│   ├── contractmarketdata/     合約 K 線、資金費率、持倉統計、保證金級距
+│   ├── user/                   目前的使用者、改密碼
+│   ├── kcandle/                現貨 K 線
+│   ├── contractkcandle/        合約 K 線
+│   ├── contractmarketdata/     合約的資金費率、持倉統計、保證金級距
+│   ├── tradingsymbol/          現貨與合約的交易標的
+│   ├── watchlist/              現貨與合約的觀察清單
 │   ├── indicator/              指標計算
 │   ├── strategyscript/         策略腳本與市集
 │   ├── tradingstrategy/        交易策略
 │   ├── backtest/               回測、參數掃描、滾動驗證、回測輪次
 │   ├── strategybot/            策略機器人與執行紀錄
-│   ├── telegramdelivery/       Telegram 推送設定
-│   ├── binancetradingkey/      幣安交易金鑰的狀態
-│   ├── contracttrade/          合約交易日誌
-│   ├── spottrade/              現貨交易日誌
-│   ├── tradejournal/           兩本日誌共用的費率與標籤
 │   ├── symbolscreening/        標的篩選
 │   ├── chartdrawing/           圖表畫線
+│   ├── tradejournal/           合約與現貨的交易日誌，和它們共用的費率與標籤
+│   ├── telegramdelivery/       Telegram 推送設定
+│   ├── binancetradingkey/      幣安交易金鑰的狀態
 │   ├── domainerror/            多個 feature 都要認得的錯誤
 │   ├── utilities/              rawjson（不解碼數字的 JSON 清單與物件）、httpgzip
 │   └── infrastructure/
@@ -81,6 +82,8 @@ go-trading-mcp/
     └── backendanswers/         從真的交易服務錄下測試用的回答
 ```
 
+feature 的名字跟著交易服務（go-trading）的 package 走，同一件事在兩邊叫同一個名字。
+
 ## 角色
 
 | 檔案 | 角色 | 規則 |
@@ -90,7 +93,7 @@ go-trading-mcp/
 | `vo.go` | 值物件 | `XxxVo` 後綴，不可變。很少時可以放在 `domain.go` |
 | `repository.go` | 消費端介面 | 由**消費端（UseCase）**定義：Repository、Proxy、跨 feature 介面（命名見 [../naming.md](../naming.md)「跨 feature 的消費端介面」） |
 | `usecase.go` | 商業邏輯 | **struct + method**，用 `NewXxxUseCase(...)` 注入依賴與設定。由原本的 Application 與 Domain Service 合併而來 |
-| `delivery.go` | 對外入口（MCP tool） | 宣告這個 feature 的能力，把業務錯誤轉成 MCP 的回答。go-sdk 的型別只留在這裡。每個 feature 自帶 `Register(server *mcp.Server, deps Deps)`，組裝根一行呼叫一個；`authorization` 與 `health` 另外收 mux |
+| `delivery.go` | 對外入口（MCP tool） | 宣告這個 feature 的能力，把業務錯誤轉成 MCP 的回答。go-sdk 的型別只留在這裡。每個 feature 自帶 `Register(server *mcp.Server, deps Deps)`，組裝根一行呼叫一個；`connectorauthorization` 與 `health` 另外收 mux |
 | `cmd/server/dependencies.go` | 組裝根 | 啟動時由下往上組一次：`Repository / Proxy → UseCase → Handler`，最後由授權確認包住 MCP 的入口 |
 
 - **一個角色檔混了幾種職責時，依職責拆成 `<職責>_<角色>.go`**（例：`parameter_sweep_domain.go`、`reading_hint_domain.go`），
