@@ -18,13 +18,13 @@ import (
 func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
 	tradingServiceProxy := tradingservice.NewTradingServiceProxy(
 		applicationConfig.TradingServiceBaseUrl, applicationConfig.TradingServiceRequestTimeout)
-	connectorAuthorizationController := connectorauthorization.NewConnectorAuthorizationController(
-		connectorauthorization.NewConnectorAuthorizationApplication(connectorauthorization.NewConnectorAuthorizationService(
+	connectorAuthorizationHandler := connectorauthorization.NewHandler(
+		connectorauthorization.NewConnectorAuthorizationUseCase(
 			tradingServiceProxy,
 			persistence.NewConnectorAuthorizationVerdictRepository(),
 			clock.NewClock(),
 			applicationConfig.ProtectedResourceUrl(),
-		)),
+		),
 		applicationConfig.ProtectedResourceUrl(),
 		applicationConfig.ResourceMetadataUrl(),
 		applicationConfig.TradingServicePublicUrl,
@@ -46,9 +46,11 @@ func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
 
 	router := http.NewServeMux()
 	router.Handle(applicationConfig.McpPath,
-		connectorAuthorizationController.Guard(controller.CompressGzip(mcpHandler)))
-	router.Handle(resourceMetadataPath, connectorAuthorizationController.MetadataHandler())
-	router.Handle(resourceMetadataPath+applicationConfig.McpPath, connectorAuthorizationController.MetadataHandler())
+		connectorAuthorizationHandler.Guard(controller.CompressGzip(mcpHandler)))
+	connectorauthorization.Register(router, connectorauthorization.Deps{
+		Handler:       connectorAuthorizationHandler,
+		MetadataPaths: []string{resourceMetadataPath, resourceMetadataPath + applicationConfig.McpPath},
+	})
 	router.HandleFunc("/health", func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
 		_, _ = writer.Write([]byte(`{"status":"Healthy"}`))

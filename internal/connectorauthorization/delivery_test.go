@@ -31,19 +31,22 @@ func guardedConnector(t *testing.T, introspectionAnswers http.HandlerFunc) (*htt
 	tradingServiceStandIn := httptest.NewServer(introspectionAnswers)
 	t.Cleanup(tradingServiceStandIn.Close)
 
-	connectorAuthorizationController := connectorauthorization.NewConnectorAuthorizationController(
-		connectorauthorization.NewConnectorAuthorizationApplication(connectorauthorization.NewConnectorAuthorizationService(
+	connectorAuthorizationHandler := connectorauthorization.NewHandler(
+		connectorauthorization.NewConnectorAuthorizationUseCase(
 			tradingservice.NewTradingServiceProxy(tradingServiceStandIn.URL, 5*time.Second),
 			persistence.NewConnectorAuthorizationVerdictRepository(),
 			clock.NewClock(),
 			protectedResourceUrl,
-		)),
+		),
 		protectedResourceUrl, resourceMetadataUrl, authorizationServerUrl)
 
 	reachedUserId := ""
 	router := http.NewServeMux()
-	router.Handle("/.well-known/oauth-protected-resource", connectorAuthorizationController.MetadataHandler())
-	router.Handle("/mcp", connectorAuthorizationController.Guard(http.HandlerFunc(
+	connectorauthorization.Register(router, connectorauthorization.Deps{
+		Handler:       connectorAuthorizationHandler,
+		MetadataPaths: []string{"/.well-known/oauth-protected-resource"},
+	})
+	router.Handle("/mcp", connectorAuthorizationHandler.Guard(http.HandlerFunc(
 		func(writer http.ResponseWriter, request *http.Request) {
 			reachedUserId = auth.TokenInfoFromContext(request.Context()).UserID
 			writer.WriteHeader(http.StatusOK)
@@ -191,17 +194,17 @@ func TestATimedOutIntrospectionIsNotAnsweredAsARejectedAuthorizationOrUnreachabl
 	}))
 	t.Cleanup(tradingServiceStandIn.Close)
 
-	connectorAuthorizationController := connectorauthorization.NewConnectorAuthorizationController(
-		connectorauthorization.NewConnectorAuthorizationApplication(connectorauthorization.NewConnectorAuthorizationService(
+	connectorAuthorizationHandler := connectorauthorization.NewHandler(
+		connectorauthorization.NewConnectorAuthorizationUseCase(
 			tradingservice.NewTradingServiceProxy(tradingServiceStandIn.URL, 80*time.Millisecond),
 			persistence.NewConnectorAuthorizationVerdictRepository(),
 			clock.NewClock(),
 			protectedResourceUrl,
-		)),
+		),
 		protectedResourceUrl, resourceMetadataUrl, authorizationServerUrl)
 
 	router := http.NewServeMux()
-	router.Handle("/mcp", connectorAuthorizationController.Guard(http.HandlerFunc(
+	router.Handle("/mcp", connectorAuthorizationHandler.Guard(http.HandlerFunc(
 		func(writer http.ResponseWriter, _ *http.Request) {
 			writer.WriteHeader(http.StatusOK)
 		})))

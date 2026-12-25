@@ -1,21 +1,20 @@
 package connectorauthorization
 
-import (
-	"context"
-)
+import "context"
 
-type ConnectorAuthorizationService struct {
+// ConnectorAuthorizationUseCase says whether an authorization was granted to this connector.
+type ConnectorAuthorizationUseCase struct {
 	verdictInspections   *verdictInspections
 	protectedResourceUrl string
 }
 
-func NewConnectorAuthorizationService(
+func NewConnectorAuthorizationUseCase(
 	connectorAuthorizationProxy IConnectorAuthorizationProxy,
 	connectorAuthorizationVerdictRepository IConnectorAuthorizationVerdictRepository,
 	clock IClock,
 	protectedResourceUrl string,
-) *ConnectorAuthorizationService {
-	return &ConnectorAuthorizationService{
+) *ConnectorAuthorizationUseCase {
+	return &ConnectorAuthorizationUseCase{
 		verdictInspections: &verdictInspections{
 			connectorAuthorizationProxy:             connectorAuthorizationProxy,
 			connectorAuthorizationVerdictRepository: connectorAuthorizationVerdictRepository,
@@ -25,16 +24,18 @@ func NewConnectorAuthorizationService(
 	}
 }
 
-func (connectorAuthorizationService *ConnectorAuthorizationService) VerifyConnectorAuthorization(
+// VerifyConnectorAuthorization returns whose authorization it is, ErrConnectorAuthorizationRejected for one that does not
+// count here, or another error when no judgement was obtained.
+func (connectorAuthorizationUseCase *ConnectorAuthorizationUseCase) VerifyConnectorAuthorization(
 	ctx context.Context,
 	accessToken string,
 ) (ConnectorAuthorizationDto, error) {
-	verdict, inspectionError := connectorAuthorizationService.verdictInspections.VerdictOn(ctx, accessToken)
+	verdict, inspectionError := connectorAuthorizationUseCase.verdictInspections.VerdictOn(ctx, accessToken)
 	if inspectionError != nil {
 		return ConnectorAuthorizationDto{}, inspectionError
 	}
 
-	if !verdict.IsGrantedTo(connectorAuthorizationService.protectedResourceUrl) {
+	if !verdict.IsGrantedTo(connectorAuthorizationUseCase.protectedResourceUrl) {
 		return ConnectorAuthorizationDto{}, ErrConnectorAuthorizationRejected
 	}
 

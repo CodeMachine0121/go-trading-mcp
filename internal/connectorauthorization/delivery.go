@@ -13,32 +13,51 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
-type ConnectorAuthorizationController struct {
-	connectorAuthorizationApplication *ConnectorAuthorizationApplication
-	protectedResourceUrl              string
-	resourceMetadataUrl               string
-	authorizationServerUrl            string
+// Handler guards the way in and says where an authorization can be obtained.
+type Handler struct {
+	useCase                *ConnectorAuthorizationUseCase
+	protectedResourceUrl   string
+	resourceMetadataUrl    string
+	authorizationServerUrl string
 }
 
-func NewConnectorAuthorizationController(
-	connectorAuthorizationApplication *ConnectorAuthorizationApplication,
+func NewHandler(
+	useCase *ConnectorAuthorizationUseCase,
 	protectedResourceUrl string,
 	resourceMetadataUrl string,
 	authorizationServerUrl string,
-) *ConnectorAuthorizationController {
-	return &ConnectorAuthorizationController{
-		connectorAuthorizationApplication: connectorAuthorizationApplication,
-		protectedResourceUrl:              protectedResourceUrl,
-		resourceMetadataUrl:               resourceMetadataUrl,
-		authorizationServerUrl:            authorizationServerUrl,
+) *Handler {
+	return &Handler{
+		useCase:                useCase,
+		protectedResourceUrl:   protectedResourceUrl,
+		resourceMetadataUrl:    resourceMetadataUrl,
+		authorizationServerUrl: authorizationServerUrl,
+	}
+}
+
+// Deps is what the composition root hands over.
+type Deps struct {
+	Handler *Handler
+	// MetadataPaths are the addresses at which the metadata can be read, all with the same answer.
+	MetadataPaths []string
+}
+
+// Register serves the metadata that tells a client where to obtain an authorization.
+func Register(mux *http.ServeMux, deps Deps) {
+	metadataHandler := auth.ProtectedResourceMetadataHandler(&oauthex.ProtectedResourceMetadata{
+		Resource:               deps.Handler.protectedResourceUrl,
+		AuthorizationServers:   []string{deps.Handler.authorizationServerUrl},
+		BearerMethodsSupported: []string{"header"},
+	})
+	for _, path := range deps.MetadataPaths {
+		mux.Handle(path, metadataHandler)
 	}
 }
 
 // Guard lets a request through to the handler only with an authorization that was granted to this connector.
-func (connectorAuthorizationController *ConnectorAuthorizationController) Guard(handler http.Handler) http.Handler {
+func (h *Handler) Guard(next http.Handler) http.Handler {
 	verify := func(ctx context.Context, accessToken string, _ *http.Request) (*auth.TokenInfo, error) {
-		authorizationDto, verificationError := connectorAuthorizationController.connectorAuthorizationApplication.
-			VerifyConnectorAuthorization(ctx, accessToken)
+		authorizationDto, verificationError := h.useCase.VerifyConnectorAuthorization(ctx, accessToken)
 		// Unreachable must not read as a rejection, or the person is sent to sign in again.
 		switch {
 		case verificationError == nil:
@@ -55,14 +74,6 @@ func (connectorAuthorizationController *ConnectorAuthorizationController) Guard(
 	}
 
 	return auth.RequireBearerToken(verify, &auth.RequireBearerTokenOptions{
-		ResourceMetadataURL: connectorAuthorizationController.resourceMetadataUrl,
-	})(handler)
-}
-
-func (connectorAuthorizationController *ConnectorAuthorizationController) MetadataHandler() http.Handler {
-	return auth.ProtectedResourceMetadataHandler(&oauthex.ProtectedResourceMetadata{
-		Resource:               connectorAuthorizationController.protectedResourceUrl,
-		AuthorizationServers:   []string{connectorAuthorizationController.authorizationServerUrl},
-		BearerMethodsSupported: []string{"header"},
-	})
+		ResourceMetadataURL: h.resourceMetadataUrl,
+	})(next)
 }

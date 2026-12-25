@@ -20,7 +20,7 @@ const jamesAccessToken = "james-token"
 var firstCallAt = time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
 
 type gatekeeper struct {
-	connectorAuthorization *connectorauthorization.ConnectorAuthorizationApplication
+	connectorAuthorization *connectorauthorization.ConnectorAuthorizationUseCase
 	tradingService         *connectorauthorization.MockConnectorAuthorizationProxy
 	now                    *time.Time
 }
@@ -35,13 +35,12 @@ func newGatekeeper(t *testing.T) *gatekeeper {
 	clock.EXPECT().Now().DoAndReturn(func() time.Time { return now }).AnyTimes()
 
 	return &gatekeeper{
-		connectorAuthorization: connectorauthorization.NewConnectorAuthorizationApplication(
-			connectorauthorization.NewConnectorAuthorizationService(
-				connectorAuthorizationProxy,
-				persistence.NewConnectorAuthorizationVerdictRepository(),
-				clock,
-				protectedResourceUrl,
-			)),
+		connectorAuthorization: connectorauthorization.NewConnectorAuthorizationUseCase(
+			connectorAuthorizationProxy,
+			persistence.NewConnectorAuthorizationVerdictRepository(),
+			clock,
+			protectedResourceUrl,
+		),
 		tradingService: connectorAuthorizationProxy,
 		now:            &now,
 	}
