@@ -55,8 +55,8 @@ var contractCandleFigureNames = []string{
 	"premiumIndexOpen", "premiumIndexHigh", "premiumIndexLow", "premiumIndexClose",
 }
 
-// everyBoxFilledIn is a filled-in value for every box any ability declares, so that
-// every ability builds a request and none is skipped for a box left empty.
+// everyBoxFilledIn is a filled-in value for every parameter any tool declares, so that
+// every tool builds a request and none is skipped for a parameter left empty.
 func everyBoxFilledIn(t *testing.T) map[string]json.RawMessage {
 	t.Helper()
 
@@ -81,7 +81,7 @@ func everyBoxFilledIn(t *testing.T) map[string]json.RawMessage {
 	return filledIn
 }
 
-// A contract ability never reaches a spot address, and a spot one never reaches a
+// A contract tool never reaches a spot address, and a spot one never reaches a
 // contract address — and the names say which is which. The same symbol names two
 // instruments; asking the wrong side answers with plausible numbers for the wrong
 // thing and no refusal.
@@ -110,9 +110,9 @@ func TestContractAbilitiesOnlyEverReachTheContractLine(t *testing.T) {
 	assert.Equal(t, len(everyContractAbility), checkedContractAbilities)
 }
 
-// Every contract ability asks the trading service the way its contract line answers:
-// the right kind of ask, at the right address, with the named contract, candle and
-// sync filled into it. A wrong kind of ask or a mistyped address is refused as
+// Every contract tool asks the trading service the way its contract line answers:
+// the right kind of request, at the right address, with the named contract, candle and
+// sync filled into it. A wrong kind of request or a mistyped address is refused as
 // "nothing here", which an assistant cannot tell apart from "nothing held".
 func TestEveryContractAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 	testCases := []struct {
@@ -172,7 +172,7 @@ func TestEveryContractAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 }
 
 // Writing a contract candle asks for every figure, the three price lines included: a
-// contract candle missing any of them is refused, and an optional box is one an
+// contract candle missing any of them is refused, and an optional parameter is one an
 // assistant leaves out.
 func TestWritingAContractCandleAsksForEveryFigure(t *testing.T) {
 	for _, abilityName := range []string{"trading_create_contract_k_candle", "trading_update_contract_k_candle"} {
@@ -217,7 +217,7 @@ func TestAWrittenContractCandleCarriesItsPriceLines(t *testing.T) {
 }
 
 // A line left out never reaches the trading service: the connector stops it and says
-// which box is missing.
+// which parameter is missing.
 func TestAContractCandleMissingALineNeverLeavesTheConnector(t *testing.T) {
 	testCases := []struct {
 		abilityName string
@@ -396,11 +396,11 @@ func TestTheContractSeriesAsksForAnIntervalTheWayTheSpotOneDoes(t *testing.T) {
 	}
 }
 
-// Every contract ability that reads data says what will get it refused, so an
+// Every contract tool that reads data says what will get it refused, so an
 // assistant learns it before sending rather than by being refused.
 func TestEveryContractReadSaysWhatWillGetItRefused(t *testing.T) {
 	// A refusal names its own limit, so the general rule is said once; what the refusal
-	// cannot say is which other ability takes the longer range.
+	// cannot say is which other tool takes the longer range.
 	assert.Contains(t, serverInstructions(t), "被拒絕是交易服務自己的說法，照它說的改一改再試，不要重送一樣的")
 	assert.Contains(t, toolNamed(t, "trading_list_contract_k_candles").Description,
 		"長區間改用 trading_get_contract_k_candle_series")
@@ -409,7 +409,7 @@ func TestEveryContractReadSaysWhatWillGetItRefused(t *testing.T) {
 }
 
 // A contract history sync now fills in position statistics too, and asks for nothing
-// more to do it: the same two boxes, the same lookback for both.
+// more to do it: the same two parameters, the same lookback for both.
 func TestSyncingAContractHistoryStillAsksForOnlyTheSymbolAndTheLookback(t *testing.T) {
 	ability := toolNamed(t, "trading_sync_contract_k_candle_history")
 

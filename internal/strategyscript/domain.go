@@ -8,26 +8,19 @@ import (
 
 const strategyScriptSourceHint = "清單已省略策略腳本原始碼，閱讀或修改完整算式請用 trading_get_strategy_script 依 id 讀取"
 
-// StrategyScriptListResponseDomain is one strategy-script list answer as the trading
-// service returned it (`{"mine":[...],"adopted":[...]}`), and condenses it by omitting
-// inline script source code so listing many scripts does not flood the assistant's context.
-//
-// Every item whose "script" field is a non-empty string has that field removed and
-// replaced with "scriptOmitted": true and "scriptByteLength", and the top-level object
-// carries "scriptSourceHint" pointing at trading_get_strategy_script. All other fields
-// pass through verbatim as raw JSON; anything unrecognized or with no non-empty script
-// is handed on untouched.
+// StrategyScriptListResponseDomain is the strategy scripts of one user, their own and the adopted ones, as the trading
+// service answered them. The source of each script is left out in favour of its length, and the answer says which tool
+// gives the source.
 type StrategyScriptListResponseDomain struct {
 	content string
 }
 
+// NewStrategyScriptListResponseDomain takes any successful answer; Condense finds out whether it lists scripts.
 func NewStrategyScriptListResponseDomain(content string) StrategyScriptListResponseDomain {
 	return StrategyScriptListResponseDomain{content: content}
 }
 
-// Condense returns the strategy-script list with non-empty script bodies
-// omitted, or the original content untouched when nothing was omitted or the payload
-// is not the expected object shape.
+// Condense hands on an answer without any source in it, and anything that is not such a list, as it arrived.
 func (s StrategyScriptListResponseDomain) Condense() string {
 	lists, isObject := rawjson.ParseObject([]byte(s.content))
 	if !isObject {

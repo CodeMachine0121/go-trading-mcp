@@ -9,8 +9,8 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
-// verdictInspections asks the trading service for the verdict on an authorization, once for everybody who waits for the
-// same one, and remembers the answer.
+// verdictInspections gets the verdict on an authorization from the trading service, once for everybody who waits for
+// the same one, and remembers it.
 type verdictInspections struct {
 	connectorAuthorizationProxy             IConnectorAuthorizationProxy
 	connectorAuthorizationVerdictRepository IConnectorAuthorizationVerdictRepository
@@ -19,7 +19,7 @@ type verdictInspections struct {
 }
 
 // VerdictOn returns the remembered verdict, or waits for a fresh one. A caller whose context ends stops waiting; the
-// question goes on for the others. No verdict is an error, and is not remembered.
+// inspection goes on for the others. No verdict is an error, and is not remembered.
 func (i *verdictInspections) VerdictOn(
 	ctx context.Context,
 	accessToken string,
@@ -30,14 +30,13 @@ func (i *verdictInspections) VerdictOn(
 
 	fingerprint := sha256.Sum256([]byte(accessToken))
 	results := i.running.DoChan(hex.EncodeToString(fingerprint[:]), func() (any, error) {
-		// A question that ended just before this one began has already been answered.
+		// An inspection that ended just before this one began has already brought the verdict.
 		if verdict, isRemembered := i.connectorAuthorizationVerdictRepository.Find(accessToken, i.now()); isRemembered {
 			return verdict, nil
 		}
 
-		// Detach caller cancellation so one caller giving up does not fail sibling
-		// callers coalesced onto the same introspection call; the proxy's own
-		// request timeout still bounds the upstream RPC.
+		// One caller that gives up must not end the inspection the others wait for. The proxy's own wait limit still
+		// ends it.
 		inspection, err := i.connectorAuthorizationProxy.Inspect(context.WithoutCancel(ctx), accessToken)
 		if err != nil {
 			return ConnectorAuthorizationDomain{}, err

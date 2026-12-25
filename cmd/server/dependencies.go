@@ -34,8 +34,8 @@ import (
 //
 // The listener has the guards a public-facing process needs. ReadHeaderTimeout and IdleTimeout protect against
 // slow-header and abandoned connections. There is deliberately NO WriteTimeout: it is a deadline on the whole response,
-// so it would cut off Streamable HTTP SSE replies and the 210–300 second tools mid-answer. How long a request may take is
-// bounded per request by the proxy's own wait limits, not by the listener.
+// so it would cut off Streamable HTTP SSE replies and the 210–300 second tools mid-answer. How long a request may take
+// is bounded per request by the proxy's own wait limits, not by the listener.
 func newConnector(settings serverSettings) *http.Server {
 	tradingServiceProxy := tradingservice.NewTradingServiceProxy(
 		settings.TradingServiceBaseURL, settings.TradingServiceRequestTimeout)
@@ -66,11 +66,11 @@ func newConnector(settings serverSettings) *http.Server {
 			MetadataPaths: []string{resourceMetadataPath, resourceMetadataPath + settings.MCPPath},
 		})
 
-	// Stateless: every call carries its own bearer, so any replica can answer any call.
-	// JSONResponse: single-shot MCP calls return application/json so HTTP compression
-	// applies cleanly without SSE framing overhead.
-	// PropagateRequestCancellation: a client that disconnects cancels the in-flight
-	// proxied request instead of leaving the trading service working for nobody.
+	// Stateless: every call carries its own authorization, so any replica can answer any call.
+	//
+	// JSONResponse: a call has one answer, and plain JSON can be compressed where an event stream is not.
+	//
+	// PropagateRequestCancellation: when the client is gone, the trading service stops working for nobody.
 	mcpHandler := mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{
@@ -89,17 +89,18 @@ func newConnector(settings serverSettings) *http.Server {
 	}
 }
 
-// registerFeatures offers every feature, one statement each. A new tool is an entry in the table of its feature, and a new
-// feature is one statement here: no handler, no branch, because every tool takes the same way through the connector.
+// registerFeatures offers every feature, one statement each. A new tool is an entry in the table of its feature, and a
+// new feature is one statement here: no handler, no branch, because every tool takes the same way through the
+// connector.
 //
 // **One thing the trading service offers is deliberately not here: its own chat assistant.** Relaying it would let one
 // AI spend another AI's budget, with a token bill attached and nobody between them deciding it was worth it. The person
 // can still use that assistant directly; what is removed is a model's ability to reach for it unprompted.
 //
-// Two rules hold for every tool. First, the description is written for the assistant and paid for in every conversation,
-// so it says only what neither a refusal nor the answer will say; how to read an answer travels with it as a
-// readingHint. Where each kind of explanation goes is in the README. Second, nothing repeats a rule the trading service
-// enforces: the descriptions explain, they do not validate.
+// Two rules hold for every tool. First, the description is written for the assistant and paid for in every
+// conversation, so it says only what neither a refusal nor the answer will say; how to read an answer travels with it
+// as a readingHint. Where each kind of explanation goes is in the README. Second, nothing repeats a rule the trading
+// service enforces: the descriptions explain, they do not validate.
 //
 // The two longer waits, WaitTierLong and WaitTierBacktest, are deliberately longer than the trading service's own
 // limits. It then answers or refuses first, rather than this connector cutting the request off and having it read as an

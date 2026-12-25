@@ -11,6 +11,7 @@ type ConnectorAuthorizationUseCase struct {
 	protectedResourceURL string
 }
 
+// NewConnectorAuthorizationUseCase takes the address an authorization has to be granted to.
 func NewConnectorAuthorizationUseCase(
 	connectorAuthorizationProxy IConnectorAuthorizationProxy,
 	connectorAuthorizationVerdictRepository IConnectorAuthorizationVerdictRepository,
@@ -27,8 +28,8 @@ func NewConnectorAuthorizationUseCase(
 	}
 }
 
-// VerifyConnectorAuthorization returns whose authorization it is, ErrConnectorAuthorizationRejected for one that does not
-// count here, or another error when no judgement was obtained.
+// VerifyConnectorAuthorization returns whose authorization it is, ErrConnectorAuthorizationRejected for one that does
+// not count here, or another error when no verdict was obtained.
 func (c *ConnectorAuthorizationUseCase) VerifyConnectorAuthorization(
 	ctx context.Context,
 	accessToken string,

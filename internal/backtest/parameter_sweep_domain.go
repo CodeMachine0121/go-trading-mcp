@@ -7,26 +7,22 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/rawjson"
 )
 
-// ParameterSweepResultDomain is a finished parameter sweep's matrix as the trading service
-// answered it — its axes and one summary per cell — and the one thing this connector does to
-// it: lay it out as one table per figure — rows the first axis' values and columns the
-// second's, or a single row when there is one axis — so a hundred cells can be read and compared.
+// ParameterSweepResultDomain is the matrix of a finished parameter sweep, laid out as one table for each figure: the
+// values of the first axis down and those of the second across, or a single row when there is one axis.
 //
-// **It only rearranges.** Which tables there are is read off the scalar fields the cells'
-// summaries actually carry, never a list of figure names written here, so a figure the trading
-// service adds to its summaries becomes one more table with no change here; and every figure
-// is copied as the raw JSON the trading service wrote, so no decimal moves. A matrix split for
-// validation is laid out as its in-sample and validation parts only.
+// It only rearranges. Which tables there are is read from the summaries of the cells, so a figure the trading service
+// adds becomes one more table without a change here. A matrix that was split for validation is laid out as its two
+// parts only.
 type ParameterSweepResultDomain struct {
 	content []byte
 }
 
+// NewParameterSweepResultDomain takes what a run carries as its result.
 func NewParameterSweepResultDomain(content []byte) ParameterSweepResultDomain {
 	return ParameterSweepResultDomain{content: content}
 }
 
-// Condense is the matrix laid out as tables; false means this is not a matrix it
-// can read, and the caller passes the answer on untouched.
+// Condense returns false for anything that is not a matrix it can read; the caller then passes the answer on untouched.
 func (p ParameterSweepResultDomain) Condense() (string, bool) {
 	matrix, isMatrix := newSweepMatrix(p.content)
 	if !isMatrix || !matrix.IsInOrder() {
@@ -93,8 +89,8 @@ func (m sweepMatrix) ColumnCount() int {
 	return len(m.valuesByAxis[len(m.valuesByAxis)-1])
 }
 
-// IsInOrder is whether there is one cell for every combination and each carries the values its position stands for. Cells
-// are placed by position, so a matrix in any other order would be laid out wrongly.
+// IsInOrder is whether there is one cell for every combination and each carries the values its position stands for.
+// Cells are placed by position, so a matrix in any other order would be laid out wrongly.
 func (m sweepMatrix) IsInOrder() bool {
 	cellCount := 1
 	for _, values := range m.valuesByAxis {
@@ -118,8 +114,8 @@ func (m sweepMatrix) IsInOrder() bool {
 	return true
 }
 
-// Segments are the stretches of time the cells report on: the whole of it, or the in-sample and the validation part of a
-// matrix that was split.
+// Segments are the stretches of time the cells report on: the whole of it, or the in-sample and the validation part of
+// a matrix that was split.
 func (m sweepMatrix) Segments() []sweepSegment {
 	whole := sweepSegment{name: "whole"}
 	inSample, validation := sweepSegment{name: "inSample"}, sweepSegment{name: "validation"}

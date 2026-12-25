@@ -6,8 +6,8 @@ import "context"
 
 // IToolRequestProxy is the one way out for a tool that was called.
 //
-// How the trading service is spoken to lives behind it, including the tool that stays on the line for a live update
-// instead of asking once: that is a wait limit on the request, so the engine has no branch for it.
+// How the trading service is spoken to lives behind it. A tool that stays on the line for a live update only sets a
+// wait limit on the request, so the engine has no branch for it.
 type IToolRequestProxy interface {
 	// Send carries out one request. The error means the trading service gave no answer that can be handed on; a refusal
 	// is an answer and comes back as one.

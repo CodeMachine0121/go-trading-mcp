@@ -7,38 +7,23 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/rawjson"
 )
 
-// BacktestResultDomain is one backtest result as the trading service answered it, and the
-// one thing this connector does to it before an assistant reads it: make a long backtest
-// small enough to read.
+// BacktestResultDomain is one backtest result, or the detail of a run that carries one, made small enough for an
+// assistant to read.
 //
-// Only the lists that grow with the length of the backtest are touched — the equity
-// curve is sampled evenly, first and last point always kept, and only the most recent
-// trades, deposits and purchases are kept — and wherever one was shortened, the result
-// says how long it was. The in-sample and validation parts are backtest results of their
-// own and are condensed by the same rules. **Nothing else is touched**: the report card is copied
-// through as the trading service wrote it, figure for figure, because this connector
-// explains and relays; it does not reinterpret.
-//
-// It is read as raw JSON fields rather than decoded into figures, which is what lets
-// the report card's exact decimals pass through untouched.
-//
-// A backtest run's detail carries its backtest result under "result" and is condensed in place,
-// and a finished one is handed on with how to read it (see BacktestReadingHintDomain);
-// a walk-forward validation's windows there are laid out as a short table by
-// WalkForwardValidationResultDomain, and a parameter sweep's matrix as tables by
-// ParameterSweepResultDomain.
+// Only the lists that grow with the length of the backtest are shortened, and the result then says how long they were.
+// The in-sample and validation parts are results of their own and follow the same rules. Everything else is copied as
+// the trading service wrote it: the figures stay raw JSON, so no decimal moves.
 type BacktestResultDomain struct {
 	content string
 }
 
+// NewBacktestResultDomain takes any successful answer; Condense finds out whether it is a backtest result.
 func NewBacktestResultDomain(content string) BacktestResultDomain {
 	return BacktestResultDomain{content: content}
 }
 
-// Condense is the backtest result an assistant is handed. A result with
-// nothing too long in it and nothing to explain comes back exactly as it arrived,
-// and so does anything that is not a backtest result at all — condensing must never be the
-// reason an answer does not reach the assistant.
+// Condense hands on whatever has nothing too long in it and nothing to explain exactly as it arrived, and so anything
+// that is not a backtest result: condensing is never the reason an answer gets lost.
 func (b BacktestResultDomain) Condense() string {
 	condensed, isChanged := backtestPart{content: []byte(b.content)}.Condense()
 	if !isChanged {
@@ -48,8 +33,8 @@ func (b BacktestResultDomain) Condense() string {
 	return string(condensed)
 }
 
-// backtestPart is a backtest result, or a part of one that is read by the same rules: its in-sample and validation parts.
-// A backtest run counts as one too; its lists are missing and its backtest is its result.
+// backtestPart is a backtest result, or a part of one that is read by the same rules: its in-sample and validation
+// parts. A backtest run counts as one too; its lists are missing and its backtest is its result.
 type backtestPart struct {
 	content json.RawMessage
 }

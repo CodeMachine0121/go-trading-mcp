@@ -13,25 +13,22 @@ const (
 	walkForwardNoSelectableValues = "沒有可選的旋鈕值"
 )
 
-// WalkForwardValidationResultDomain is a finished walk-forward validation as the trading service
-// answered it — one row per window and two figures over them — and the one thing this connector
-// does to it: lay it out as a short table, one row per window, followed by the two figures.
+// WalkForwardValidationResultDomain is a finished walk-forward validation, laid out as a table with one row for each
+// window, followed by the two figures over all of them.
 //
-// **It only rearranges.** Which cell each window chose, the combined validation return and the
-// walk-forward efficiency are all worked out by the trading service; every figure is copied as
-// the raw JSON it wrote, so no decimal moves. A null figure is written as "無法計算", a window
-// with nothing chosen gets the remark "沒有可選的旋鈕值", and a failed validation backtest gets its
-// own words. Tuning summaries, whole validation summaries, trades and equity curves are left out.
+// It only rearranges: every figure is worked out by the trading service and copied as the raw JSON it wrote. The
+// summaries, trades and equity curves of the windows are left out.
 type WalkForwardValidationResultDomain struct {
 	content []byte
 }
 
+// NewWalkForwardValidationResultDomain takes what a run carries as its result.
 func NewWalkForwardValidationResultDomain(content []byte) WalkForwardValidationResultDomain {
 	return WalkForwardValidationResultDomain{content: content}
 }
 
-// Condense is the windows laid out as a short table; false means this is not a
-// walk-forward validation result, and the caller passes the answer on untouched.
+// Condense returns false for anything that is not a walk-forward validation; the caller then passes the answer on
+// untouched.
 func (w WalkForwardValidationResultDomain) Condense() (string, bool) {
 	result := struct {
 		SelectionMetric json.RawMessage `json:"selectionMetric"`

@@ -7,8 +7,8 @@ type exceptionVo struct {
 	reason   string
 }
 
-// agreedExceptions are those the owner agreed to. A new one needs the owner's word; one that is no longer needed fails the
-// check.
+// agreedExceptions are those the owner agreed to. A new one needs the owner's word; one that is no longer needed fails
+// the check.
 var agreedExceptions = []exceptionVo{
 	{
 		function: "cmd/server.registerFeatures",

@@ -13,7 +13,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-// backtestAbilityNames are the four abilities that backtest, spot and contract, a script
+// backtestAbilityNames are the four tools that backtest, spot and contract, a script
 // and a trading strategy.
 var backtestAbilityNames = []string{
 	"trading_backtest_strategy_script",

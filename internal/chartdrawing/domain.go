@@ -7,27 +7,22 @@ import (
 )
 
 const (
-	// condensedBrushAnchorLimit is how many anchor points a freehand brush stroke is
-	// sampled down to before handing a chart drawing board to the assistant.
+	// condensedBrushAnchorLimit is how many anchors of one freehand brush stroke are kept.
 	condensedBrushAnchorLimit = 20
 )
 
-// ChartDrawingBoardResponseDomain is one chart drawing board answer as the trading
-// service returned it (`{"market":...,"symbol":...,"revision":...,"drawings":[...]}`).
-// Any freehand "brush" drawing with more than 20 anchors is evenly sampled down to 20
-// raw anchors keeping both ends and records "anchorTotalCount" on that drawing; every
-// other drawing kind and all metadata pass through untouched.
+// ChartDrawingBoardResponseDomain is one chart drawing board as the trading service answered it. A long brush stroke
+// keeps anchors at even distances, always both ends, and says how many it had. Everything else stays as it is.
 type ChartDrawingBoardResponseDomain struct {
 	content string
 }
 
+// NewChartDrawingBoardResponseDomain takes any successful answer; Condense finds out whether it is a board.
 func NewChartDrawingBoardResponseDomain(content string) ChartDrawingBoardResponseDomain {
 	return ChartDrawingBoardResponseDomain{content: content}
 }
 
-// Condense returns the chart drawing board with oversized brush strokes
-// sampled to 20 anchors, or the original content untouched when no brush exceeds the
-// limit or the payload is not the expected object shape.
+// Condense hands on a board without a long brush stroke, and anything that is not a board, as it arrived.
 func (c ChartDrawingBoardResponseDomain) Condense() string {
 	board, isObject := rawjson.ParseObject([]byte(c.content))
 	if !isObject {

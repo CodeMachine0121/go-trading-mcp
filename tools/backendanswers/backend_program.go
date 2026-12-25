@@ -20,7 +20,7 @@ import (
 const (
 	programStartLimit = time.Minute
 	programStopLimit  = 30 * time.Second
-	// healthAnswerLimit bounds one health question; Start asks again until programStartLimit.
+	// healthAnswerLimit bounds one health check; Start checks again until programStartLimit.
 	healthAnswerLimit = time.Second
 	lastOutputLimit   = 4000
 
@@ -113,8 +113,8 @@ func (p *backendProgram) Migrate(ctx context.Context, database *throwawayDatabas
 	return nil
 }
 
-// Start returns once the service is healthy. Any other answer may come from a service that is not ready, or from another
-// program that took the port first.
+// Start returns once the service is healthy. Any other answer may come from a service that is not ready, or from
+// another program that took the port first.
 func (p *backendProgram) Start(ctx context.Context, setting string) error {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -200,7 +200,7 @@ func (p *backendProgram) LastOutput() string {
 	return string(output[max(0, len(output)-lastOutputLimit):])
 }
 
-// healthQuestion asks a program whether it is ready, as often as needed.
+// healthQuestion checks whether a program is ready, as often as needed.
 type healthQuestion struct {
 	client  http.Client
 	request *http.Request
@@ -215,7 +215,7 @@ func newHealthQuestion(ctx context.Context, address string) (*healthQuestion, er
 	return &healthQuestion{client: http.Client{Timeout: healthAnswerLimit}, request: request}, nil
 }
 
-// IsHealthy asks once. No answer within healthAnswerLimit is a no.
+// IsHealthy checks once. No answer within healthAnswerLimit is a no.
 func (q *healthQuestion) IsHealthy() bool {
 	response, err := q.client.Do(q.request)
 	if err != nil {

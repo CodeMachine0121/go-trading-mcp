@@ -137,7 +137,8 @@ func TestConnector_GivesUpOnASlowTradingServiceWithoutAskingTwice(t *testing.T) 
 }
 
 func TestConnector_SaysWhenTheTradingServiceIsNotThere(t *testing.T) {
-	// The connection is cut after the token was checked: a backend that is down from the start already fails that check.
+	// The connection is cut after the token was checked: a backend that is down from the start already fails that
+	// check.
 	backend := startBackendStandIn(t, func(writer http.ResponseWriter, _ *http.Request) {
 		if connection, _, err := writer.(http.Hijacker).Hijack(); err == nil {
 			_ = connection.(*net.TCPConn).SetLinger(0)
@@ -160,7 +161,8 @@ func TestConnector_PeeksAtTheFirstLiveUpdate(t *testing.T) {
 		close(isLineClosed)
 	})
 
-	// The wait limit is left at ten seconds: an answer that waits for the line to end would come much later than this one.
+	// The wait limit is left at ten seconds: an answer that waits for the line to end would come much later than this
+	// one.
 	connector := startConnector(t, backend.URL)
 	asked := time.Now()
 	reply := connector.CallTool(t, peekLiveTool, peekLiveArguments)

@@ -54,7 +54,7 @@ func TestTheContractScriptBacktestSendsNothingForWhatWasLeftBlank(t *testing.T) 
 	}
 }
 
-// A backtest without its symbol is held back before it is sent, naming the box.
+// A backtest without its symbol is held back before it is sent, naming the parameter.
 func TestTheContractBacktestsHoldBackAMissingSymbol(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_contract_strategy_script",
@@ -185,7 +185,7 @@ func TestBothContractBacktestsSayHowTheContractAccountIsBacktested(t *testing.T)
 	assert.NotContains(t, readingHintOf(t, "trading_get_backtest_run", aSpotReportReply), "liquidationExitCount")
 }
 
-// The spot backtests still take no leverage; slippage is shared with them, so it is no longer a contract box.
+// The spot backtests still take no leverage; slippage is shared with them, so it is no longer a contract parameter.
 func TestTheSpotBacktestsTakeNoneOfTheContractBoxes(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_strategy_script",
@@ -198,7 +198,7 @@ func TestTheSpotBacktestsTakeNoneOfTheContractBoxes(t *testing.T) {
 	}
 }
 
-// Slippage is one box, declared once and shared word for word by every backtest, spot and contract.
+// Slippage is one parameter, declared once and shared word for word by every backtest, spot and contract.
 func TestEveryBacktestDeclaresTheSameSingleSlippageBox(t *testing.T) {
 	spotBox, isDeclared := boxNamed(toolNamed(t, "trading_backtest_strategy_script"), "slippagePercentage")
 	require.True(t, isDeclared)

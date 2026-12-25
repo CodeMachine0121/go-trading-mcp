@@ -12,12 +12,8 @@ import (
 	"github.com/joho/godotenv"
 )
 
-// shutdownDrainLimit is how long already-accepted requests get to finish once a stop
-// is asked for.
-//
-// Long enough for an ordinary ask to the trading service, short enough that a stop is
-// still a stop. An ability that watches has its own, shorter, wait limit, so nothing
-// here waits on a line that could stay open indefinitely.
+// shutdownDrainLimit is how long requests that were already accepted get to finish after a stop signal. It is long
+// enough for an ordinary request to the trading service. A tool that waits longer, such as a backtest, is cut off.
 const shutdownDrainLimit = 15 * time.Second
 
 func main() {

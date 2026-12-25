@@ -8,22 +8,12 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-// backtestParameters are the account rules a backtest trades by. Shared by backtesting a
-// strategy script and backtesting a trading strategy, spot and contract alike.
+// backtestParameters are what every backtest takes, of a strategy script or a trading strategy, spot or contract. Only
+// what the trading service really reads for all four belongs here.
 //
-// The test for belonging here is one question: **does that endpoint actually use it?**
-// The two exit distances do — both backtests read them, because a trading strategy has
-// no opinion about what its owner can sit through — so they are here, and a box added
-// once is a box both abilities get.
-//
-// **Which set of rules to trade by is not here, and neither is borrowing.** A spot
-// backtest has one set of rules and lends nothing, so there is nothing to ask. The
-// contract backtests extend this list with their own boxes (contractBacktestParameters),
-// the way contract candles are their own line rather than a flag on spot ones — a box
-// here would put a choice back on the two backtests that cannot honour it. The spot ones
-// extend it too (spotBacktestParameters): only they accumulate or backtest a portfolio,
-// which is also why the symbol and the starting capital are not here — a contract
-// backtest always needs both, and a spot one does not.
+// What only one kind takes is in contractBacktestParameters or spotBacktestParameters: a spot backtest cannot borrow,
+// and only a spot one accumulates or trades a portfolio. That is also why the symbol and the starting capital are not
+// here: a contract backtest always needs both, and a spot one does not.
 var backtestParameters = []apitool.ToolParameterVo{
 	apitool.NewRequiredBodyParameterVo("startTime", apitool.ToolParameterKindString, "起點"),
 	apitool.NewRequiredBodyParameterVo("endTime", apitool.ToolParameterKindString, "終點"),
@@ -49,9 +39,8 @@ var backtestParameters = []apitool.ToolParameterVo{
 	apitool.NewOptionalBodyParameterVo("walkForwardValidation", apitool.ToolParameterKindObject, "滾動驗證，寫法見 trading_get_backtest_run"),
 }
 
-// spotBacktestParameters are the shared ones and what only a spot backtest can do. Whether
-// a symbol or starting capital is missing depends on the rest of the request, so neither
-// is demanded here; the trading service says so.
+// spotBacktestParameters are the shared ones and what only a spot backtest can do. Whether a symbol or a starting
+// capital is missing depends on the rest of the request, so neither is required here; the trading service says so.
 var spotBacktestParameters = slices.Concat(
 	[]apitool.ToolParameterVo{
 		apitool.NewOptionalBodyParameterVo("symbol", apitool.ToolParameterKindString, "交易標的；給了 portfolio 就不用"),
@@ -211,7 +200,7 @@ type Deps struct {
 	ToolHandler *apitool.Handler
 }
 
-// Register offers the tools that backtest a stretch of the market and those that look after such a run on the server.
+// Register offers the tools that run a backtest and those that look after the runs on the server.
 func Register(server *mcp.Server, deps Deps) {
 	deps.ToolHandler.Register(server, tools...)
 }

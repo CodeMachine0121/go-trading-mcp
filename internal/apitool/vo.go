@@ -7,25 +7,20 @@ import (
 	"time"
 )
 
-// ToolParameterLocation says where one filled-in box travels once the ask leaves
-// this connector: into the address itself, onto the end of it, or inside it.
-//
-// It exists because the same value means different things in different places: a
-// trading symbol names which candle to read when it sits in the address, and names
-// which symbol to look for when it sits on the end of it. Only the ability itself
-// knows which, so it is declared once, next to the box.
+// ToolParameterLocation says where a value goes in the request. The same symbol names the candle to read in the path,
+// and filters a list in the query, so each parameter declares its own.
 type ToolParameterLocation string
 
 const (
-	// ToolParameterInPath puts the value into the address of the thing being named.
+	// ToolParameterInPath puts the value into the address, in the place of its name.
 	ToolParameterInPath ToolParameterLocation = "path"
-	// ToolParameterInQuery puts the value onto the end of the address.
+	// ToolParameterInQuery puts the value after the address, as a query parameter.
 	ToolParameterInQuery ToolParameterLocation = "query"
-	// ToolParameterInBody puts the value inside the ask.
+	// ToolParameterInBody puts the value into the JSON body.
 	ToolParameterInBody ToolParameterLocation = "body"
 )
 
-// ToolParameterKind is the shape one box accepts.
+// ToolParameterKind is the JSON type a parameter accepts.
 type ToolParameterKind string
 
 const (
@@ -37,11 +32,8 @@ const (
 	ToolParameterKindArray   ToolParameterKind = "array"
 )
 
-// ToolParameterVo is one box an ability asks the assistant to fill in.
-//
-// The description is not decoration. It is the only thing the assistant reads before
-// choosing what to put here, so a box whose description does not say what the
-// trading service will refuse is a box the assistant will keep filling in wrongly.
+// ToolParameterVo is one parameter of a tool. Its description is the only thing the assistant reads before it chooses a
+// value, so it has to say what the trading service will refuse.
 type ToolParameterVo struct {
 	Name        string
 	Kind        ToolParameterKind
@@ -50,8 +42,8 @@ type ToolParameterVo struct {
 	Location    ToolParameterLocation
 }
 
-// NewPathParameterVo is a value that names which thing, written into the address itself. Naming a thing is never optional,
-// so it is always required and always text.
+// NewPathParameterVo is a value that names which thing, written into the address itself. Naming a thing is never
+// optional, so it is always required and always text.
 func NewPathParameterVo(name string, description string) ToolParameterVo {
 	return ToolParameterVo{
 		Name: name, Kind: ToolParameterKindString, Description: description, IsRequired: true, Location: ToolParameterInPath,
@@ -86,9 +78,9 @@ func NewOptionalBodyParameterVo(name string, kind ToolParameterKind, description
 	}
 }
 
-// IsMissingIn is whether the arguments leave this parameter open. A null or an empty text in the address counts as missing
-// too, because it would name something else: DELETE /strategy-scripts/ instead of one script. Anywhere else, what an empty
-// value means is for the trading service to say.
+// IsMissingIn is whether the arguments leave this parameter open. A null or an empty text in the address counts as
+// missing too, because it would name something else: DELETE /strategy-scripts/ instead of one script. Anywhere else,
+// what an empty value means is for the trading service to say.
 func (p ToolParameterVo) IsMissingIn(arguments ToolArgumentsDomain) bool {
 	return !arguments.Has(p.Name) || p.Location == ToolParameterInPath && arguments.PlainTextAt(p.Name) == ""
 }
@@ -121,11 +113,12 @@ const (
 	WaitTierLong
 	// WaitTierBacktest is for an answer that backtests a stretch of the market, or waits for such a run.
 	WaitTierBacktest
-	// WaitTierLiveUpdate stays on the line for the next live update instead of asking once.
+	// WaitTierLiveUpdate stays on the line for the next live update instead of taking one answer.
 	WaitTierLiveUpdate
 )
 
-// WaitLimitsVo is how long each tier waits, as this connector was set up. The usual tier is not here: the proxy knows it.
+// WaitLimitsVo is how long each tier waits, as this connector was set up. The usual tier is not here: the proxy knows
+// it.
 type WaitLimitsVo struct {
 	Long       time.Duration
 	Backtest   time.Duration
@@ -135,8 +128,8 @@ type WaitLimitsVo struct {
 // ReadingHintVo is how a tool's successful answer is to be read. The zero value explains nothing.
 type ReadingHintVo struct {
 	Text string
-	// RecognisedByField is the field that tells the answer is the kind the text explains. An answer without it is handed
-	// on without the hint.
+	// RecognisedByField is the field that tells the answer is the kind the text explains. An answer without it is
+	// handed on without the hint.
 	RecognisedByField string
 	// NeedsFinishedRun is for an answer that is a run: while it is queued or running, it is handed on without the hint.
 	// Leave it out for what keeps running by nature, such as a strategy bot, or its warnings would never arrive.
@@ -180,16 +173,12 @@ func (a ApiToolVo) ToDomain(waitLimits WaitLimitsVo) ApiToolDomain {
 	return apiTool
 }
 
-// RequestVerb is what a request asks the trading service to do.
-//
-// It is deliberately not an HTTP method. The domain of this connector is "relay one
-// ask to the trading service", and a domain that spelled its asks GET and DELETE
-// would be a domain that knows how it travels — which is the proxy's business, not
-// the domain's. The proxy owns the one table that turns these four into methods.
+// RequestVerb is what a request wants from the trading service. It is not an HTTP method on purpose: only the proxy
+// knows how a request travels, and it turns the verb into a method.
 type RequestVerb string
 
 const (
-	// RequestVerbRead asks for something without changing it.
+	// RequestVerbRead gets something without changing it.
 	RequestVerbRead RequestVerb = "read"
 	// RequestVerbSubmit hands something over: a new record, or an action to perform.
 	RequestVerbSubmit RequestVerb = "submit"
@@ -199,34 +188,24 @@ const (
 	RequestVerbRemove RequestVerb = "remove"
 )
 
-// TradingServiceRequestVo is one ask, ready to hand to the trading service.
-//
-// It is the whole of what leaves the domain. Everything the assistant filled in has
-// already been placed — into the address, onto the end of it, or inside it — so
-// nothing downstream has to know which box went where, and nothing downstream can
-// place one differently.
+// TradingServiceRequestVo is one request, ready to send. Every value is already in its place, so nothing after this has
+// to know the parameters.
 type TradingServiceRequestVo struct {
 	Verb  RequestVerb
 	Path  string
 	Query map[string]string
-	// Body is the ask's contents, or empty when this ability has nothing to put
-	// inside. Empty means *no* contents, not an empty set of them: some of the
-	// trading service's rules read "left out" and "given as nothing" differently.
+	// Body is nil when there is nothing to put in it. That is not the same as an empty object, which some of the
+	// trading service's rules read differently.
 	Body []byte
-	// LiveUpdateWaitLimit is how long to stay on the line for an ability that
-	// watches rather than asks. Zero — the ordinary case — means do not stay at all.
+	// LiveUpdateWaitLimit is how long to stay on the line for a live update. Zero means that the request takes one
+	// answer.
 	LiveUpdateWaitLimit time.Duration
-	// ResponseWaitLimit is how long to wait for this ask's answer. Zero — the ordinary
-	// case — means the connector's usual wait; only the abilities that can take long
-	// on the trading service's side, like a backtest, say a longer one.
+	// ResponseWaitLimit is how long to wait for the answer. Zero means the connector's usual wait.
 	ResponseWaitLimit time.Duration
 }
 
-// TradingServiceOutcome is the trading service's verdict on one ask, in the only
-// three flavours the domain has to tell apart.
-//
-// Being unreachable is deliberately not one of them: that is not the trading
-// service's verdict, it is the absence of one, and it travels back as an error.
+// TradingServiceOutcome is the trading service's verdict on one request. Being unreachable is not one of them: that is
+// no verdict at all, and comes back as an error.
 type TradingServiceOutcome string
 
 const (
@@ -238,18 +217,14 @@ const (
 	TradingServiceIdentityNotRecognized TradingServiceOutcome = "identityNotRecognized"
 )
 
-// TradingServiceResponseVo is what came back from one ask.
-//
-// Content is the trading service's own words, carried through untouched. Rewording
-// it here would put a second author on a sentence the assistant has to act on, and
-// the second author is the one who does not know the rules.
+// TradingServiceResponseVo is the answer to one request. Content is the trading service's own words: the assistant has
+// to act on them, and the connector does not know the rules behind them.
 type TradingServiceResponseVo struct {
 	Outcome TradingServiceOutcome
 	Content string
 }
 
-// ToToolResultDto is this answer in the shape the caller is given it, in the trading
-// service's own words either way.
+// ToToolResultDto is this answer as the caller gets it, in the trading service's own words either way.
 func (t TradingServiceResponseVo) ToToolResultDto() ToolResultDto {
 	if t.Outcome == TradingServiceSucceeded {
 		return ToolResultDto{

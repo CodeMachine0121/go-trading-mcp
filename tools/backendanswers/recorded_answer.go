@@ -9,7 +9,7 @@ import (
 	"net/http"
 )
 
-// recordedAnswerDto is one answer and, for the manifest, how it was asked for.
+// recordedAnswerDto is one answer and, for the manifest, the request that got it.
 type recordedAnswerDto struct {
 	File string `json:"file"`
 	// Submission is the request that caused what the answer tells about; empty when there was none.
@@ -44,7 +44,8 @@ type requestDto struct {
 	Body   json.RawMessage `json:"body,omitempty"`
 }
 
-// Send asks the trading service at the address, in the name of whoever the token belongs to; without a token, of nobody.
+// Send sends the request to the trading service at the address, in the name of whoever the token belongs to; without a
+// token, of nobody.
 func (d requestDto) Send(ctx context.Context, client *http.Client, address, accessToken string) (recordedAnswerDto, error) {
 	request, err := http.NewRequestWithContext(ctx, d.Method, address+d.Route, bytes.NewReader(d.Body))
 	if err != nil {

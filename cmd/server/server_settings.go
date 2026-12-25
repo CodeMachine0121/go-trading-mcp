@@ -11,12 +11,8 @@ import (
 
 const resourceMetadataPath = "/.well-known/oauth-protected-resource"
 
-// serverSettings is everything about this connector that differs between one
-// machine and another.
-//
-// Every setting has a default, so the connector runs with no `.env` at all. The one
-// that matters is the trading service's address: point it at the wrong place and
-// nothing here works, which is why it is first.
+// serverSettings is everything about this connector that differs between one machine and another. Every setting has a
+// default, so the connector runs without a .env file.
 type serverSettings struct {
 	ServerBindAddress            string
 	ServerPort                   string
@@ -25,16 +21,17 @@ type serverSettings struct {
 	TradingServiceBaseURL        string
 	TradingServicePublicURL      string
 	TradingServiceRequestTimeout time.Duration
-	// TradingServiceLongRequestTimeout covers the long synchronous abilities (indicator
-	// calculation, run-a-bot-now, watchlist adds, manual backfills); it must outlast the
-	// trading service's own limits (script/order-flow download 180s, one bot round 120s).
+	// TradingServiceLongRequestTimeout is for the tools whose work is done while the caller waits: calculating an
+	// indicator, running a bot now, adding to a watchlist and filling in history. It must outlast the trading service's
+	// own limits, the longest of which is 180 seconds for a script or order flow.
 	TradingServiceLongRequestTimeout time.Duration
-	// TradingServiceBacktestTimeout covers the on-the-spot comparisons and a run looked at with a wait; it must outlast the trading service's own limits.
+	// TradingServiceBacktestTimeout is for comparing on the spot, and for looking at a run with a wait. It must outlast
+	// the trading service's own limits.
 	TradingServiceBacktestTimeout time.Duration
 	LiveUpdateWaitLimit           time.Duration
 }
 
-// newServerSettings reads the environment.
+// newServerSettings reads the environment variables.
 func newServerSettings() serverSettings {
 	return serverSettings{
 		ServerBindAddress:     textWithDefault("SERVER_BIND_ADDRESS", "127.0.0.1"),
@@ -55,11 +52,13 @@ func newServerSettings() serverSettings {
 	}
 }
 
-// Configured rather than derived: Traefik rewrites the scheme.
+// ProtectedResourceURL is the public address of the MCP endpoint. It is built from the settings and not from the
+// request, because Traefik changes the scheme on the way in.
 func (s serverSettings) ProtectedResourceURL() string {
 	return s.PublicBaseURL + s.MCPPath
 }
 
+// ResourceMetadataURL is where a client reads how to obtain an authorization.
 func (s serverSettings) ResourceMetadataURL() string {
 	return s.PublicBaseURL + resourceMetadataPath + s.MCPPath
 }
@@ -82,12 +81,8 @@ func textWithDefault(name string, fallback string) string {
 	return declared
 }
 
-// wholeNumberWithDefault reads a number, and treats an unreadable or unusable one as
-// not having been said at all.
-//
-// Falling back rather than refusing to start is the right trade for a personal tool:
-// a typo in one timing should not take the whole connector down, and every one of
-// these has a default that works.
+// wholeNumberWithDefault falls back for a value that cannot be read or used, instead of refusing to start: a typo in
+// one wait limit should not take the whole connector down.
 func wholeNumberWithDefault(name string, fallback int) int {
 	declared := os.Getenv(name)
 	if declared == "" {

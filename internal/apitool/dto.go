@@ -2,47 +2,44 @@ package apitool
 
 import "encoding/json"
 
-// Distinct failures because each asks for a different fix: reword, reconnect, or retry later.
+// ToolOutcome is how a call ended. The failures are kept apart because each needs a different fix: reword, reconnect or
+// retry later.
 type ToolOutcome string
 
 const (
 	// ToolOutcomeSucceeded means it was done, and Content is what came back.
 	ToolOutcomeSucceeded ToolOutcome = "succeeded"
-	// ToolOutcomeRefusedByTradingService means the trading service declined, in its
-	// own words.
+	// ToolOutcomeRefusedByTradingService means the trading service declined, in its own words.
 	ToolOutcomeRefusedByTradingService ToolOutcome = "refusedByTradingService"
-	// ToolOutcomeTradingServiceUnreachable means this connector could not reach the
-	// trading service at all. Explicitly not the caller's fault.
+	// ToolOutcomeTradingServiceUnreachable means the trading service could not be reached. It is not the caller's
+	// fault.
 	ToolOutcomeTradingServiceUnreachable ToolOutcome = "tradingServiceUnreachable"
-	// ToolOutcomeTradingServiceTimedOut means the ask reached the trading service
-	// (or was in flight) and exceeded this connector's wait limit. The trading
-	// service may still be running it, so callers must not blindly resend verbatim.
+	// ToolOutcomeTradingServiceTimedOut means no answer came within the wait limit. The trading service may still be
+	// working on the request, so it must not be sent again as it is.
 	ToolOutcomeTradingServiceTimedOut ToolOutcome = "tradingServiceTimedOut"
-	// ToolOutcomeTradingServiceAnswerTooLarge means the trading service did it, but its
-	// answer is larger than this connector reads, so none of it is handed on.
+	// ToolOutcomeTradingServiceAnswerTooLarge means the trading service did it, but its answer is larger than this
+	// connector reads, so none of it is handed on.
 	ToolOutcomeTradingServiceAnswerTooLarge ToolOutcome = "tradingServiceAnswerTooLarge"
 	// ToolOutcomeReconnectRequired means the person must reconnect from Claude Code.
 	ToolOutcomeReconnectRequired ToolOutcome = "reconnectRequired"
-	// ToolOutcomeInvalidArguments means a required box was left empty or holds a value
-	// that cannot stand in the address, and Content says which one.
+	// ToolOutcomeInvalidArguments means the call was not sent: the tool does not exist, a required parameter is
+	// missing, or a value cannot stand in the address. Content says which.
 	ToolOutcomeInvalidArguments ToolOutcome = "invalidArguments"
 )
 
-// ToolResultDto is how one attempt ended and what there is to show for it.
-//
-// A refusal is a result, not an error: the trading service answered, and its answer
-// is the most useful thing the assistant can be given. Only the connector's own
-// breakages travel as errors.
+// ToolResultDto is how one call ended and what there is to show for it. A refusal is a result and not an error, because
+// the trading service's own words are what helps the assistant most.
 type ToolResultDto struct {
 	Outcome ToolOutcome
 	Content string
 }
 
-// Succeeded reports whether there is an answer here rather than a reason there is not.
+// Succeeded is whether Content is an answer rather than the reason there is none.
 func (t ToolResultDto) Succeeded() bool {
 	return t.Outcome == ToolOutcomeSucceeded
 }
 
+// ToolCallDto is one call of a tool, as the assistant made it.
 type ToolCallDto struct {
 	ToolName    string
 	Arguments   map[string]json.RawMessage

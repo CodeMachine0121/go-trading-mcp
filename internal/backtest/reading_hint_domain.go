@@ -4,16 +4,15 @@ import (
 	"encoding/json"
 )
 
-// How each kind of finished backtest is to be read. What a figure means belongs here and
-// not in an ability's description: a description is paid for in every conversation, and
-// this only when a result is actually read.
+// How each kind of finished backtest is to be read. What a figure means belongs here and not in the description of a
+// tool: a description is paid for in every conversation, and this only when a result is read.
 const (
 	ordinaryBacktestReadingHint = "先看交易筆數（幾乎沒交易不等於很穩）與 stopLossExitCount；每筆交易的 exitReason 說它怎麼出場，期末未平倉不計入。筆數與勝率讀 summary，不要數明細。填了成本時 totalTransactionCost 是總成本，profit 與勝率都是扣成本後的淨額。\n" +
 		"**判斷好壞先看 excessReturn**（totalReturnRate−buyAndHoldTotalReturnRate，-0.05 即落後 5 個百分點），再與兩邊的最大回撤一起讀。買進持有是同標的同期間全押做多抱到最後，付同樣的進場成本與滑點；合約為一倍做多、不計資金費率、不會強平。有 inSample 與 validation 時，只拿 inSample 調參數，只拿 validation 判斷好壞。\n" +
 		"sharpeRatio／sortinoRatio／calmarRatio 以完整資金曲線的每日報酬年化（台股 252 天、加密貨幣與合約 365 天，無風險利率 0），不要用精簡後的 equityCurve 自己估，期間很短時不可靠。profitFactor 一筆都沒虧時是 null，costToGrossProfitRatio 價差沒賺時是 null。\n" +
 		"**null 是不適用，不是 0**；整個欄位不存在表示當時還沒算，要比較就重跑。"
 
-	// contractBacktestReadingHint follows the ordinary one, never stands alone.
+	// contractBacktestReadingHint follows the ordinary one and never stands alone.
 	contractBacktestReadingHint = "\n" +
 		"合約必看 liquidationExitCount、totalFundingFee（負為淨收入）、longTradeCount／longWinRate、shortTradeCount／shortWinRate 與 blockedOpeningCount（被交易規格擋下的開倉）。conflictedCandleCount 是買賣條件同時成立的格數。成本照名目收；同一格先算資金費率，再算止損與強平（離進場價近的先到），最後止盈與收盤信號。maintenanceMarginBasis 說明維持保證金的來源與時間。"
 
@@ -21,7 +20,7 @@ const (
 		"dcaBaselineComparison 拿「每期第一個交易日就全額買進」來比：costReductionPct 是平均成本便宜多少（負數即較貴），excessShares 是多買到幾股（負數即較少）。excessReturn 是 twr 減買進持有的報酬率。\n" +
 		"monthlyStats 只列完整的月份，monthlyWinRate 是其中報酬為正的比例。只買不賣，所以 closedTrades 是空的、winRate 是 null；買進明細在 orders，reason 為 forceDeployAtPeriodEnd 的是期末強制買進。每週入金時 currentMonthRemainingBudget 是當週的預算。"
 
-	// portfolioReadingHint follows the one for how each symbol was traded, never stands alone.
+	// portfolioReadingHint follows the one for how each symbol was traded and never stands alone.
 	portfolioReadingHint = "\n" +
 		"投資組合的 summary 與 equityCurve 是全部標的合計，買進持有也照權重合計；各標的成績在 symbolResults，totalTradeCount 是全部標的的開倉或買進次數。correlationMatrix 的列與欄照 portfolio.symbols 的順序，越接近 1 越同漲同跌，null 是算不出來。"
 
@@ -37,22 +36,18 @@ const (
 	walkForwardValidationReadingHint = "每窗格一列：在調參段挑中的值，與它在緊接的驗證段的表現。**回覆先講 walkForwardEfficiency 與 combinedValidationReturnRate**；「無法計算」照實說，不是 0。"
 )
 
-// BacktestReadingHintDomain is one finished backtest result as it is about to be handed on,
-// and the choice of how it is to be read.
-//
-// It is recognised by the shape it has after being laid out, so a matrix or a set of
-// windows this connector could not lay out gets no guide describing tables that are not
-// there. A new kind of report is one more case in Hint.
+// BacktestReadingHintDomain chooses how a finished backtest result is to be read. It recognises the shape the result
+// has after it was laid out, so a matrix this connector could not lay out gets no guide to tables that are not there.
 type BacktestReadingHintDomain struct {
 	content []byte
 }
 
+// NewBacktestReadingHintDomain takes the result as it is about to be handed on.
 func NewBacktestReadingHintDomain(content []byte) BacktestReadingHintDomain {
 	return BacktestReadingHintDomain{content: content}
 }
 
-// Hint is how this result is to be read; false means it is not a kind of result this
-// connector recognises, and the caller passes it on without a guide.
+// Hint returns false for a kind of result this connector does not recognise; the caller passes it on without a guide.
 func (b BacktestReadingHintDomain) Hint() (string, bool) {
 	result := struct {
 		WindowCount *int                       `json:"windowCount"`

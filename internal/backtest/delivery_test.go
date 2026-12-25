@@ -48,7 +48,7 @@ func refusedWith(content string) apitool.TradingServiceResponseVo {
 	return apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceRefused, Content: content}
 }
 
-// backtestStrategyScript is a backtest ability, which waits longer and condenses.
+// backtestStrategyScript is a backtest tool, which waits longer and condenses.
 func backtestStrategyScript() apitool.ApiToolVo {
 	return apitool.ApiToolVo{
 		Name: "trading_backtest_strategy_script", Description: "重演",

@@ -20,8 +20,8 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 )
 
-// assembledServer is an MCP server with every feature the program registers, with an assistant connected to it. Only the trading
-// service is a mock: it remembers what it was asked and answers what the test wants.
+// assembledServer is an MCP server with every feature the program registers, with an assistant connected to it. Only
+// the trading service is a mock: it remembers what it was asked and answers what the test wants.
 type assembledServer struct {
 	session *mcp.ClientSession
 	tools   []offeredTool

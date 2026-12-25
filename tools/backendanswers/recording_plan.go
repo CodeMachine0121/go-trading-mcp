@@ -21,8 +21,8 @@ const (
 	seriesPeriod = `symbol=ALPHAUSDT&startTime=2026-01-01T00:00:00Z&endTime=2026-01-15T23:59:00Z&interval=1h`
 )
 
-// recordingPlan is everything that is asked, in order. Two users take part: "reader" asks for every answer, and
-// "publisher" only publishes a script that the reader adopts.
+// recordingPlan is every request, in order. Two users take part: "reader" sends for every answer, and "publisher" only
+// publishes a script that the reader adopts.
 var recordingPlan = slices.Concat(
 	[]stepVo{
 		{method: "POST", route: "/users", body: `{"email":"reader@example.com","password":"made-up-Passw0rd"}`},

@@ -12,6 +12,7 @@ type ApiToolUseCase struct {
 	waitLimits       WaitLimitsVo
 }
 
+// NewApiToolUseCase starts without any tool; see Declare.
 func NewApiToolUseCase(toolRequestProxy IToolRequestProxy, waitLimits WaitLimitsVo) *ApiToolUseCase {
 	return &ApiToolUseCase{
 		toolsByName:      map[string]ApiToolDomain{},

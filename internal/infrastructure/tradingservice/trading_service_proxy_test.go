@@ -19,8 +19,8 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
-// arrival is what the stand-in trading service saw, so that a test can assert the ask
-// was worded the way the ability declared it.
+// arrival is what the stand-in trading service saw, so that a test can assert the request
+// was worded the way the tool declared it.
 type arrival struct {
 	method        string
 	path          string

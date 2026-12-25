@@ -22,8 +22,8 @@ type Deps struct {
 	ToolHandler *apitool.Handler
 }
 
-// Register offers the tool that asks whether the trading service is alive, and serves the address at which the connector
-// says that it is alive itself. That address needs neither an authorization nor the trading service.
+// Register offers the tool that checks whether the trading service is alive, and serves the address at which the
+// connector says that it is alive itself. That address needs neither an authorization nor the trading service.
 func Register(server *mcp.Server, mux *http.ServeMux, deps Deps) {
 	deps.ToolHandler.Register(server, tools...)
 	mux.HandleFunc("/health", func(writer http.ResponseWriter, _ *http.Request) {

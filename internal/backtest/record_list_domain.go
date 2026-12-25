@@ -3,12 +3,9 @@ package backtest
 import "github.com/CodeMachine0121/go-trading-mcp/internal/utilities/rawjson"
 
 const (
-	// condensedEquityCurvePointLimit is how many equity curve points an assistant is
-	// handed at most. Two hundred still draws the shape of a curve; fifty thousand
-	// fill the room the assistant has for reading the report card.
+	// condensedEquityCurvePointLimit is enough points to still show the shape of the curve.
 	condensedEquityCurvePointLimit = 200
-	// condensedRecordLimit is how many of the most recent trades, deposits or purchases
-	// an assistant is handed at most.
+	// condensedRecordLimit is how many of the latest trades, deposits or purchases are kept.
 	condensedRecordLimit = 100
 )
 

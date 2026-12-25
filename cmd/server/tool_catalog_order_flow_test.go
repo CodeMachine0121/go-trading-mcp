@@ -33,7 +33,7 @@ func TestEveryParameterBoxNamesTheFourKindsTheSameWay(t *testing.T) {
 	}
 }
 
-// Only a run takes this time's values, so only a run has a box for them.
+// Only a run takes this time's values, so only a run has a parameter for them.
 func TestOnlyARunsParameterBoxTalksAboutThisTimesValues(t *testing.T) {
 	for abilityName, takesValues := range map[string]bool{
 		"trading_create_strategy_script": false, "trading_update_strategy_script": false,

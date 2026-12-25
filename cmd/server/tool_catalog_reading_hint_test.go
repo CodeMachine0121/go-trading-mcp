@@ -28,7 +28,7 @@ var everyAbilityThatExplainsAStrategyBot = []string{
 	"trading_run_strategy_bot_now",
 }
 
-// assertRefusalReaches says this ability hands the trading service's own refusal on word
+// assertRefusalReaches says this tool hands the trading service's own refusal on word
 // for word, which is why its description does not have to repeat the rule.
 func assertRefusalReaches(t *testing.T, abilityName string, refusal string) {
 	t.Helper()
@@ -43,7 +43,7 @@ func relayedBy(t *testing.T, abilityName string, outcome apitool.TradingServiceO
 	return answerOf(t, abilityName, apitool.TradingServiceResponseVo{Outcome: outcome, Content: reply}).Content
 }
 
-// readingHintOf is the guide that arrives with this ability's answer, wherever it is put.
+// readingHintOf is the guide that arrives with this tool's answer, wherever it is put.
 func readingHintOf(t *testing.T, abilityName string, reply string) string {
 	t.Helper()
 

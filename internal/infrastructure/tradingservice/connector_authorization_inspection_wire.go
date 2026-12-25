@@ -13,6 +13,7 @@ type connectorAuthorizationInspectionWire struct {
 	Expiration int64  `json:"exp"`
 }
 
+// ToConnectorAuthorizationInspectionVo is the inspection without its wire format.
 func (c connectorAuthorizationInspectionWire) ToConnectorAuthorizationInspectionVo() connectorauthorization.ConnectorAuthorizationInspectionVo {
 	expiresAt := time.Time{}
 	if c.Expiration > 0 {

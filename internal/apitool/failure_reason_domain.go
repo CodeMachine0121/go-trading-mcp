@@ -7,11 +7,12 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
+// ErrReconnectRequired is what the person has to do when the trading service does not recognise the authorization.
 var ErrReconnectRequired = errors.New(
 	"交易服務不認得這份外掛授權。請到 Claude Code 的 /mcp 選單重新連線這個外掛（重新授權），再試一次")
 
-// failureOutcomes are the failures this connector can tell apart. The first match counts: a wait that this connector gave
-// up says so itself and wraps context.DeadlineExceeded, and must not be introduced twice.
+// failureOutcomes are the failures this connector can tell apart. The first match counts: a wait that this connector
+// gave up says so itself and wraps context.DeadlineExceeded, and must not be introduced twice.
 var failureOutcomes = []struct {
 	cause   error
 	outcome ToolOutcome
@@ -25,17 +26,18 @@ var failureOutcomes = []struct {
 	{cause: domainerror.ErrTradingServiceUnreachable, outcome: ToolOutcomeTradingServiceUnreachable},
 }
 
+// FailureReasonDomain is why a call ended without an answer of the trading service.
 type FailureReasonDomain struct {
 	cause error
 }
 
-// NewFailureReasonDomain takes whatever went wrong.
+// NewFailureReasonDomain takes any error; ToToolResultDto recognises the known ones, also when they are wrapped.
 func NewFailureReasonDomain(cause error) FailureReasonDomain {
 	return FailureReasonDomain{cause: cause}
 }
 
-// ToToolResultDto is this failure in the shape a caller is given it. One that is not known reads as a trading service that
-// could not be reached.
+// ToToolResultDto is this failure in the shape a caller is given it. One that is not known reads as a trading service
+// that could not be reached.
 func (f FailureReasonDomain) ToToolResultDto() ToolResultDto {
 	// Only the sentence that says what to do, without what was wrapped around it.
 	if errors.Is(f.cause, ErrReconnectRequired) {

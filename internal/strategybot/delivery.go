@@ -8,12 +8,11 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-// strategyBotWriteParameters are what a strategy bot is made of. Shared by creating
-// one and rewriting one.
+// strategyBotWriteParameters are what a strategy bot is made of, the same for creating and for rewriting one.
 //
-// Neither tradingDirections nor notifications shows a complete copyable example, and
-// positionPlan leaves leverage out of its shape example, so assistants do not copy
-// contract-only or default-overwriting fields onto unrelated bots.
+// The descriptions of tradingDirections and notifications show no complete example, and the one of positionPlan leaves
+// leverage out of its example. An assistant would copy it, and with it fields that only a contract bot takes or that
+// overwrite a default.
 var strategyBotWriteParameters = []apitool.ToolParameterVo{
 	apitool.NewRequiredBodyParameterVo("name", apitool.ToolParameterKindString, "機器人名稱"),
 	apitool.NewOptionalBodyParameterVo("marketDataKind", apitool.ToolParameterKindString,
@@ -33,8 +32,8 @@ var strategyBotWriteParameters = []apitool.ToolParameterVo{
 		"輪次訊息開關，鍵為 buy／sell／hold，只放使用者要改的，如 {\"buy\":false}；建立時預設買賣開、持有關，修改時沒給的維持原本"),
 }
 
-// strategyBotReadingHint arrives with every reply that is one strategy bot. Starting and
-// stopping one go without it, so that a switch does not repeat the whole guide.
+// strategyBotReadingHint arrives with every answer that is one strategy bot, except after starting or stopping one: a
+// switch need not repeat the whole guide.
 const strategyBotReadingHint = "各標的狀態在 watchedSymbols：lastSentSignal（沒送過就沒有）、conflicting、haltReason、allocationPercentage，合約另有 autoOrderPosition。分到的資金要自己算：capital × allocationPercentage ÷ 100，少於 100 的部分是沒動用的錢。\n" +
 	"**停擺看寫在哪裡**：機器人上的 haltReason 是整台停擺；標的上的只停那個標的，其他照常。scriptFailed 是腳本出錯，orderFlowRefused 是訂單流超過上限。停止再啟動會清掉停擺，持倉不動。\n" +
 	"**合約機器人的 autoOrderEnabled 為真時，會真的在使用者的幣安帳戶上開倉與平倉**：開倉掛限價（參考價 ± autoOrderEntrySlippageTolerancePercentage），平倉以市價，並掛止損止盈。沒有這一欄時不要猜是開還是關。\n" +

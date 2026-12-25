@@ -1,8 +1,7 @@
 package main
 
-// connectorInstructions are the rules three or more abilities need. They are paid for in
-// every conversation and some clients cut them off, so what only one ability needs
-// belongs on that ability.
+// connectorInstructions are the rules three or more tools need. They are paid for in every conversation and some
+// clients cut them off, so what only one tool needs belongs to that tool.
 const connectorInstructions = "這個外掛讓你代使用者操作交易服務：查行情、寫策略腳本、組交易策略、重演一段行情、養策略機器人、記交易日誌，也能在使用者的 K 線圖上畫線。\n" +
 	"\n" +
 	"**帳號**：以使用者授權的帳號進行，**絕不要向使用者要電子郵件或密碼**。要他重新連線時，請他到 Claude Code 的 /mcp 選單。交易服務內建的行情對話助手刻意不在這裡，要用請直接告訴使用者。\n" +

@@ -75,14 +75,16 @@ func (v *verdictBucket) delete(fingerprint [sha256.Size]byte) {
 	}
 }
 
-// Keyed by SHA-256 so the token itself is never held. Active and inactive verdicts live
-// in separate O(1) bounded buckets so an invalid-token flood cannot evict valid users.
+// ConnectorAuthorizationVerdictRepository remembers verdicts in this process. The key is the SHA-256 of the token, so
+// the token itself is never held. Active and inactive verdicts are kept apart and each has its own limit, so a flood of
+// invalid tokens cannot push out the valid ones.
 type ConnectorAuthorizationVerdictRepository struct {
 	guard            sync.RWMutex
 	activeVerdicts   verdictBucket
 	inactiveVerdicts verdictBucket
 }
 
+// NewConnectorAuthorizationVerdictRepository starts with no verdict remembered.
 func NewConnectorAuthorizationVerdictRepository() *ConnectorAuthorizationVerdictRepository {
 	return &ConnectorAuthorizationVerdictRepository{
 		activeVerdicts:   newVerdictBucket(activeVerdictCapacity),
@@ -90,6 +92,7 @@ func NewConnectorAuthorizationVerdictRepository() *ConnectorAuthorizationVerdict
 	}
 }
 
+// Find returns false when no verdict is remembered, or not any more at this time.
 func (c *ConnectorAuthorizationVerdictRepository) Find(
 	accessToken string,
 	now time.Time,
@@ -106,6 +109,7 @@ func (c *ConnectorAuthorizationVerdictRepository) Find(
 	return c.inactiveVerdicts.find(fingerprint, now)
 }
 
+// Save takes the place of an earlier verdict on the same token, also when that one was the opposite.
 func (c *ConnectorAuthorizationVerdictRepository) Save(
 	accessToken string,
 	verdict connectorauthorization.ConnectorAuthorizationDomain,

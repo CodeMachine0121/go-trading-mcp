@@ -6,9 +6,8 @@ import (
 	"time"
 )
 
-// ErrRequiredArgumentMissing is what a half-filled ask gets. It names the box, so the
-// assistant can fill that one in rather than re-send the same thing and be refused
-// again.
+// ErrRequiredArgumentMissing names the parameter that was left out, so that the assistant can fill in that one instead
+// of sending the same call again.
 var ErrRequiredArgumentMissing = errors.New("必填欄位沒有填")
 
 // ErrPathValueNotAllowed is what a value gets that would make the address name something else.
@@ -20,17 +19,14 @@ var ErrPathValueNotAllowed = errors.New("放進網址的欄位不能是「.」�
 // understands, and how its answer is handed on.
 type ApiToolDomain struct {
 	tool ApiToolVo
-	// liveUpdateWaitLimit is how long to stay on the line for a live update. Zero for a tool that asks once.
+	// liveUpdateWaitLimit is how long to stay on the line for a live update. Zero for a tool that takes one answer.
 	liveUpdateWaitLimit time.Duration
 	// responseWaitLimit is how long to wait for an answer. Zero for the connector's usual wait.
 	responseWaitLimit time.Duration
 }
 
-// Relay is the trading service's answer as this ability hands it on. Only a
-// successful answer from an ability that declares how is condensed, and
-// only a successful one from an ability that explains its answers gets a guide; a
-// refusal is the trading service's own sentence and always reaches the assistant
-// exactly as it was said.
+// Relay hands the trading service's answer on. Only a successful one is condensed or gets a guide, and only when the
+// tool declares so. A refusal always reaches the assistant word for word.
 func (a ApiToolDomain) Relay(
 	response TradingServiceResponseVo,
 ) TradingServiceResponseVo {
@@ -56,13 +52,8 @@ func (a ApiToolDomain) Relay(
 	return response
 }
 
-// BuildRequest turns one filled-in form into one ask.
-//
-// The caller says this once and gets something ready to send. Behind it: every
-// required box checked, every placeholder in the address filled and escaped (or refused
-// when its value would name something else), every value routed to the place its declaration named, and whatever is left over
-// gathered into the contents. A caller that had to sequence those four would be a
-// caller that could sequence them differently for the fifty-first ability.
+// BuildRequest checks the arguments against the declaration and puts each value where its parameter says. An error
+// means that nothing may be sent.
 func (a ApiToolDomain) BuildRequest(
 	arguments ToolArgumentsDomain,
 ) (TradingServiceRequestVo, error) {

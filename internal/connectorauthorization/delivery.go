@@ -21,6 +21,7 @@ type Handler struct {
 	authorizationServerURL string
 }
 
+// NewHandler takes the addresses that the metadata and a rejection point to.
 func NewHandler(
 	useCase *ConnectorAuthorizationUseCase,
 	protectedResourceURL string,

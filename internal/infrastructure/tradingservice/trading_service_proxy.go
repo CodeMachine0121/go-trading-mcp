@@ -17,26 +17,15 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
-// answerSizeCeiling is the most of one answer this connector will read.
-//
-// The trading service is trusted, but "trusted" is about intent and this is about
-// accident: a query that matches far more than expected, a stuck stream, a reply
-// that is not what it claims. Reading without a ceiling turns any of those into this
-// process running out of memory.
-//
-// Sixteen mebibytes is far above the largest honest answer here (a thousand candles
-// is a few hundred kilobytes; a backtest with its trade detail, a few megabytes).
+// answerSizeCeiling is the most this connector reads of one answer, so that a query that matches too much or a stream
+// that never ends cannot use up the memory. The largest honest answer, a backtest with its trades, is a few megabytes.
 const answerSizeCeiling = 16 << 20
 
-// bodyDrainCeiling is the most residual response body drained before closing so
-// HTTP/1.1 Keep-Alive connections return to the idle pool without letting an oversized
-// or runaway response stream tie up memory or bandwidth.
+// bodyDrainCeiling is the most that is read from an answer nobody needs before it is closed. Read to its end, its
+// connection can be used again; a longer one is not worth it.
 const bodyDrainCeiling = 64 << 10
 
-// methodsByVerb is the one place an ask becomes an HTTP method.
-//
-// One place, so that the domain never has to hold an HTTP word, and so that moving to
-// a trading service that speaks something else is a change here and nowhere else.
+// methodsByVerb is the one place a request verb becomes an HTTP method.
 var methodsByVerb = map[apitool.RequestVerb]string{
 	apitool.RequestVerbRead:    http.MethodGet,
 	apitool.RequestVerbSubmit:  http.MethodPost,
@@ -44,23 +33,17 @@ var methodsByVerb = map[apitool.RequestVerb]string{
 	apitool.RequestVerbRemove:  http.MethodDelete,
 }
 
-// TradingServiceProxy is how this connector talks to the trading service, and the
-// only thing in it that knows HTTP exists.
+// TradingServiceProxy is how this connector talks to the trading service, and the only code that knows it speaks HTTP.
 //
-// It hides two ways of talking behind one: an ordinary ask, and staying on a line for
-// a while to see what comes through. The domain writes a wait limit on the request and
-// knows nothing else about it — which is what stops "is this the streaming one?" from
-// becoming a branch that every future change has to remember to keep in step.
-//
-// How long an ask waits is decided per ask rather than once for the whole client: the
-// usual wait for most abilities, and a longer one for those the request says take
-// longer. A single client-wide timeout would cut every backtest off at the usual wait.
+// How long to wait is decided for each request and not once for the client: one limit for all would cut every backtest
+// off at the usual wait.
 type TradingServiceProxy struct {
 	baseURL        string
 	httpClient     *http.Client
 	requestTimeout time.Duration
 }
 
+// NewTradingServiceProxy takes the usual wait for an answer, which holds for a request that does not bring its own.
 func NewTradingServiceProxy(baseURL string, requestTimeout time.Duration) *TradingServiceProxy {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.MaxIdleConns = 100
@@ -74,7 +57,8 @@ func NewTradingServiceProxy(baseURL string, requestTimeout time.Duration) *Tradi
 	}
 }
 
-// Send carries out one ask.
+// Send carries out one request. With a LiveUpdateWaitLimit it stays on the line for the first update; otherwise it
+// reads one whole answer.
 func (t *TradingServiceProxy) Send(
 	ctx context.Context,
 	request apitool.TradingServiceRequestVo,
@@ -98,8 +82,7 @@ func (t *TradingServiceProxy) Send(
 		return liveAnswer{httpResponse: httpResponse, waitLimit: request.LiveUpdateWaitLimit}.FirstUpdate()
 	}
 
-	// The wait covers reading the answer as well as sending the ask, so it is held
-	// until this returns.
+	// The wait covers reading the answer as well as sending the request, so it is held until this returns.
 	responseWaitLimit := t.requestTimeout
 	if request.ResponseWaitLimit > 0 {
 		responseWaitLimit = request.ResponseWaitLimit
@@ -115,6 +98,7 @@ func (t *TradingServiceProxy) Send(
 	return wholeAnswer{httpResponse: httpResponse}.Response(ctx)
 }
 
+// Inspect gets the verdict on a token. An answer that is not a verdict is an error, never a rejection.
 func (t *TradingServiceProxy) Inspect(
 	ctx context.Context,
 	accessToken string,
@@ -159,7 +143,7 @@ type wireRequestVo struct {
 	// contentType is only sent together with a body.
 	contentType string
 	accepting   string
-	// accessToken is empty when the caller brought none, and when the question is about a token.
+	// accessToken is empty when the caller brought none, and when the request is about a token.
 	accessToken string
 }
 

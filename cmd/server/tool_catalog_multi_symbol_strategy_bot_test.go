@@ -53,7 +53,8 @@ func TestWritingAStrategyBotForwardsTheSymbolListAsGiven(t *testing.T) {
 	}
 }
 
-// The single-symbol box is gone, so an assistant still filling it in sends nothing the trading service would refuse.
+// The single-symbol parameter is gone, so an assistant still filling it in sends nothing the trading service would
+// refuse.
 func TestWritingAStrategyBotNeverForwardsASingleSymbol(t *testing.T) {
 	for _, abilityName := range bothStrategyBotWrites {
 		t.Run(abilityName, func(t *testing.T) {

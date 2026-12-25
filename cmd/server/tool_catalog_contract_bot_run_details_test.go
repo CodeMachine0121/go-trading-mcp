@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// positionPlanDescriptionOf is what a bot-writing ability says about the position plan.
+// positionPlanDescriptionOf is what a bot-writing tool says about the position plan.
 func positionPlanDescriptionOf(t *testing.T, abilityName string) string {
 	t.Helper()
 

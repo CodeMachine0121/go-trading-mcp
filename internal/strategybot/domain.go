@@ -5,8 +5,7 @@ import (
 )
 
 const (
-	// condensedStrategyBotRunLimit is how many of the newest strategy bot runs an
-	// assistant is handed at most before wrapping with truncation metadata.
+	// condensedStrategyBotRunLimit is how many of the newest runs are kept.
 	condensedStrategyBotRunLimit = 50
 	strategyBotRunsTruncatedHint = "僅回傳最新 50 筆執行紀錄；查看特定標的請帶 symbol 參數篩選"
 )
@@ -20,20 +19,18 @@ type condensedStrategyBotRunsPayload struct {
 	Hint          string       `json:"hint"`
 }
 
-// StrategyBotRunsResponseDomain is one strategy-bot run list answer as the trading
-// service returned it (a newest-first JSON array). When it exceeds 50 entries, only the
-// newest 50 raw entries are kept and wrapped with total/returned counts and a hint;
-// anything at or under the limit or not a JSON array passes through untouched.
+// StrategyBotRunsResponseDomain is the runs of one strategy bot as the trading service answered them, newest first. A
+// long list keeps its newest runs as they were written, inside an object that says how many there were.
 type StrategyBotRunsResponseDomain struct {
 	content string
 }
 
+// NewStrategyBotRunsResponseDomain takes any successful answer; Condense finds out whether it is a list.
 func NewStrategyBotRunsResponseDomain(content string) StrategyBotRunsResponseDomain {
 	return StrategyBotRunsResponseDomain{content: content}
 }
 
-// Condense returns the condensed run-list envelope when more than 50 runs
-// were returned, or the original content untouched otherwise.
+// Condense hands on a short list, and anything that is not a list, as it arrived.
 func (s StrategyBotRunsResponseDomain) Condense() string {
 	runs, isList := rawjson.ParseList([]byte(s.content))
 	if !isList || len(runs) <= condensedStrategyBotRunLimit {

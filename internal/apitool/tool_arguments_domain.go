@@ -2,20 +2,15 @@ package apitool
 
 import "encoding/json"
 
-// ToolArgumentsDomain is what the assistant filled in this time, and everything
-// about how those pieces of JSON read once they leave JSON.
+// ToolArgumentsDomain is what the assistant filled in for one call.
 //
-// The values are kept raw. This connector never decides what a value *means* — that
-// belongs to the trading service — so reading them into Go types would only create a
-// second opinion that can one day disagree with the first. What it does know is how
-// a value reads in an address and how a handful of them read as contents, and both
-// of those are about the values themselves, which is why they live here.
+// The values stay raw JSON. What a value means is for the trading service to say, and reading it into a Go type would
+// be a second opinion that can disagree with the first.
 type ToolArgumentsDomain struct {
 	values map[string]json.RawMessage
 }
 
-// NewToolArgumentsDomain takes the filled-in boxes, always as a set rather than
-// sometimes nothing: filling nothing in is an empty set, not an absence.
+// NewToolArgumentsDomain reads nil as no arguments.
 func NewToolArgumentsDomain(values map[string]json.RawMessage) ToolArgumentsDomain {
 	if values == nil {
 		return ToolArgumentsDomain{values: map[string]json.RawMessage{}}
@@ -24,18 +19,15 @@ func NewToolArgumentsDomain(values map[string]json.RawMessage) ToolArgumentsDoma
 	return ToolArgumentsDomain{values: values}
 }
 
-// Has reports whether this box was filled in at all.
+// Has is whether the parameter was filled in at all. A null counts as filled in.
 func (t ToolArgumentsDomain) Has(name string) bool {
 	_, isFilledIn := t.values[name]
 
 	return isFilledIn
 }
 
-// PlainTextAt is how one box reads once it is out of JSON and into an address.
-//
-// A string loses its quotation marks; everything else is already written the way it
-// belongs there. Leaving the marks on would send `"BTCUSDT"` as a trading symbol,
-// and the trading service would — correctly — not find it.
+// PlainTextAt is the value as it is written in an address. A string loses its quotation marks: with them, the trading
+// service would look for a symbol called "BTCUSDT", marks included.
 func (t ToolArgumentsDomain) PlainTextAt(name string) string {
 	rawValue, isFilledIn := t.values[name]
 	if !isFilledIn {
@@ -50,13 +42,9 @@ func (t ToolArgumentsDomain) PlainTextAt(name string) string {
 	return string(rawValue)
 }
 
-// EncodedSubset is the named boxes gathered back into one piece of JSON, ready to be
-// the contents of an ask.
-//
-// Names that were not filled in are left out rather than sent as nothing: the
-// trading service reads "left out" and "given as nothing" differently in places, so
-// filling the gaps here would be answering questions nobody asked. For the same
-// reason, nothing to gather is nothing at all, not an empty set.
+// EncodedSubset is the named arguments as one JSON object, for the body of a request. A name that was not filled in is
+// left out, because the trading service can tell a missing field from a null one. Without any of them there is no body:
+// the result is nil and not an empty object.
 func (t ToolArgumentsDomain) EncodedSubset(names []string) []byte {
 	subset := make(map[string]json.RawMessage, len(names))
 	for _, name := range names {

@@ -16,6 +16,7 @@ type Handler struct {
 	apiToolUseCase *ApiToolUseCase
 }
 
+// NewHandler takes the use case that carries out the calls.
 func NewHandler(apiToolUseCase *ApiToolUseCase) *Handler {
 	return &Handler{apiToolUseCase: apiToolUseCase}
 }
@@ -23,9 +24,9 @@ func NewHandler(apiToolUseCase *ApiToolUseCase) *Handler {
 // Register offers the tools on the server. Each feature calls it once, before the server listens. It panics when a name
 // is already taken, also by another feature.
 //
-// Describing and declaring are one act: the form the assistant is shown comes from the declaration that later places the
-// values, so the two cannot drift apart. The raw AddTool is on purpose: the generic one would write its own schemas and
-// refusals.
+// Describing and declaring are one act: the form the assistant is shown comes from the declaration that later places
+// the values, so the two cannot drift apart. The raw AddTool is on purpose: the generic one would write its own schemas
+// and refusals.
 func (h *Handler) Register(server *mcp.Server, apiTools ...ApiToolVo) {
 	call := func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		arguments := map[string]json.RawMessage{}

@@ -147,7 +147,7 @@ func TestReadingABotsRoundsSaysAContractBotsHoldsMayBeSkippedRounds(t *testing.T
 }
 
 // Taking a contract off the watchlist blinds every contract bot watching it, so the
-// ability says so before the assistant tidies a watchlist a live bot depends on.
+// tool says so before the assistant tidies a watchlist a live bot depends on.
 func TestRemovingAContractFromTheWatchlistWarnsOfTheBotsWatchingIt(t *testing.T) {
 	description := toolNamed(t, "trading_remove_from_contract_watchlist").Description
 

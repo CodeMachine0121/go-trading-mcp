@@ -182,7 +182,7 @@ func TestBothIndicatorCalculationsSayEitherUsageCalculates(t *testing.T) {
 	}
 }
 
-// Both boxes that take a usage spell the same two, and only the switch insists on one.
+// Both parameters that take a usage spell the same two, and only the switch insists on one.
 func TestEveryUsageBoxSpellsTheSameTwoUsages(t *testing.T) {
 	for _, testCase := range []struct {
 		abilityName string

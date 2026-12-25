@@ -5,26 +5,23 @@ import (
 )
 
 const (
-	// condensedKCandleLimit is how many of the latest contiguous K candles an
-	// assistant is handed at most for one series query.
+	// condensedKCandleLimit is how many of the latest K candles of one series are kept.
 	condensedKCandleLimit = 200
 	condensedKCandleHint  = "K 線序列超過 200 根，僅保留最新 200 根；需要更早區間請縮小 startTime／endTime 或改用較粗的 interval"
 )
 
-// KCandleSeriesResponseDomain is one K-candle series answer (`{"symbol":...,"interval":...,"kCandles":[...]}`)
-// returned earliest-first by the trading service. When kCandles exceeds 200 entries, it
-// keeps the latest contiguous 200 raw entries verbatim (preserving every decimal and null
-// field on both spot and contract candles) and annotates total/returned counts and a hint.
+// KCandleSeriesResponseDomain is one series of K candles as the trading service answered it, earliest first, of spot or
+// of a contract. A long one keeps its latest candles as they were written, and says how many there were.
 type KCandleSeriesResponseDomain struct {
 	content string
 }
 
+// NewKCandleSeriesResponseDomain takes any successful answer; Condense finds out whether it is a series.
 func NewKCandleSeriesResponseDomain(content string) KCandleSeriesResponseDomain {
 	return KCandleSeriesResponseDomain{content: content}
 }
 
-// Condense returns the series condensed to the latest 200 candles when over
-// limit, or the original content untouched otherwise.
+// Condense hands on a short series, and anything that is not a series, as it arrived.
 func (k KCandleSeriesResponseDomain) Condense() string {
 	series, isObject := rawjson.ParseObject([]byte(k.content))
 	if !isObject {

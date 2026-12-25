@@ -20,7 +20,7 @@ const (
 	maximumInstructionCharacters = 2048
 	maximumReadingHintCharacters = 1000
 
-	// A sentence this long on more than two abilities belongs in the instructions.
+	// A sentence this long on more than two tools belongs in the instructions.
 	longSentenceCharacters          = 30
 	maximumAbilitiesPerLongSentence = 2
 )

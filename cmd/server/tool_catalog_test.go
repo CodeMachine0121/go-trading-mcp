@@ -278,11 +278,11 @@ func filledInArguments(values map[string]string) map[string]json.RawMessage {
 	return arguments
 }
 
-// A spot backtest has one set of rules, so neither spot backtest offers a box for choosing
+// A spot backtest has one set of rules, so neither spot backtest offers a parameter for choosing
 // one. The trading mode lives with both contract backtests (and a contract bot says its
 // trading directions instead), which are asserted in their own tests.
 //
-// Asserted as an absence, because a box an assistant can see is a box
+// Asserted as an absence, because a parameter an assistant can see is a parameter
 // it will fill in: it would pick a mode, watch the whole call be refused, and try
 // another spelling. The refusal is the trading service's; the wasted round trip is
 // this catalogue's.
@@ -297,12 +297,12 @@ func TestNoAbilityOffersATradingModeToChoose(t *testing.T) {
 			_, isDeclared := boxNamed(ability, "tradingMode")
 			assert.False(t, isDeclared, "這個服務只重演現貨，沒有模式可挑")
 
-			// And the old advice is gone with the box. A description still naming
+			// And the old advice is gone with the parameter. A description still naming
 			// the spellings would have the assistant telling somebody to go and
 			// change a setting that no longer exists — advice that reads perfectly
 			// sensibly and cannot be carried out.
 			//
-			// **Every box's description is read as well as the ability's own**, because
+			// **Every parameter's description is read as well as the tool's own**, because
 			// that is where the spellings would live.
 			for _, removedSpelling := range []string{
 				"longShort", "leveragedLong", "shortOnly",
@@ -317,11 +317,11 @@ func TestNoAbilityOffersATradingModeToChoose(t *testing.T) {
 	}
 }
 
-// The two writing abilities still ask for everything they always asked for.
+// The two writing tools still ask for everything they always asked for.
 //
 // It is the counterweight to the absence assertion above: that one alone stays green
-// on an ability whose parameter list has been emptied altogether, and an assistant
-// handed a tool with no boxes cannot build anything at all.
+// on a tool whose parameter list has been emptied altogether, and an assistant
+// handed a tool with no parameters cannot build anything at all.
 func TestWritingATradingStrategyStillAsksForEverythingItAlwaysDid(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_create_trading_strategy",
@@ -366,7 +366,7 @@ func TestBothBacktestsReadTheSameConditionsOutOfOneList(t *testing.T) {
 	}
 }
 
-// This box is the only one in the catalogue whose contents the trading service does
+// This parameter is the only one in the catalogue whose contents the trading service does
 // not police: the plan arrives as opaque JSON, so what the connector forwards is
 // whatever the assistant put inside it. Figures with no capital read as no plan at
 // all, and the cost lands on whoever reads the message — so its description is the
@@ -389,7 +389,7 @@ func TestWritingAStrategyBotSaysHowToSizeAPosition(t *testing.T) {
 			// said here.
 			assert.Contains(t, positionPlan.Description, "可不給")
 			assert.Contains(t, positionPlan.Description, "沒給它就沒有建議部位")
-			// How figures are written is a rule of every ability.
+			// How figures are written is a rule of every tool.
 			assert.Contains(t, serverInstructions(t), "字串精確小數；*Percentage 是百分點")
 			assert.Contains(t, positionPlan.Description, "allIn（預設）")
 
@@ -442,7 +442,7 @@ func TestBothBacktestsTakeTheSameTwoExitDistances(t *testing.T) {
 	}
 }
 
-// Three things about these two boxes cannot be discovered before sending, and each
+// Three things about these two parameters cannot be discovered before sending, and each
 // one is wrong in its own way if guessed. Leaving them out simulates nothing, so an
 // assistant guessing "a sensible default stop" believes it reconciled something it
 // did not. The distances are measured from the entry fill, so the pair sitting on a
@@ -560,13 +560,13 @@ func TestPuttingABotLiveSaysHowToReconcileTheExits(t *testing.T) {
 	assert.NotContains(t, description, "從頭到尾不把止損止盈算進去")
 	// What it must still refuse to let the assistant do.
 	assert.Contains(t, description, "止損止盈上線前先用回測對過")
-	// And the way out, named, because "go and reconcile it" without the box names is
+	// And the way out, named, because "go and reconcile it" without the parameter names is
 	// advice the assistant cannot act on.
 	assert.Contains(t, description, "stopLossPercentage")
 	assert.Contains(t, description, "takeProfitPercentage")
 }
 
-// Every other box on a bot is untouched: this slice adds one and changes none.
+// Every other parameter on a bot is untouched: this slice adds one and changes none.
 func TestWritingAStrategyBotStillAsksForEverythingItAlwaysDid(t *testing.T) {
 	create := toolNamed(t, "trading_create_strategy_bot")
 
@@ -581,7 +581,7 @@ func TestWritingAStrategyBotStillAsksForEverythingItAlwaysDid(t *testing.T) {
 }
 
 // **This is the mechanical half of the slice.** The connector forwards only the names
-// it declares, so taking the two boxes off the list is what actually stops a borrowed
+// it declares, so taking the two parameters off the list is what actually stops a borrowed
 // backtest leaving here — a description that merely stopped mentioning them would leave
 // an assistant able to send one and watch it work.
 func TestNeitherBacktestTakesALeverage(t *testing.T) {
@@ -601,7 +601,7 @@ func TestNeitherBacktestTakesALeverage(t *testing.T) {
 }
 
 // A multiplier the assistant sends anyway never leaves here. The connector forwards
-// only what it declares, so an undeclared box is dropped — and the trading service
+// only what it declares, so an undeclared parameter is dropped — and the trading service
 // would have refused it in any case.
 func TestAFilledInLeverageNeverLeavesTheConnector(t *testing.T) {
 	request, err := requestOf(t, "trading_backtest_strategy_script", map[string]json.RawMessage{
@@ -637,8 +637,8 @@ func TestTheEntryCostIsTakenOfWhatWasPutDown(t *testing.T) {
 // Both spot backtests say what they backtest — and, just as importantly, where the rest
 // went.
 //
-// The second half is the part an assistant cannot work out from the boxes. A missing
-// box reads as "not supported yet, try another way", and the way it tries is bending
+// The second half is the part an assistant cannot work out from the parameters. A missing
+// parameter reads as "not supported yet, try another way", and the way it tries is bending
 // somebody's spot strategy into a shape that produces a report card for trades they
 // did not mean. So each one names the contract backtest to use instead.
 func TestBothBacktestsSayTheyOnlyEverTradeSpot(t *testing.T) {
@@ -832,7 +832,7 @@ func TestOnlyTheSixDesignatedAbilitiesCondenseTheirOwnShapesAndNeverRefusals(t *
 	assert.Equal(t, len(expectedCondensers), foundDesignated)
 }
 
-// Both spot backtests offer slippage, optional, as a string — the same box a contract backtest has.
+// Both spot backtests offer slippage, optional, as a string — the same parameter a contract backtest has.
 func TestBothSpotBacktestsOfferSlippageWithoutDemandingIt(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_strategy_script",

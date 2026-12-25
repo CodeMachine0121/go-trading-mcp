@@ -12,7 +12,7 @@ var everyAbilityThatWritesOrReadsATradingStrategy = []string{
 	"trading_create_trading_strategy", "trading_get_trading_strategy", "trading_update_trading_strategy",
 }
 
-// A trading strategy only says buy, sell or hold; every ability touching one says where
+// A trading strategy only says buy, sell or hold; every tool touching one says where
 // the direction went, so an assistant asked for "only long" sets it on a bot or a backtest.
 func TestEveryTradingStrategyAbilitySaysTheDirectionMovedToBotsAndBacktests(t *testing.T) {
 	canonical := toolNamed(t, "trading_create_trading_strategy").Description

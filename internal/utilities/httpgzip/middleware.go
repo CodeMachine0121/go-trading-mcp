@@ -23,6 +23,7 @@ type gzipResponseWriter struct {
 	isHeaderWritten bool
 }
 
+// WriteHeader decides whether the answer is compressed: only now are its status and type known.
 func (w *gzipResponseWriter) WriteHeader(statusCode int) {
 	if statusCode >= 100 && statusCode < 200 {
 		w.ResponseWriter.WriteHeader(statusCode)
@@ -51,6 +52,7 @@ func (w *gzipResponseWriter) WriteHeader(statusCode int) {
 	w.ResponseWriter.WriteHeader(statusCode)
 }
 
+// Write sends the headers first when nobody has.
 func (w *gzipResponseWriter) Write(data []byte) (int, error) {
 	if !w.isHeaderWritten {
 		if w.Header().Get("Content-Type") == "" {
@@ -66,6 +68,7 @@ func (w *gzipResponseWriter) Write(data []byte) (int, error) {
 	return w.ResponseWriter.Write(data)
 }
 
+// Flush sends what was compressed so far.
 func (w *gzipResponseWriter) Flush() {
 	if !w.isHeaderWritten {
 		w.WriteHeader(http.StatusOK)
@@ -78,6 +81,7 @@ func (w *gzipResponseWriter) Flush() {
 	}
 }
 
+// Unwrap lets http.ResponseController reach the writer below.
 func (w *gzipResponseWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
@@ -120,13 +124,8 @@ func (p encodingParameters) Quality() float64 {
 	return quality
 }
 
-// CompressGzip wraps next with transparent HTTP gzip response compression.
-//
-// It always adds Vary: Accept-Encoding and only compresses when the request accepts
-// gzip with positive quality (excluding gzip;q=0). Compression is deferred until the
-// response status and headers are committed so SSE streams (text/event-stream),
-// already-encoded bodies, HEAD requests, and bodyless status codes (1xx, 204, 304)
-// pass through untouched.
+// CompressGzip compresses the answers of next for a client that accepts gzip. Event streams, bodies that are already
+// encoded, answers to HEAD and those without a body pass through untouched. Vary: Accept-Encoding is always added.
 func CompressGzip(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		varyNames := strings.Split(strings.Join(responseWriter.Header().Values("Vary"), ","), ",")

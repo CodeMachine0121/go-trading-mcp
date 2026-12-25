@@ -16,7 +16,8 @@ import (
 // recordedFolder holds what tools/backendanswers wrote. Its files are never edited by hand.
 const recordedFolder = "backend"
 
-// TestRecordedAnswers_ShowWhatTheyAreRecordedFor notices a new recording that lost the state a condenser is tested with.
+// TestRecordedAnswers_ShowWhatTheyAreRecordedFor notices a new recording that lost the state a condenser is tested
+// with.
 func TestRecordedAnswers_ShowWhatTheyAreRecordedFor(t *testing.T) {
 	tests := []struct {
 		file   string

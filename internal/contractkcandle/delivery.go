@@ -133,7 +133,8 @@ var tools = []apitool.ApiToolVo{
 	},
 }
 
-// kCandleSeriesTool lacks how a long series is shortened. That rule belongs to the spot K candles and comes in with Deps.
+// kCandleSeriesTool lacks how a long series is shortened. That rule belongs to the spot K candles and comes in with
+// Deps.
 var kCandleSeriesTool = apitool.ApiToolVo{
 	Name:        "trading_get_contract_k_candle_series",
 	Description: "查區間的**永續合約**彙總 K 線序列（含標記／指數／溢價；null 是沒有資料，不是零）。都不給刻度時由系統挑，照抄回覆的實際刻度。超過 200 根只留最新 200 根。",
@@ -155,8 +156,8 @@ type Deps struct {
 	CondenseKCandleSeries func(content string) string
 }
 
-// Register offers the tools of the K candles of perpetual contracts on the server. It panics without the rule for a long
-// series: the tool would hand on every candle, and nobody would be told.
+// Register offers the tools of the K candles of perpetual contracts on the server. It panics without the rule for a
+// long series: the tool would hand on every candle, and nobody would be told.
 func Register(server *mcp.Server, deps Deps) {
 	if deps.CondenseKCandleSeries == nil {
 		panic("contractkcandle: Deps.CondenseKCandleSeries is missing")

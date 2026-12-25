@@ -11,7 +11,7 @@ import (
 )
 
 // aStrategyScriptWrite is everything writing a strategy script requires, and nothing
-// else, so each test adds only the box it is about.
+// else, so each test adds only the parameter it is about.
 func aStrategyScriptWrite() map[string]json.RawMessage {
 	return map[string]json.RawMessage{
 		"id":     json.RawMessage(`"7"`),
@@ -65,7 +65,7 @@ func TestWritingAStrategyScriptForwardsTheMarketKindOnlyWhenGiven(t *testing.T) 
 	}
 }
 
-// Both writing abilities take the kind, and both meanings of leaving it out are said, as
+// Both writing tools take the kind, and both meanings of leaving it out are said, as
 // are the only two kinds there are.
 func TestTheMarketKindBoxSaysWhatLeavingItOutMeans(t *testing.T) {
 	for _, abilityName := range []string{"trading_create_strategy_script", "trading_update_strategy_script"} {
@@ -79,20 +79,20 @@ func TestTheMarketKindBoxSaysWhatLeavingItOutMeans(t *testing.T) {
 		})
 	}
 
-	// Exactly two, and what leaving it out means, said once for every ability that takes it.
+	// Exactly two, and what leaving it out means, said once for every tool that takes it.
 	assert.Contains(t, serverInstructions(t), "marketDataKind：kCandle（現貨 K 線，建立時的預設）或 contractKCandle（永續合約）")
 	assert.Contains(t, toolNamed(t, "trading_update_strategy_script").Description, "marketDataKind 不給時保留原本的")
 }
 
-// Every other box on a rewrite empties when left out; this one does not, and an
-// assistant reading only the ability's own sentence would believe it does.
+// Every other parameter on a rewrite empties when left out; this one does not, and an
+// assistant reading only the tool's own sentence would believe it does.
 func TestRewritingAStrategyScriptSaysTheKindIsKept(t *testing.T) {
 	assert.Contains(t, toolNamed(t, "trading_update_strategy_script").Description,
 		"整份改寫；只有 marketDataKind 不給時保留原本的，且不能更換")
 	assert.Contains(t, serverInstructions(t), "沒帶到的會變空，先讀出原樣帶回再改")
 }
 
-// The script box tells the two entry points apart, because the one written for the
+// The script parameter tells the two entry points apart, because the one written for the
 // other kind does not run.
 func TestTheScriptBoxTeachesBothEntryPoints(t *testing.T) {
 	for _, abilityName := range []string{"trading_create_strategy_script", "trading_update_strategy_script"} {
@@ -147,7 +147,7 @@ func TestTheContractScriptNoteSaysWhereItCanGo(t *testing.T) {
 	}
 }
 
-// The shape of a contract bar is taught in one place only, and every other ability that has
+// The shape of a contract bar is taught in one place only, and every other tool that has
 // the assistant write or run a contract script points there: two wordings of one shape get
 // a script that fits only one of them.
 func TestTheContractScriptShapeIsTaughtOnceInBothPlaces(t *testing.T) {
@@ -219,7 +219,7 @@ func TestTheContractIndicatorCalculationCarriesABroughtAlongScript(t *testing.T)
 }
 
 // The trading service asks both calculations for the same body, so both declare the
-// same boxes, required alike, and every one of them goes into the body. Apart from
+// same parameters, required alike, and every one of them goes into the body. Apart from
 // the symbol, word for word too — they are read out of one list.
 func TestBothIndicatorCalculationsTakeTheSameBoxes(t *testing.T) {
 	spot := toolNamed(t, "trading_calculate_indicator")
@@ -252,7 +252,7 @@ func TestBothIndicatorCalculationsTakeTheSameBoxes(t *testing.T) {
 }
 
 // Without a contract, or without the start of the stretch, nothing leaves — and the
-// answer names the box.
+// answer names the parameter.
 func TestTheContractIndicatorCalculationStopsAMissingBox(t *testing.T) {
 	for _, leftOut := range []string{"symbol", "startTime"} {
 		t.Run(leftOut, func(t *testing.T) {
@@ -286,7 +286,7 @@ func TestTheSpotCalculationSaysAContractScriptIsRefused(t *testing.T) {
 }
 
 // Everything else about the spot calculation is as it was: the same address, the same
-// boxes, the same ones required.
+// parameters, the same ones required.
 func TestTheSpotCalculationStillAsksWhereItAlwaysDid(t *testing.T) {
 	spot := toolNamed(t, "trading_calculate_indicator")
 

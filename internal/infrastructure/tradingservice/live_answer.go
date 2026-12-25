@@ -14,20 +14,15 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
-// liveAnswer is the trading service's answer to an ask that stays on the line: a stream of updates, or a refusal.
+// liveAnswer is the trading service's answer to a request that stays on the line: a stream of updates, or a refusal.
 type liveAnswer struct {
 	httpResponse *http.Response
-	// waitLimit is how long the ask may stay on the line, sending it included.
+	// waitLimit is how long the request may stay on the line, sending it included.
 	waitLimit time.Duration
 }
 
-// FirstUpdate stays on the line only as long as it is worth staying, and hangs up.
-//
-// It stops at the first update, because one update answers the question that was
-// asked ("what does it look like now"), and everything after it is a second answer
-// nobody waited for. It also stops when the wait limit runs out, with nothing — and
-// nothing is a real answer here: an idle market at three in the morning is not a
-// failure, and calling it one would have people restarting a connector that works.
+// FirstUpdate waits for one update and hangs up. When none comes within the wait limit the answer says so, and is not a
+// failure: a quiet market has nothing to send.
 func (a liveAnswer) FirstUpdate() (apitool.TradingServiceResponseVo, error) {
 	if a.httpResponse.StatusCode != http.StatusOK {
 		defer drainAndClose(a.httpResponse.Body)
@@ -35,8 +30,7 @@ func (a liveAnswer) FirstUpdate() (apitool.TradingServiceResponseVo, error) {
 
 		return toResponse(a.httpResponse.StatusCode, string(content)), nil
 	}
-	// Do not drain 200 SSE streams: closing immediately after the first event keeps
-	// the return instant rather than waiting on a continuous server stream.
+	// A stream is not drained like other answers, because it does not end by itself.
 	defer func() { _ = a.httpResponse.Body.Close() }()
 
 	lines := bufio.NewScanner(io.LimitReader(a.httpResponse.Body, answerSizeCeiling))
@@ -49,13 +43,8 @@ func (a liveAnswer) FirstUpdate() (apitool.TradingServiceResponseVo, error) {
 		}
 	}
 
-	// Running out of time is the ordinary way to leave this loop, and it is not a
-	// failure: a quiet market at three in the morning has nothing to send.
-	//
-	// Anything *else* that ends the stream is, and has to be told apart. A line too
-	// long to read, or a connection cut mid-event, would otherwise arrive as "nothing
-	// came through in ten seconds" — a sentence that is not true, and that sends
-	// somebody to look at the market when they should be looking at the wire.
+	// Running out of time is the ordinary way to leave the loop. Anything else that ends the stream, such as a line
+	// that is too long or a connection that was cut, must not read as a quiet market.
 	if err := lines.Err(); err != nil && !errors.Is(err, context.DeadlineExceeded) {
 		return apitool.TradingServiceResponseVo{}, fmt.Errorf(
 			"%w：即時更新讀到一半斷了：%s", domainerror.ErrTradingServiceUnreachable, err.Error())

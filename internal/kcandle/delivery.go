@@ -8,11 +8,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-// kCandlePriceParameters are the price and volume figures of one K candle.
-//
-// They are shared by creating one and rewriting one, because they are the same eight
-// figures and the trading service applies the same rules to both. Written twice, one
-// copy would eventually be missing a figure that the other has.
+// kCandlePriceParameters are the price and volume figures of one K candle, the same for creating and for rewriting one.
 var kCandlePriceParameters = []apitool.ToolParameterVo{
 	apitool.NewRequiredBodyParameterVo("open", apitool.ToolParameterKindString, "開盤價"),
 	apitool.NewRequiredBodyParameterVo("high", apitool.ToolParameterKindString, "最高價"),
