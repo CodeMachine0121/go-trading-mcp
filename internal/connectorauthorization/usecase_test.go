@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -161,6 +162,23 @@ func TestConnectorAuthorizationUseCase_UsesARememberedVerdictWithoutAsking(t *te
 	}
 }
 
+// Between looking and asking, an inspection started by somebody else may have ended.
+func TestConnectorAuthorizationUseCase_UsesAVerdictThatArrivedWhileItWasAboutToAsk(t *testing.T) {
+	// The trading service expects no call.
+	gatekeeper := newGatekeeper(t)
+	mock.InOrder(
+		gatekeeper.rememberedVerdicts.EXPECT().
+			Find(jamesAccessToken, firstCallAt).
+			Return(ConnectorAuthorizationDomain{}, false).Once(),
+		gatekeeper.rememberedVerdicts.EXPECT().
+			Find(jamesAccessToken, firstCallAt).
+			Return(NewConnectorAuthorizationDomain(
+				judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute))), true).Once(),
+	)
+
+	assert.NoError(t, gatekeeper.verify())
+}
+
 func TestNotBeingAbleToAskIsNeverRemembered(t *testing.T) {
 	testCases := []struct {
 		name           string
@@ -193,87 +211,91 @@ func TestNotBeingAbleToAskIsNeverRemembered(t *testing.T) {
 }
 
 func TestConcurrentCacheMissesCoalesceIntoASingleIntrospection(t *testing.T) {
-	const callers = 16
+	synctest.Test(t, func(t *testing.T) {
+		const callers = 16
 
-	gatekeeper := newGatekeeper(t)
-	gatekeeper.remembersNoVerdict()
-	gatekeeper.expectsToRemember(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), firstCallAt)
-	inspectionStarted := make(chan struct{})
-	releaseInspection := make(chan struct{})
+		gatekeeper := newGatekeeper(t)
+		gatekeeper.remembersNoVerdict()
+		gatekeeper.expectsToRemember(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), firstCallAt)
+		inspectionStarted := make(chan struct{})
+		releaseInspection := make(chan struct{})
 
-	gatekeeper.tradingService.EXPECT().
-		Inspect(mock.Anything, jamesAccessToken).
-		RunAndReturn(func(_ context.Context, _ string) (ConnectorAuthorizationInspectionVo, error) {
-			close(inspectionStarted)
-			<-releaseInspection
-			return judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), nil
-		}).Once()
+		gatekeeper.tradingService.EXPECT().
+			Inspect(mock.Anything, jamesAccessToken).
+			RunAndReturn(func(_ context.Context, _ string) (ConnectorAuthorizationInspectionVo, error) {
+				close(inspectionStarted)
+				<-releaseInspection
+				return judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), nil
+			}).Once()
 
-	results := make([]error, callers)
-	subjects := make([]string, callers)
-	var group sync.WaitGroup
-	for index := range callers {
-		group.Add(1)
-		go func(slot int) {
-			defer group.Done()
-			authorizationDto, err := gatekeeper.connectorAuthorization.
-				VerifyConnectorAuthorization(context.Background(), jamesAccessToken)
-			results[slot] = err
-			subjects[slot] = authorizationDto.Subject
-		}(index)
-	}
+		results := make([]error, callers)
+		subjects := make([]string, callers)
+		var group sync.WaitGroup
+		for index := range callers {
+			group.Add(1)
+			go func(slot int) {
+				defer group.Done()
+				authorizationDto, err := gatekeeper.connectorAuthorization.
+					VerifyConnectorAuthorization(context.Background(), jamesAccessToken)
+				results[slot] = err
+				subjects[slot] = authorizationDto.Subject
+			}(index)
+		}
 
-	<-inspectionStarted
-	// Give sibling goroutines a brief moment to join the in-flight singleflight call.
-	time.Sleep(30 * time.Millisecond)
-	close(releaseInspection)
-	group.Wait()
+		<-inspectionStarted
+		// Every caller is now waiting for the one inspection.
+		synctest.Wait()
+		close(releaseInspection)
+		group.Wait()
 
-	for index := range callers {
-		assert.NoError(t, results[index])
-		assert.Equal(t, "42", subjects[index])
-	}
+		for index := range callers {
+			assert.NoError(t, results[index])
+			assert.Equal(t, "42", subjects[index])
+		}
+	})
 }
 
 func TestOneCanceledCallerDoesNotAbortSiblingCallersSharingIntrospection(t *testing.T) {
-	gatekeeper := newGatekeeper(t)
-	gatekeeper.remembersNoVerdict()
-	gatekeeper.expectsToRemember(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), firstCallAt)
-	inspectionStarted := make(chan struct{})
-	releaseInspection := make(chan struct{})
+	synctest.Test(t, func(t *testing.T) {
+		gatekeeper := newGatekeeper(t)
+		gatekeeper.remembersNoVerdict()
+		gatekeeper.expectsToRemember(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), firstCallAt)
+		inspectionStarted := make(chan struct{})
+		releaseInspection := make(chan struct{})
 
-	gatekeeper.tradingService.EXPECT().
-		Inspect(mock.Anything, jamesAccessToken).
-		RunAndReturn(func(ctx context.Context, _ string) (ConnectorAuthorizationInspectionVo, error) {
-			close(inspectionStarted)
-			<-releaseInspection
-			if ctx.Err() != nil {
-				return ConnectorAuthorizationInspectionVo{}, ctx.Err()
-			}
-			return judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), nil
-		}).Once()
+		gatekeeper.tradingService.EXPECT().
+			Inspect(mock.Anything, jamesAccessToken).
+			RunAndReturn(func(ctx context.Context, _ string) (ConnectorAuthorizationInspectionVo, error) {
+				close(inspectionStarted)
+				<-releaseInspection
+				if ctx.Err() != nil {
+					return ConnectorAuthorizationInspectionVo{}, ctx.Err()
+				}
+				return judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), nil
+			}).Once()
 
-	canceledCtx, cancelFirst := context.WithCancel(context.Background())
-	firstDone := make(chan error, 1)
-	go func() {
-		_, err := gatekeeper.connectorAuthorization.VerifyConnectorAuthorization(canceledCtx, jamesAccessToken)
-		firstDone <- err
-	}()
+		canceledCtx, cancelFirst := context.WithCancel(context.Background())
+		firstDone := make(chan error, 1)
+		go func() {
+			_, err := gatekeeper.connectorAuthorization.VerifyConnectorAuthorization(canceledCtx, jamesAccessToken)
+			firstDone <- err
+		}()
 
-	<-inspectionStarted
+		<-inspectionStarted
 
-	siblingDone := make(chan error, 1)
-	go func() {
-		_, err := gatekeeper.connectorAuthorization.VerifyConnectorAuthorization(context.Background(), jamesAccessToken)
-		siblingDone <- err
-	}()
+		siblingDone := make(chan error, 1)
+		go func() {
+			_, err := gatekeeper.connectorAuthorization.VerifyConnectorAuthorization(context.Background(), jamesAccessToken)
+			siblingDone <- err
+		}()
 
-	// Let the sibling join the same singleflight key before canceling the first caller.
-	time.Sleep(30 * time.Millisecond)
-	cancelFirst()
+		// The sibling is now waiting for the same inspection.
+		synctest.Wait()
+		cancelFirst()
 
-	assert.ErrorIs(t, <-firstDone, context.Canceled)
+		assert.ErrorIs(t, <-firstDone, context.Canceled)
 
-	close(releaseInspection)
-	assert.NoError(t, <-siblingDone)
+		close(releaseInspection)
+		assert.NoError(t, <-siblingDone)
+	})
 }
