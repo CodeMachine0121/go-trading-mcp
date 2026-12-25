@@ -53,6 +53,9 @@ func TestEveryToolWaitsAsLongAsWrittenHere(t *testing.T) {
 		expected[toolName] = waitLimitsOfTheSlowTools[toolName]
 	}
 	require.Len(t, expected, 114)
+	for toolName := range waitLimitsOfTheSlowTools {
+		require.Contains(t, expected, toolName, "a wait is written here for a tool that does not exist")
+	}
 
 	actual := map[string]waitLimits{}
 	for _, tool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
