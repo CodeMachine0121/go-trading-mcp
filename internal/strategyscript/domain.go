@@ -1,4 +1,4 @@
-package domains
+package strategyscript
 
 import (
 	"encoding/json"

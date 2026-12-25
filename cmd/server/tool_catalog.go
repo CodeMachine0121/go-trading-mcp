@@ -6,21 +6,6 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-// strategyScriptWriteParameters are shared by creating a script and rewriting one. The usage is not among them: the
-// trading service refuses a rewrite that carries one, so only creating and switching take it.
-var strategyScriptWriteParameters = []apitool.ToolParameterVo{
-	apitool.NewRequiredBodyParameterVo("name", apitool.ToolParameterKindString, "策略腳本名稱"),
-	apitool.NewOptionalBodyParameterVo("description", apitool.ToolParameterKindString, "市集讀者唯一看得到的說明"),
-	apitool.NewRequiredBodyParameterVo("script", apitool.ToolParameterKindString,
-		"Go 純運算算式：package main／import \"indicator\"／func Calculate(data []indicator.KCandle) 回傳 resultType；吃合約行情的收 []indicator.ContractKCandle。可用 math／sort，禁 os／net／time／亂數"),
-	apitool.NewOptionalBodyParameterVo("resultType", apitool.ToolParameterKindString,
-		"float（預設）／floatList／bool／boolList／signal（回測必用）"),
-	apitool.NewOptionalBodyParameterVo("marketDataKind", apitool.ToolParameterKindString,
-		"行情種類，建立後不得更換"),
-	apitool.NewOptionalBodyParameterVo("parameters", apitool.ToolParameterKindArray,
-		"算式宣告的旋鈕（見系統說明）"),
-}
-
 // backtestParameters are the account rules a replay trades by. Shared by replaying a
 // strategy script and replaying a trading strategy, spot and contract alike.
 //
@@ -88,7 +73,6 @@ var backtestParameters = []apitool.ToolParameterVo{
 // connector cutting the ask off and having it read as a retryable outage.
 func apiToolCatalog() []apitool.ApiToolVo {
 	return slices.Concat(
-		strategyScriptApiTools,
 		tradingStrategyApiTools,
 		backtestApiTools,
 		contractBacktestApiTools,

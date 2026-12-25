@@ -1,4 +1,4 @@
-package domains_test
+package strategyscript
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 func TestStrategyScriptListOmitsNonEmptyScriptsAndAddsMetadata(t *testing.T) {
@@ -20,7 +20,7 @@ func TestStrategyScriptListOmitsNonEmptyScriptsAndAddsMetadata(t *testing.T) {
 		`{"id":4,"name":"罕見帶碼副本","script":"package main"}` +
 		`]}`
 
-	condensed := domains.NewStrategyScriptListResponseDomain(raw).ToCondensedContent()
+	condensed := NewStrategyScriptListResponseDomain(raw).ToCondensedContent()
 
 	assert.Contains(t, condensed, `"name":"<均線> & 訊號"`, "must not HTML-escape characters")
 
@@ -69,7 +69,7 @@ func TestStrategyScriptListHandsBackUntouchedWhenNothingToOmitOrUnrecognized(t *
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.content,
-				domains.NewStrategyScriptListResponseDomain(testCase.content).ToCondensedContent())
+				NewStrategyScriptListResponseDomain(testCase.content).ToCondensedContent())
 		})
 	}
 }
@@ -90,4 +90,27 @@ func mustInt(t *testing.T, raw json.RawMessage) int {
 	require.NoError(t, json.Unmarshal(raw, &value))
 
 	return value
+}
+
+func TestStrategyScriptListIsCondensedOnlyWhenSucceeded(t *testing.T) {
+	largePayload := `{"mine":[{"id":1,"script":"package main"}],"adopted":[]}`
+	tool := apitool.ApiToolVo{
+		Name: "scripts", Description: "清單",
+		Verb: apitool.RequestVerbRead, Path: "/s",
+		Condense: func(content string) string {
+			return NewStrategyScriptListResponseDomain(content).ToCondensedContent()
+		},
+	}.ToDomain(apitool.WaitLimitsVo{})
+
+	succeeded := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceSucceeded, Content: largePayload})
+	assert.Contains(t, succeeded.Content, `"scriptOmitted":true`)
+
+	refused := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceRefused, Content: largePayload})
+	assert.Equal(t, largePayload, refused.Content)
+
+	unrecognized := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceIdentityNotRecognized, Content: largePayload})
+	assert.Equal(t, largePayload, unrecognized.Content)
 }

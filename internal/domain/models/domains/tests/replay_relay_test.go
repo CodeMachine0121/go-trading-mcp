@@ -204,18 +204,6 @@ func TestEveryCondensationKindCondensesOnlyWhenSucceeded(t *testing.T) {
 			expectedMarkerJson: `"equityCurvePointTotalCount":300`,
 		},
 		{
-			name: "strategy script list",
-			tool: apitool.ApiToolVo{
-				Name: "scripts", Description: "清單",
-				Verb: apitool.RequestVerbRead, Path: "/s",
-				Condense: func(content string) string {
-					return domains.NewStrategyScriptListResponseDomain(content).ToCondensedContent()
-				},
-			},
-			largePayload:       `{"mine":[{"id":1,"script":"package main"}],"adopted":[]}`,
-			expectedMarkerJson: `"scriptOmitted":true`,
-		},
-		{
 			name: "strategy bot runs",
 			tool: apitool.ApiToolVo{
 				Name: "runs", Description: "紀錄",
