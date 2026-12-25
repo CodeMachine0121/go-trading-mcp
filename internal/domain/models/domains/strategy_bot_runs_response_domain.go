@@ -1,8 +1,7 @@
 package domains
 
 import (
-	"bytes"
-	"encoding/json"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/rawjson"
 )
 
 const (
@@ -12,12 +11,13 @@ const (
 	strategyBotRunsTruncatedHint = "僅回傳最新 50 筆執行紀錄；查看特定標的請帶 symbol 參數篩選"
 )
 
+// condensedStrategyBotRunsPayload is a struct because the assistant reads its keys in this order.
 type condensedStrategyBotRunsPayload struct {
-	Runs          []json.RawMessage `json:"runs"`
-	TotalCount    int               `json:"totalCount"`
-	ReturnedCount int               `json:"returnedCount"`
-	Truncated     bool              `json:"truncated"`
-	Hint          string            `json:"hint"`
+	Runs          rawjson.List `json:"runs"`
+	TotalCount    int          `json:"totalCount"`
+	ReturnedCount int          `json:"returnedCount"`
+	Truncated     bool         `json:"truncated"`
+	Hint          string       `json:"hint"`
 }
 
 // StrategyBotRunsResponseDomain is one strategy-bot run list answer as the trading
@@ -35,29 +35,16 @@ func NewStrategyBotRunsResponseDomain(content string) StrategyBotRunsResponseDom
 // ToCondensedContent returns the condensed run-list envelope when more than 50 runs
 // were returned, or the original content untouched otherwise.
 func (strategyBotRunsResponseDomain StrategyBotRunsResponseDomain) ToCondensedContent() string {
-	runs := []json.RawMessage{}
-	if decodeError := json.Unmarshal([]byte(strategyBotRunsResponseDomain.content), &runs); decodeError != nil ||
-		len(runs) <= condensedStrategyBotRunLimit {
+	runs, isList := rawjson.ParseList([]byte(strategyBotRunsResponseDomain.content))
+	if !isList || len(runs) <= condensedStrategyBotRunLimit {
 		return strategyBotRunsResponseDomain.content
 	}
 
-	keptRuns := runs[:condensedStrategyBotRunLimit]
-	estimatedSize := len(strategyBotRunsTruncatedHint) + 128
-	for _, run := range keptRuns {
-		estimatedSize += len(run) + 1
-	}
-
-	buffer := bytes.Buffer{}
-	buffer.Grow(estimatedSize)
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	_ = encoder.Encode(condensedStrategyBotRunsPayload{
-		Runs:          keptRuns,
+	return string(rawjson.Encode(condensedStrategyBotRunsPayload{
+		Runs:          runs[:condensedStrategyBotRunLimit],
 		TotalCount:    len(runs),
 		ReturnedCount: condensedStrategyBotRunLimit,
 		Truncated:     true,
 		Hint:          strategyBotRunsTruncatedHint,
-	})
-
-	return string(bytes.TrimSuffix(buffer.Bytes(), []byte{'\n'}))
+	}))
 }
