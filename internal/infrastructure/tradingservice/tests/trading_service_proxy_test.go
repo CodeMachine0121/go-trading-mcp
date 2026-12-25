@@ -349,7 +349,7 @@ func TestInspectingAConnectorAuthorizationPostsTheTokenAsAFormAndReadsTheJudgeme
 			`{"active":true,"sub":"42","aud":"https://trading-mcp.example.com/mcp","exp":1790000000}`))
 	})
 
-	inspection, inspectionError := proxy.InspectConnectorAuthorization(context.Background(), "a-token")
+	inspection, inspectionError := proxy.Inspect(context.Background(), "a-token")
 
 	require.NoError(t, inspectionError)
 	assert.Equal(t, http.MethodPost, seen.method)
@@ -367,7 +367,7 @@ func TestAnInactiveJudgementIsAJudgementRatherThanAFailure(t *testing.T) {
 		_, _ = writer.Write([]byte(`{"active":false}`))
 	})
 
-	inspection, inspectionError := proxy.InspectConnectorAuthorization(context.Background(), "a-token")
+	inspection, inspectionError := proxy.Inspect(context.Background(), "a-token")
 
 	require.NoError(t, inspectionError)
 	assert.False(t, inspection.IsActive)
@@ -387,7 +387,7 @@ func TestNotGettingAJudgementIsBeingUnableToReachTheTradingService(t *testing.T)
 		t.Run(testCase.name, func(t *testing.T) {
 			proxy, _ := standingInFor(t, testCase.answer)
 
-			_, inspectionError := proxy.InspectConnectorAuthorization(context.Background(), "a-token")
+			_, inspectionError := proxy.Inspect(context.Background(), "a-token")
 
 			assert.ErrorIs(t, inspectionError, domainerror.ErrTradingServiceUnreachable)
 		})
@@ -407,7 +407,7 @@ func TestInspectingWhenTheTradingServiceIsNotThereIsNotAJudgement(t *testing.T) 
 		t.Run(testCase.name, func(t *testing.T) {
 			proxy := tradingservice.NewTradingServiceProxy(testCase.baseUrl, time.Second)
 
-			_, inspectionError := proxy.InspectConnectorAuthorization(context.Background(), "a-token")
+			_, inspectionError := proxy.Inspect(context.Background(), "a-token")
 
 			assert.ErrorIs(t, inspectionError, domainerror.ErrTradingServiceUnreachable)
 		})
@@ -509,14 +509,14 @@ func TestNon200IntrospectionResponseDrainsBodyAndReusesConnection(t *testing.T) 
 
 	proxy := tradingservice.NewTradingServiceProxy(standIn.URL, 5*time.Second)
 
-	_, firstError := proxy.InspectConnectorAuthorization(context.Background(), "token-1")
+	_, firstError := proxy.Inspect(context.Background(), "token-1")
 	assert.ErrorIs(t, firstError, domainerror.ErrTradingServiceUnreachable)
 
-	inspection, secondError := proxy.InspectConnectorAuthorization(context.Background(), "token-2")
+	inspection, secondError := proxy.Inspect(context.Background(), "token-2")
 	require.NoError(t, secondError)
 	assert.True(t, inspection.IsActive)
 
-	_, thirdError := proxy.InspectConnectorAuthorization(context.Background(), "token-3")
+	_, thirdError := proxy.Inspect(context.Background(), "token-3")
 	require.NoError(t, thirdError)
 
 	assert.Equal(t, int64(1), newConnections.Load(),
@@ -597,20 +597,20 @@ func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.
 			notErr:      domainerror.ErrTradingServiceUnreachable,
 		},
 		{
-			name: "InspectConnectorAuthorization 標頭逾時回逾時哨兵",
+			name: "Inspect 標頭逾時回逾時哨兵",
 			answer: func(writer http.ResponseWriter) {
 				time.Sleep(250 * time.Millisecond)
 				_, _ = writer.Write([]byte(`{"active":true}`))
 			},
 			call: func(proxy *tradingservice.TradingServiceProxy) error {
-				_, err := proxy.InspectConnectorAuthorization(context.Background(), "token")
+				_, err := proxy.Inspect(context.Background(), "token")
 				return err
 			},
 			expectedErr: domainerror.ErrTradingServiceTimedOut,
 			notErr:      domainerror.ErrTradingServiceUnreachable,
 		},
 		{
-			name: "InspectConnectorAuthorization 讀取內文逾時回逾時哨兵",
+			name: "Inspect 讀取內文逾時回逾時哨兵",
 			answer: func(writer http.ResponseWriter) {
 				writer.WriteHeader(http.StatusOK)
 				writer.(http.Flusher).Flush()
@@ -618,7 +618,7 @@ func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.
 				_, _ = writer.Write([]byte(`{"active":true}`))
 			},
 			call: func(proxy *tradingservice.TradingServiceProxy) error {
-				_, err := proxy.InspectConnectorAuthorization(context.Background(), "token")
+				_, err := proxy.Inspect(context.Background(), "token")
 				return err
 			},
 			expectedErr: domainerror.ErrTradingServiceTimedOut,

@@ -11,7 +11,6 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/interface/mocks"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/persistence"
 )
@@ -22,7 +21,7 @@ var firstCallAt = time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
 
 type gatekeeper struct {
 	connectorAuthorization *connectorauthorization.ConnectorAuthorizationApplication
-	tradingService         *mocks.MockITradingServiceProxy
+	tradingService         *connectorauthorization.MockConnectorAuthorizationProxy
 	now                    *time.Time
 }
 
@@ -30,7 +29,7 @@ func newGatekeeper(t *testing.T) *gatekeeper {
 	t.Helper()
 
 	controller := gomock.NewController(t)
-	tradingServiceProxy := mocks.NewMockITradingServiceProxy(controller)
+	connectorAuthorizationProxy := connectorauthorization.NewMockConnectorAuthorizationProxy(controller)
 	now := firstCallAt
 	clock := connectorauthorization.NewMockClock(controller)
 	clock.EXPECT().Now().DoAndReturn(func() time.Time { return now }).AnyTimes()
@@ -38,12 +37,12 @@ func newGatekeeper(t *testing.T) *gatekeeper {
 	return &gatekeeper{
 		connectorAuthorization: connectorauthorization.NewConnectorAuthorizationApplication(
 			connectorauthorization.NewConnectorAuthorizationService(
-				tradingServiceProxy,
+				connectorAuthorizationProxy,
 				persistence.NewConnectorAuthorizationVerdictRepository(),
 				clock,
 				protectedResourceUrl,
 			)),
-		tradingService: tradingServiceProxy,
+		tradingService: connectorAuthorizationProxy,
 		now:            &now,
 	}
 }
@@ -82,7 +81,7 @@ func TestAConnectorAuthorizationIsLetInOnlyWhenTheTradingServiceSaysItCountsHere
 		t.Run(testCase.name, func(t *testing.T) {
 			gatekeeper := newGatekeeper(t)
 			gatekeeper.tradingService.EXPECT().
-				InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
+				Inspect(gomock.Any(), jamesAccessToken).
 				Return(testCase.inspection, nil)
 
 			verificationError := gatekeeper.verify()
@@ -99,7 +98,7 @@ func TestAConnectorAuthorizationIsLetInOnlyWhenTheTradingServiceSaysItCountsHere
 func TestALetInAuthorizationSaysWhoseItIs(t *testing.T) {
 	gatekeeper := newGatekeeper(t)
 	gatekeeper.tradingService.EXPECT().
-		InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
+		Inspect(gomock.Any(), jamesAccessToken).
 		Return(judgedLive(protectedResourceUrl, firstCallAt.Add(15*time.Minute)), nil)
 
 	authorizationDto, verificationError := gatekeeper.connectorAuthorization.VerifyConnectorAuthorization(
@@ -113,7 +112,7 @@ func TestALetInAuthorizationSaysWhoseItIs(t *testing.T) {
 func TestATradingServiceThatCannotBeReachedIsNotToldAsARejectedAuthorization(t *testing.T) {
 	gatekeeper := newGatekeeper(t)
 	gatekeeper.tradingService.EXPECT().
-		InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
+		Inspect(gomock.Any(), jamesAccessToken).
 		Return(connectorauthorization.ConnectorAuthorizationInspectionVo{}, domainerror.ErrTradingServiceUnreachable)
 
 	verificationError := gatekeeper.verify()
@@ -138,7 +137,7 @@ func TestTheSameAuthorizationIsAskedAboutAgainOnlyOnceItsJudgementRunsOut(t *tes
 		t.Run(testCase.name, func(t *testing.T) {
 			gatekeeper := newGatekeeper(t)
 			gatekeeper.tradingService.EXPECT().
-				InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
+				Inspect(gomock.Any(), jamesAccessToken).
 				Return(judgedLive(protectedResourceUrl, testCase.expiresAt), nil).
 				Times(testCase.expectedAskedTimes)
 
@@ -163,10 +162,10 @@ func TestNotBeingAbleToAskIsNeverRemembered(t *testing.T) {
 			gatekeeper := newGatekeeper(t)
 			gomock.InOrder(
 				gatekeeper.tradingService.EXPECT().
-					InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
+					Inspect(gomock.Any(), jamesAccessToken).
 					Return(connectorauthorization.ConnectorAuthorizationInspectionVo{}, testCase.transientError),
 				gatekeeper.tradingService.EXPECT().
-					InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
+					Inspect(gomock.Any(), jamesAccessToken).
 					Return(judgedLive(protectedResourceUrl, firstCallAt.Add(15*time.Minute)), nil),
 			)
 
@@ -185,7 +184,7 @@ func TestConcurrentCacheMissesCoalesceIntoASingleIntrospection(t *testing.T) {
 	releaseInspection := make(chan struct{})
 
 	gatekeeper.tradingService.EXPECT().
-		InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
+		Inspect(gomock.Any(), jamesAccessToken).
 		DoAndReturn(func(_ context.Context, _ string) (connectorauthorization.ConnectorAuthorizationInspectionVo, error) {
 			close(inspectionStarted)
 			<-releaseInspection
@@ -225,7 +224,7 @@ func TestOneCanceledCallerDoesNotAbortSiblingCallersSharingIntrospection(t *test
 	releaseInspection := make(chan struct{})
 
 	gatekeeper.tradingService.EXPECT().
-		InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
+		Inspect(gomock.Any(), jamesAccessToken).
 		DoAndReturn(func(ctx context.Context, _ string) (connectorauthorization.ConnectorAuthorizationInspectionVo, error) {
 			close(inspectionStarted)
 			<-releaseInspection

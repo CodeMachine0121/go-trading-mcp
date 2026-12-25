@@ -10,14 +10,14 @@ type ConnectorAuthorizationService struct {
 }
 
 func NewConnectorAuthorizationService(
-	tradingServiceProxy IConnectorAuthorizationProxy,
+	connectorAuthorizationProxy IConnectorAuthorizationProxy,
 	connectorAuthorizationVerdictRepository IConnectorAuthorizationVerdictRepository,
 	clock IClock,
 	protectedResourceUrl string,
 ) *ConnectorAuthorizationService {
 	return &ConnectorAuthorizationService{
 		verdictInspections: &verdictInspections{
-			tradingServiceProxy:                     tradingServiceProxy,
+			connectorAuthorizationProxy:             connectorAuthorizationProxy,
 			connectorAuthorizationVerdictRepository: connectorAuthorizationVerdictRepository,
 			clock:                                   clock,
 		},

@@ -124,7 +124,7 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 		httpResponse.StatusCode, string(content[:min(len(content), answerSizeCeiling)])), nil
 }
 
-func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
+func (tradingServiceProxy *TradingServiceProxy) Inspect(
 	ctx context.Context,
 	accessToken string,
 ) (connectorauthorization.ConnectorAuthorizationInspectionVo, error) {

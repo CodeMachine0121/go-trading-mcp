@@ -13,7 +13,6 @@ import (
 	context "context"
 	reflect "reflect"
 
-	connectorauthorization "github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	vo "github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -40,21 +39,6 @@ func NewMockITradingServiceProxy(ctrl *gomock.Controller) *MockITradingServicePr
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockITradingServiceProxy) EXPECT() *MockITradingServiceProxyMockRecorder {
 	return m.recorder
-}
-
-// InspectConnectorAuthorization mocks base method.
-func (m *MockITradingServiceProxy) InspectConnectorAuthorization(ctx context.Context, accessToken string) (connectorauthorization.ConnectorAuthorizationInspectionVo, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "InspectConnectorAuthorization", ctx, accessToken)
-	ret0, _ := ret[0].(connectorauthorization.ConnectorAuthorizationInspectionVo)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// InspectConnectorAuthorization indicates an expected call of InspectConnectorAuthorization.
-func (mr *MockITradingServiceProxyMockRecorder) InspectConnectorAuthorization(ctx, accessToken any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InspectConnectorAuthorization", reflect.TypeOf((*MockITradingServiceProxy)(nil).InspectConnectorAuthorization), ctx, accessToken)
 }
 
 // Send mocks base method.

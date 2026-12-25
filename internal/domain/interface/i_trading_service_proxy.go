@@ -3,7 +3,6 @@ package _interface
 import (
 	"context"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
@@ -24,10 +23,4 @@ type ITradingServiceProxy interface {
 		request vo.TradingServiceRequestVo,
 		accessToken string,
 	) (vo.TradingServiceResponseVo, error)
-
-	// The error means no judgement was obtained; a rejection comes back as inactive.
-	InspectConnectorAuthorization(
-		ctx context.Context,
-		accessToken string,
-	) (connectorauthorization.ConnectorAuthorizationInspectionVo, error)
 }

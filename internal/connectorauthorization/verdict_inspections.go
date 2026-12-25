@@ -11,7 +11,7 @@ import (
 // verdictInspections asks the trading service for the verdict on an authorization, once for everybody who waits for the
 // same one, and remembers the answer.
 type verdictInspections struct {
-	tradingServiceProxy                     IConnectorAuthorizationProxy
+	connectorAuthorizationProxy             IConnectorAuthorizationProxy
 	connectorAuthorizationVerdictRepository IConnectorAuthorizationVerdictRepository
 	clock                                   IClock
 	running                                 singleflight.Group
@@ -37,7 +37,7 @@ func (i *verdictInspections) VerdictOn(
 		// Detach caller cancellation so one caller giving up does not fail sibling
 		// callers coalesced onto the same introspection call; the proxy's own
 		// request timeout still bounds the upstream RPC.
-		inspection, err := i.tradingServiceProxy.InspectConnectorAuthorization(context.WithoutCancel(ctx), accessToken)
+		inspection, err := i.connectorAuthorizationProxy.Inspect(context.WithoutCancel(ctx), accessToken)
 		if err != nil {
 			return ConnectorAuthorizationDomain{}, err
 		}

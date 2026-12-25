@@ -41,19 +41,19 @@ func (m *MockConnectorAuthorizationProxy) EXPECT() *MockConnectorAuthorizationPr
 	return m.recorder
 }
 
-// InspectConnectorAuthorization mocks base method.
-func (m *MockConnectorAuthorizationProxy) InspectConnectorAuthorization(ctx context.Context, accessToken string) (ConnectorAuthorizationInspectionVo, error) {
+// Inspect mocks base method.
+func (m *MockConnectorAuthorizationProxy) Inspect(ctx context.Context, accessToken string) (ConnectorAuthorizationInspectionVo, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "InspectConnectorAuthorization", ctx, accessToken)
+	ret := m.ctrl.Call(m, "Inspect", ctx, accessToken)
 	ret0, _ := ret[0].(ConnectorAuthorizationInspectionVo)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// InspectConnectorAuthorization indicates an expected call of InspectConnectorAuthorization.
-func (mr *MockConnectorAuthorizationProxyMockRecorder) InspectConnectorAuthorization(ctx, accessToken any) *gomock.Call {
+// Inspect indicates an expected call of Inspect.
+func (mr *MockConnectorAuthorizationProxyMockRecorder) Inspect(ctx, accessToken any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InspectConnectorAuthorization", reflect.TypeOf((*MockConnectorAuthorizationProxy)(nil).InspectConnectorAuthorization), ctx, accessToken)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Inspect", reflect.TypeOf((*MockConnectorAuthorizationProxy)(nil).Inspect), ctx, accessToken)
 }
 
 // MockConnectorAuthorizationVerdictRepository is a mock of IConnectorAuthorizationVerdictRepository interface.
