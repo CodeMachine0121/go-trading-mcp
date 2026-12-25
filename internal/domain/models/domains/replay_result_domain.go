@@ -149,7 +149,7 @@ func (replayResultDomain ReplayResultDomain) condense(raw []byte) ([]byte, bool)
 		}
 
 		if isPartChanged {
-			fields[partName] = json.RawMessage(condensedPart)
+			fields[partName] = condensedPart
 			isChanged = true
 		}
 	}
