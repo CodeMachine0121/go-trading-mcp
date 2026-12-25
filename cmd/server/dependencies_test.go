@@ -167,7 +167,7 @@ func TestTheConnectorInstructionsSayItDrawsOnlyAssistantLines(t *testing.T) {
 
 func TestTheAssembledConnectorAnswersACallThatCarriesNoSession(t *testing.T) {
 	connectorStandIn := assembledConnector(t)
-	callWithoutSession := func(body string) *http.Response {
+	callWithoutSession := func(body string) (int, http.Header, []byte) {
 		request, requestError := http.NewRequest(http.MethodPost, connectorStandIn.URL+"/mcp", strings.NewReader(body))
 		require.NoError(t, requestError)
 		request.Header.Set("Authorization", "Bearer live")
@@ -176,19 +176,19 @@ func TestTheAssembledConnectorAnswersACallThatCarriesNoSession(t *testing.T) {
 
 		answer, answerError := http.DefaultClient.Do(request)
 		require.NoError(t, answerError)
-		t.Cleanup(func() { _ = answer.Body.Close() })
+		defer func() { _ = answer.Body.Close() }()
+		content, readError := io.ReadAll(answer.Body)
+		require.NoError(t, readError)
 
-		return answer
+		return answer.StatusCode, answer.Header, content
 	}
 
-	initialized := callWithoutSession(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`)
-	assert.Equal(t, http.StatusOK, initialized.StatusCode)
-	assert.Empty(t, initialized.Header.Get("Mcp-Session-Id"))
+	initializedStatus, initializedHeader, _ := callWithoutSession(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`)
+	assert.Equal(t, http.StatusOK, initializedStatus)
+	assert.Empty(t, initializedHeader.Get("Mcp-Session-Id"))
 
-	listed := callWithoutSession(`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
-	assert.Equal(t, http.StatusOK, listed.StatusCode)
-	listedBody, readError := io.ReadAll(listed.Body)
-	require.NoError(t, readError)
+	listedStatus, _, listedBody := callWithoutSession(`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
+	assert.Equal(t, http.StatusOK, listedStatus)
 	assert.Contains(t, string(listedBody), "trading_get_backtest_run")
 }
 
@@ -229,7 +229,7 @@ func TestTheAssembledConnectorServesJsonAndGzipOverTheWireWithinBudget(t *testin
 	rawClient := &http.Client{Transport: &http.Transport{DisableCompression: true}}
 	toolsListRequestBody := `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`
 
-	sendMcpPost := func(acceptEncoding string) *http.Response {
+	sendMcpPost := func(acceptEncoding string) (int, http.Header, []byte) {
 		request, requestError := http.NewRequest(
 			http.MethodPost, connectorStandIn.URL+"/mcp", strings.NewReader(toolsListRequestBody))
 		require.NoError(t, requestError)
@@ -242,20 +242,20 @@ func TestTheAssembledConnectorServesJsonAndGzipOverTheWireWithinBudget(t *testin
 
 		response, doError := rawClient.Do(request)
 		require.NoError(t, doError)
-		t.Cleanup(func() { _ = response.Body.Close() })
-
-		return response
-	}
-
-	t.Run("gzipped JSON tools/list within the wire budget", func(t *testing.T) {
-		response := sendMcpPost("gzip")
+		defer func() { _ = response.Body.Close() }()
 		wireBytes, readError := io.ReadAll(response.Body)
 		require.NoError(t, readError)
 
-		assert.Equal(t, http.StatusOK, response.StatusCode)
-		assert.True(t, strings.HasPrefix(response.Header.Get("Content-Type"), "application/json"))
-		assert.Equal(t, "gzip", response.Header.Get("Content-Encoding"))
-		assert.Contains(t, response.Header.Values("Vary"), "Accept-Encoding")
+		return response.StatusCode, response.Header, wireBytes
+	}
+
+	t.Run("gzipped JSON tools/list within the wire budget", func(t *testing.T) {
+		status, header, wireBytes := sendMcpPost("gzip")
+
+		assert.Equal(t, http.StatusOK, status)
+		assert.True(t, strings.HasPrefix(header.Get("Content-Type"), "application/json"))
+		assert.Equal(t, "gzip", header.Get("Content-Encoding"))
+		assert.Contains(t, header.Values("Vary"), "Accept-Encoding")
 		assert.LessOrEqualf(t, len(wireBytes), maximumGzipToolsListBytes,
 			"gzipped tools/list wire size is %d bytes, over the limit of %d", len(wireBytes), maximumGzipToolsListBytes)
 
@@ -270,14 +270,12 @@ func TestTheAssembledConnectorServesJsonAndGzipOverTheWireWithinBudget(t *testin
 	})
 
 	t.Run("uncompressed fallback when client rejects gzip", func(t *testing.T) {
-		response := sendMcpPost("gzip;q=0")
-		wireBytes, readError := io.ReadAll(response.Body)
-		require.NoError(t, readError)
+		status, header, wireBytes := sendMcpPost("gzip;q=0")
 
-		assert.Equal(t, http.StatusOK, response.StatusCode)
-		assert.True(t, strings.HasPrefix(response.Header.Get("Content-Type"), "application/json"))
-		assert.Empty(t, response.Header.Get("Content-Encoding"))
-		assert.Contains(t, response.Header.Values("Vary"), "Accept-Encoding")
+		assert.Equal(t, http.StatusOK, status)
+		assert.True(t, strings.HasPrefix(header.Get("Content-Type"), "application/json"))
+		assert.Empty(t, header.Get("Content-Encoding"))
+		assert.Contains(t, header.Values("Vary"), "Accept-Encoding")
 		assert.True(t, json.Valid(wireBytes))
 		assert.LessOrEqualf(t, len(wireBytes), maximumRawToolsListBytes,
 			"raw tools/list wire size is %d bytes, over the limit of %d", len(wireBytes), maximumRawToolsListBytes)

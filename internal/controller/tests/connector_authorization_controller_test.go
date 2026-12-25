@@ -74,7 +74,7 @@ func jsonNumber(value int64) string {
 	return string(encoded)
 }
 
-func callConnector(t *testing.T, connectorUrl string, authorization string) *http.Response {
+func callConnector(t *testing.T, connectorUrl string, authorization string) (int, http.Header, string) {
 	t.Helper()
 
 	request, _ := http.NewRequest(http.MethodPost, connectorUrl+"/mcp", nil)
@@ -84,9 +84,11 @@ func callConnector(t *testing.T, connectorUrl string, authorization string) *htt
 
 	response, requestError := http.DefaultClient.Do(request)
 	require.NoError(t, requestError)
-	t.Cleanup(func() { _ = response.Body.Close() })
+	defer func() { _ = response.Body.Close() }()
+	body, readError := io.ReadAll(response.Body)
+	require.NoError(t, readError)
 
-	return response
+	return response.StatusCode, response.Header, string(body)
 }
 
 func TestACallWithoutAValidConnectorAuthorizationIsTurnedAwayAndPointedAtTheMetadata(t *testing.T) {
@@ -105,11 +107,11 @@ func TestACallWithoutAValidConnectorAuthorizationIsTurnedAwayAndPointedAtTheMeta
 		t.Run(testCase.name, func(t *testing.T) {
 			connectorStandIn, reachedUserId := guardedConnector(t, judging(testCase.judgement))
 
-			response := callConnector(t, connectorStandIn.URL, testCase.authorization)
+			status, header, _ := callConnector(t, connectorStandIn.URL, testCase.authorization)
 
-			assert.Equal(t, http.StatusUnauthorized, response.StatusCode)
+			assert.Equal(t, http.StatusUnauthorized, status)
 			assert.Equal(t, `Bearer resource_metadata="`+resourceMetadataUrl+`"`,
-				response.Header.Get("WWW-Authenticate"))
+				header.Get("WWW-Authenticate"))
 			assert.Empty(t, *reachedUserId)
 		})
 	}
@@ -128,9 +130,9 @@ func TestAValidConnectorAuthorizationReachesTheConnectorAsItsUser(t *testing.T) 
 		t.Run(testCase.name, func(t *testing.T) {
 			connectorStandIn, reachedUserId := guardedConnector(t, judging(liveJudgementFor(testCase.audience)))
 
-			response := callConnector(t, connectorStandIn.URL, "Bearer live")
+			status, _, _ := callConnector(t, connectorStandIn.URL, "Bearer live")
 
-			assert.Equal(t, http.StatusOK, response.StatusCode)
+			assert.Equal(t, http.StatusOK, status)
 			assert.Equal(t, "42", *reachedUserId)
 		})
 	}
@@ -156,14 +158,13 @@ func TestATradingServiceThatCannotBeReachedIsNotAnsweredAsARejectedAuthorization
 				testCase.answering(writer)
 			})
 
-			response := callConnector(t, connectorStandIn.URL, "Bearer live")
-			body, _ := io.ReadAll(response.Body)
+			status, header, body := callConnector(t, connectorStandIn.URL, "Bearer live")
 
-			assert.NotEqual(t, http.StatusUnauthorized, response.StatusCode)
-			assert.Empty(t, response.Header.Get("WWW-Authenticate"))
-			assert.Contains(t, string(body), "連不到交易服務")
+			assert.NotEqual(t, http.StatusUnauthorized, status)
+			assert.Empty(t, header.Get("WWW-Authenticate"))
+			assert.Contains(t, body, "連不到交易服務")
 			require.NotEmpty(t, tradingServiceHost.Load())
-			assert.NotContains(t, string(body), tradingServiceHost.Load().(string))
+			assert.NotContains(t, body, tradingServiceHost.Load().(string))
 		})
 	}
 }
@@ -209,13 +210,12 @@ func TestATimedOutIntrospectionIsNotAnsweredAsARejectedAuthorizationOrUnreachabl
 	connectorStandIn := httptest.NewServer(router)
 	t.Cleanup(connectorStandIn.Close)
 
-	response := callConnector(t, connectorStandIn.URL, "Bearer slow")
-	body, _ := io.ReadAll(response.Body)
+	status, header, body := callConnector(t, connectorStandIn.URL, "Bearer slow")
 
-	assert.NotEqual(t, http.StatusUnauthorized, response.StatusCode)
-	assert.Empty(t, response.Header.Get("WWW-Authenticate"))
-	assert.Contains(t, string(body), "等待交易服務回覆逾時")
-	assert.NotContains(t, string(body), "連不到交易服務")
+	assert.NotEqual(t, http.StatusUnauthorized, status)
+	assert.Empty(t, header.Get("WWW-Authenticate"))
+	assert.Contains(t, body, "等待交易服務回覆逾時")
+	assert.NotContains(t, body, "連不到交易服務")
 	require.NotEmpty(t, tradingServiceHost.Load())
-	assert.NotContains(t, string(body), tradingServiceHost.Load().(string))
+	assert.NotContains(t, body, tradingServiceHost.Load().(string))
 }
