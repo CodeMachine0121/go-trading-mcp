@@ -9,14 +9,14 @@
 
 ## 遷移狀態
 
-> **本檔描述的是目標結構，程式碼正在搬。** 還沒搬的只剩 `cmd/server/tool_catalog*.go`：在裡面修改時維持現有的放法與後綴，不要在舊資料夾裡先建立新結構。命名、寫法、測試斷言與
+> **每個 feature 的程式碼都搬完了。** 還沒搬的只剩能力宣告的測試，在 `cmd/server/tool_catalog*_test.go`。命名、寫法、測試斷言與
 > 重構規則**現在就適用**於所有新寫的程式碼。每搬完一個 feature，就從這段刪掉它。
 
 **怎麼判斷一段程式碼搬了沒：看路徑。** 在 `internal/<feature>/`（下面目錄結構列出的 feature）裡就是已搬；在舊的資料夾裡就是未搬。
 
 | 規則 | 未搬的資料夾 | 已搬的資料夾 |
 | :--- | :--- | :--- |
-| 能力的宣告 | `cmd/server/tool_catalog*.go` 的 `xxxApiTools` | feature 自己的 `delivery.go` |
+| 能力的宣告 | 沒有了，都搬走了 | feature 自己的 `delivery.go` |
 | 角色後綴 | 沒有了，都搬走了 | `UseCase`、`Handler` |
 | 介面 | 沒有了，都搬走了 | 消費它的 feature 的 `repository.go` |
 | mock | 沒有了，都搬走了 | gomock，同資料夾的 `repository_mock.go`（Phase 7 改 testify/mock） |
@@ -106,7 +106,7 @@ delivery.go 收到呼叫 → apitool 的 UseCase 檢查參數、組出請求 →
 
 ### 加或改一個能力
 
-1. 宣告在它的 feature（未搬時：對應的 `cmd/server/tool_catalog*.go`）。**名稱在整個外掛裡只能出現一次**，重複時外掛不會啟動。
+1. 宣告在它的 feature 的 `delivery.go`。**名稱在整個外掛裡只能出現一次**，重複時外掛不會啟動。
 2. 說明只寫「做什麼、什麼時候用」。回答怎麼讀寫在 `readingHint`，不放進說明：說明在每一次對話都要付費。長度上限由測試守著。
 3. 回答會隨資料變長時，要精簡並附上總數。沒有被精簡的部分照交易服務的原文轉交。
 4. 更新 golden（做法見 [../testing/go-package-by-feature.md](../testing/go-package-by-feature.md)），並在 commit 說明助理看到的有什麼不同。

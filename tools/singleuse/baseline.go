@@ -4,7 +4,6 @@ package main
 // code moves, so the list may only get shorter: the check fails on an entry that is no longer needed, and a test holds
 // the number. The waves are those of the refactoring plan.
 var baselineExceptions = []exceptionVo{
-	{function: "cmd/server.apiToolCatalog", reason: "wave 3c leaves registerFeatures as the only wiring"},
 	{function: "cmd/server.buildHttpHandler", reason: "wave 3c leaves registerFeatures as the only wiring"},
 	{function: "cmd/server.buildHttpServer", reason: "wave 3c leaves registerFeatures as the only wiring"},
 	{function: "cmd/server.buildMcpServer", reason: "wave 3c leaves registerFeatures as the only wiring"},

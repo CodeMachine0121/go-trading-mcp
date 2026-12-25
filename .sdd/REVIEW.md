@@ -67,7 +67,7 @@ be covered by CODEOWNERS (or the platform's equivalent).
 - `internal/infrastructure/tradingservice/live_answer.go`
 - `internal/infrastructure/tradingservice/trading_service_proxy.go`
 - `cmd/server/config.go`
-- `cmd/server/tool_catalog_binance_trading_key.go`
+- `internal/binancetradingkey/**`
 - `.env.example`
 - `.github/workflows/**`
 - `Dockerfile`
@@ -89,7 +89,7 @@ Used by `/pr-prep`. Counted on changed lines outside Ignore paths.
 | Level | Rule |
 |---|---|
 | High | Touches a Sensitive path, **or** more than 800 changed lines |
-| Medium | Changes an interface a feature declares (`internal/*/repository.go`), MCP tool catalog schema (`internal/*/delivery.go`, `cmd/server/tool_catalog*.go`), `go.mod`, or configuration, **or** more than 300 changed lines |
+| Medium | Changes an interface a feature declares (`internal/*/repository.go`), MCP tool catalog schema (`internal/*/delivery.go`), `go.mod`, or configuration, **or** more than 300 changed lines |
 | Low | Everything else |
 
 ---

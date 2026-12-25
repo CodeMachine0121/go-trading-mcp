@@ -8,6 +8,7 @@ import (
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/backtest"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/binancetradingkey"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/chartdrawing"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/contractkcandle"
@@ -97,6 +98,21 @@ const connectorInstructions = "這個外掛讓你代使用者操作交易服務�
 	"\n" +
 	"**畫線**：只能動助手畫的，使用者手畫的動不了。"
 
+// buildMcpServer offers every feature, one statement each. A new tool is an entry in the table of its feature, and a new
+// feature is one statement here: no handler, no branch, because every tool takes the same way through the connector.
+//
+// **One thing the trading service offers is deliberately not here: its own chat assistant.** Relaying it would let one
+// AI spend another AI's budget, with a token bill attached and nobody between them deciding it was worth it. The person
+// can still use that assistant directly; what is removed is a model's ability to reach for it unprompted.
+//
+// Two rules hold for every tool. First, the description is written for the assistant and paid for in every conversation,
+// so it says only what neither a refusal nor the answer will say; how to read an answer travels with it as a
+// readingHint. Where each kind of explanation goes is in the README. Second, nothing repeats a rule the trading service
+// enforces: the descriptions explain, they do not validate.
+//
+// The two longer waits, WaitTierLong and WaitTierBacktest, are deliberately longer than the trading service's own
+// limits. It then answers or refuses first, rather than this connector cutting the request off and having it read as an
+// outage worth another try.
 func buildMcpServer(
 	applicationConfig ApplicationConfig,
 	router *http.ServeMux,
@@ -115,7 +131,6 @@ func buildMcpServer(
 		Backtest:   applicationConfig.TradingServiceReplayTimeout,
 		LiveUpdate: applicationConfig.LiveUpdateWaitLimit,
 	}))
-	toolHandler.Register(server, apiToolCatalog()...)
 	health.Register(server, router, health.Deps{ToolHandler: toolHandler})
 	user.Register(server, user.Deps{ToolHandler: toolHandler})
 	kcandle.Register(server, kcandle.Deps{ToolHandler: toolHandler})
@@ -137,6 +152,7 @@ func buildMcpServer(
 	symbolscreening.Register(server, symbolscreening.Deps{ToolHandler: toolHandler})
 	tradejournal.Register(server, tradejournal.Deps{ToolHandler: toolHandler})
 	telegramdelivery.Register(server, telegramdelivery.Deps{ToolHandler: toolHandler})
+	binancetradingkey.Register(server, binancetradingkey.Deps{ToolHandler: toolHandler})
 
 	return server
 }
