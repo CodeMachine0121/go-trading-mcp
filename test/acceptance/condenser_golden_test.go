@@ -76,6 +76,7 @@ func TestCondenserGolden(t *testing.T) {
 		{name: "sweep: three axes", tool: backtestRun, folder: edgeFolder, answer: "sweep_three_axes.json", isUntouched: true},
 		{name: "sweep: a figure only some cells have", tool: backtestRun, folder: edgeFolder, answer: "sweep_uneven_figures.json"},
 		{name: "sweep: an object and a list in a summary", tool: backtestRun, folder: edgeFolder, answer: "sweep_nested_summary.json"},
+		{name: "sweep: signs of HTML in the name of a figure", tool: backtestRun, folder: edgeFolder, answer: "sweep_html_in_figure_name.json"},
 
 		{name: "walk-forward: several windows", tool: backtestRun, folder: recordedFolder, answer: "walk_forward.json"},
 		{name: "walk-forward: nothing to choose", tool: backtestRun, folder: edgeFolder, answer: "walk_forward_nothing_to_choose.json"},
@@ -87,6 +88,7 @@ func TestCondenserGolden(t *testing.T) {
 		{name: "contract candles", tool: contractSeries, folder: recordedFolder, answer: "contract_k_candle_series.json"},
 		{name: "candles: 200 are kept", tool: spotSeries, folder: edgeFolder, answer: "k_candle_series_200.json", isUntouched: true},
 		{name: "candles: 201 are cut", tool: spotSeries, folder: edgeFolder, answer: "k_candle_series_201.json"},
+		{name: "candles: signs of HTML in a symbol", tool: spotSeries, folder: edgeFolder, answer: "k_candle_series_html_in_symbol.json"},
 		{name: "candles: none in the answer", tool: contractSeries, folder: edgeFolder, answer: "k_candle_series_without_candles.json", isUntouched: true},
 
 		{name: "scripts: own and adopted", tool: strategyScripts, folder: recordedFolder, answer: "strategy_scripts.json"},
@@ -96,10 +98,12 @@ func TestCondenserGolden(t *testing.T) {
 		{name: "bot runs: more than 50 of two symbols", tool: strategyBotRuns, folder: recordedFolder, answer: "strategy_bot_runs.json"},
 		{name: "bot runs: 50 are kept", tool: strategyBotRuns, folder: edgeFolder, answer: "strategy_bot_runs_50.json", isUntouched: true},
 		{name: "bot runs: 51 are cut", tool: strategyBotRuns, folder: edgeFolder, answer: "strategy_bot_runs_51.json"},
+		{name: "bot runs: signs of HTML in a reason", tool: strategyBotRuns, folder: edgeFolder, answer: "strategy_bot_runs_html_in_reason.json"},
 
 		{name: "drawings: a long brush beside a line", tool: chartDrawings, folder: recordedFolder, answer: "chart_drawings.json"},
 		{name: "drawings: 20 anchors are kept", tool: chartDrawings, folder: edgeFolder, answer: "chart_drawings_20_anchors.json", isUntouched: true},
 		{name: "drawings: 21 anchors are sampled", tool: chartDrawings, folder: edgeFolder, answer: "chart_drawings_21_anchors.json"},
+		{name: "drawings: signs of HTML in a text", tool: chartDrawings, folder: edgeFolder, answer: "chart_drawings_html_in_text.json"},
 
 		{name: "bot: gets a hint", tool: strategyBot, folder: recordedFolder, answer: "strategy_bot.json"},
 		{name: "bot: gets its hint while running", tool: strategyBot, folder: edgeFolder, answer: "strategy_bot_running.json"},
