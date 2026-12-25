@@ -8,6 +8,7 @@ import (
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/health"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/memory"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/httpgzip"
@@ -28,7 +29,8 @@ func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
 		applicationConfig.TradingServicePublicUrl,
 	)
 
-	server := buildMcpServer(applicationConfig, tradingServiceProxy)
+	router := http.NewServeMux()
+	server := buildMcpServer(applicationConfig, router, tradingServiceProxy)
 	// Stateless: every call carries its own bearer, so any replica can answer any call.
 	// JSONResponse: single-shot MCP calls return application/json so HTTP compression
 	// applies cleanly without SSE framing overhead.
@@ -42,16 +44,11 @@ func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
 			PropagateRequestCancellation: true,
 		})
 
-	router := http.NewServeMux()
 	router.Handle(applicationConfig.McpPath,
 		connectorAuthorizationHandler.Guard(httpgzip.CompressGzip(mcpHandler)))
 	connectorauthorization.Register(router, connectorauthorization.Deps{
 		Handler:       connectorAuthorizationHandler,
 		MetadataPaths: []string{resourceMetadataPath, resourceMetadataPath + applicationConfig.McpPath},
-	})
-	router.HandleFunc("/health", func(writer http.ResponseWriter, _ *http.Request) {
-		writer.Header().Set("Content-Type", "application/json")
-		_, _ = writer.Write([]byte(`{"status":"Healthy"}`))
 	})
 
 	return router
@@ -87,6 +84,7 @@ const connectorInstructions = "這個外掛讓你代使用者操作交易服務�
 
 func buildMcpServer(
 	applicationConfig ApplicationConfig,
+	router *http.ServeMux,
 	toolRequestProxy apitool.IToolRequestProxy,
 ) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{
@@ -103,6 +101,7 @@ func buildMcpServer(
 		LiveUpdate: applicationConfig.LiveUpdateWaitLimit,
 	}))
 	toolHandler.Register(server, apiToolCatalog()...)
+	health.Register(server, router, health.Deps{ToolHandler: toolHandler})
 
 	return server
 }

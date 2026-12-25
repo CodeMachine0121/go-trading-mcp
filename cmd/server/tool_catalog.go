@@ -110,7 +110,6 @@ var backtestParameters = []apitool.ToolParameterVo{
 // connector cutting the ask off and having it read as a retryable outage.
 func apiToolCatalog() []apitool.ApiToolVo {
 	return slices.Concat(
-		systemApiTools,
 		accountApiTools,
 		kCandleApiTools,
 		tradingSymbolApiTools,
@@ -129,15 +128,6 @@ func apiToolCatalog() []apitool.ApiToolVo {
 		symbolScreeningApiTools,
 		chartDrawingApiTools,
 	)
-}
-
-var systemApiTools = []apitool.ApiToolVo{
-	{
-		Name:        "trading_health",
-		Description: "確認交易服務活著。它只檢查行程還在，不檢查任何業務功能。",
-		Verb:        apitool.RequestVerbRead,
-		Path:        "/health",
-	},
 }
 
 var accountApiTools = []apitool.ApiToolVo{

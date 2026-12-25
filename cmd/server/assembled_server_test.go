@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -43,7 +44,7 @@ var sharedAssembledServer = sync.OnceValues(func() (*assembledServer, error) {
 		LiveUpdateWaitLimit:              10 * time.Second,
 		TradingServiceLongRequestTimeout: 210 * time.Second,
 		TradingServiceReplayTimeout:      300 * time.Second,
-	}, toolRequestProxy)
+	}, http.NewServeMux(), toolRequestProxy)
 
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()
 	if _, err := server.Connect(context.Background(), serverTransport, nil); err != nil {
