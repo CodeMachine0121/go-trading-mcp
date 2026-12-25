@@ -267,11 +267,16 @@ func (apiToolDomain ApiToolDomain) BuildRequest(
 // firstMissingRequiredName finds the one box to complain about. One rather than all,
 // because the assistant fixes them one at a time anyway and a list reads as a bigger
 // problem than it is.
+//
+// A null or an empty text in the address counts as missing too: it would name something
+// else, DELETE /strategy-scripts/ instead of one script. Anywhere else, what an empty
+// value means is for the trading service to say.
 func (apiToolDomain ApiToolDomain) firstMissingRequiredName(
 	arguments ToolArgumentsDomain,
 ) (string, bool) {
 	for _, parameter := range apiToolDomain.parameters {
-		if parameter.IsRequired && !arguments.Has(parameter.Name) {
+		isEmptyInPath := parameter.Location == vo.ToolParameterInPath && arguments.PlainTextAt(parameter.Name) == ""
+		if parameter.IsRequired && (!arguments.Has(parameter.Name) || isEmptyInPath) {
 			return parameter.Name, true
 		}
 	}

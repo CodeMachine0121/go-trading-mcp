@@ -203,6 +203,35 @@ func TestEveryAbilityTellsTheAssistantWhatItIsForAndWhatEachBoxMeans(t *testing.
 	}
 }
 
+func TestEveryAbilityRefusesAnEmptyValueInItsAddress(t *testing.T) {
+	const marker = "in-the-address"
+	checkedParameterCount := 0
+	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
+		parameters := apiTool.ToDefinitionDto().Parameters
+		for _, parameter := range parameters {
+			filledIn := map[string]json.RawMessage{}
+			for _, other := range parameters {
+				filledIn[other.Name] = json.RawMessage(`1`)
+			}
+			filledIn[parameter.Name] = json.RawMessage(`"` + marker + `"`)
+			request, buildError := apiTool.BuildRequest(domains.NewToolArgumentsDomain(filledIn))
+			require.NoError(t, buildError)
+			if !strings.Contains(request.Path, marker) {
+				continue
+			}
+
+			checkedParameterCount++
+			for _, empty := range []string{`null`, `""`} {
+				filledIn[parameter.Name] = json.RawMessage(empty)
+				_, buildError = apiTool.BuildRequest(domains.NewToolArgumentsDomain(filledIn))
+				assert.EqualError(t, buildError, "必填欄位沒有填："+parameter.Name, "%s with %s", apiTool.Name(), empty)
+			}
+		}
+	}
+
+	assert.NotZero(t, checkedParameterCount)
+}
+
 func TestOnlyWatchingAnAbilityStaysOnTheLine(t *testing.T) {
 	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
 		request, buildError := apiTool.BuildRequest(noFilledInBoxes())

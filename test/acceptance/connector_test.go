@@ -75,6 +75,19 @@ func TestConnector_PassesOnWhatWentWrong(t *testing.T) {
 	}
 }
 
+func TestConnector_RefusesAnEmptyPathValueWithoutAskingTheTradingService(t *testing.T) {
+	backend := startBackendStandIn(t, answerWith(http.StatusOK, []byte(`{}`)))
+	connector := startConnector(t, backend.URL)
+	for _, arguments := range []string{`{"id":null}`, `{"id":""}`, `{}`} {
+		t.Run(arguments, func(t *testing.T) {
+			reply := connector.CallTool(t, "trading_delete_strategy_script", json.RawMessage(arguments))
+
+			assert.Equal(t, toolReply{Text: "必填欄位沒有填：id", IsError: true}, reply)
+			assert.Empty(t, backend.Received())
+		})
+	}
+}
+
 func TestConnector_GivesUpOnASlowTradingServiceWithoutAskingTwice(t *testing.T) {
 	backend := startBackendStandIn(t, func(_ http.ResponseWriter, request *http.Request) { <-request.Context().Done() })
 

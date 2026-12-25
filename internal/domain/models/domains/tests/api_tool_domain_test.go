@@ -98,6 +98,43 @@ func TestBuildRequestNamesTheRequiredBoxThatWasLeftEmpty(t *testing.T) {
 	assert.Contains(t, buildError.Error(), "lookbackDays")
 }
 
+func TestBuildRequestRefusesARequiredPathValueThatWouldLeaveTheAddressUnfinished(t *testing.T) {
+	apiTool := domains.NewApiToolDomain(
+		"trading_update_strategy_script", "改策略腳本", vo.RequestVerbReplace, "/strategy-scripts/{id}",
+		vo.NewToolParameterVo("id", vo.ToolParameterKindString, "識別碼", true, vo.ToolParameterInPath),
+		vo.NewToolParameterVo("name", vo.ToolParameterKindString, "名稱", true, vo.ToolParameterInBody),
+	)
+	tests := []struct {
+		name     string
+		filledIn map[string]any
+		wantPath string
+		wantBody string
+		wantErr  string
+	}{
+		{name: "Failure: a null path value", filledIn: map[string]any{"id": nil, "name": "a"}, wantErr: "必填欄位沒有填：id"},
+		{name: "Failure: an empty path value", filledIn: map[string]any{"id": "", "name": "a"}, wantErr: "必填欄位沒有填：id"},
+		{name: "Success: zero is a value", filledIn: map[string]any{"id": 0, "name": "a"},
+			wantPath: "/strategy-scripts/0", wantBody: `{"name":"a"}`},
+		{name: "Success: an empty value in the contents is for the trading service to judge", filledIn: map[string]any{"id": 7, "name": ""},
+			wantPath: "/strategy-scripts/7", wantBody: `{"name":""}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			request, buildError := apiTool.BuildRequest(argumentsOf(t, tt.filledIn))
+
+			if tt.wantErr != "" {
+				require.ErrorIs(t, buildError, domains.ErrRequiredArgumentMissing)
+				assert.Equal(t, tt.wantErr, buildError.Error())
+				return
+			}
+			require.NoError(t, buildError)
+			assert.Equal(t, tt.wantPath, request.Path)
+			assert.Equal(t, tt.wantBody, string(request.Body))
+		})
+	}
+}
+
 func TestBuildRequestWritesNumbersAndTextIntoTheAddressTheSameWayTheyRead(t *testing.T) {
 	apiTool := domains.NewApiToolDomain(
 		"trading_get_strategy_script", "讀策略腳本", vo.RequestVerbRead, "/strategy-scripts/{id}",
