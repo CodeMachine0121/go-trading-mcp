@@ -103,7 +103,6 @@ func buildMcpServer(
 		LiveUpdate: applicationConfig.LiveUpdateWaitLimit,
 	}))
 	declaredTools, builtTools := apiToolCatalog(
-		applicationConfig.TradingServiceLongRequestTimeout,
 		applicationConfig.TradingServiceReplayTimeout)
 	toolHandler.Register(server, declaredTools...)
 	toolHandler.RegisterBuilt(server, builtTools...)

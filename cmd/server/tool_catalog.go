@@ -147,7 +147,6 @@ func backtestParameters() []apitool.ToolParameterVo {
 // limits, so the trading service answers or refuses first rather than this connector
 // cutting the ask off and having it read as a retryable outage.
 func apiToolCatalog(
-	longRequestWaitLimit time.Duration,
 	replayWaitLimit time.Duration,
 ) (declared []apitool.ApiToolVo, built []apitool.ApiToolDomain) {
 	declared = slices.Concat(
@@ -159,6 +158,9 @@ func apiToolCatalog(
 		contractApiTools,
 		chartDrawingApiTools,
 		symbolScreeningApiTools,
+		strategyBotApiTools,
+		telegramDeliveryApiTools,
+		binanceTradingKeyApiTools,
 	)
 	built = slices.Concat(
 		strategyScriptApiTools(),
@@ -166,9 +168,6 @@ func apiToolCatalog(
 		backtestApiTools(),
 		contractBacktestApiTools(),
 		backtestRunApiTools(replayWaitLimit),
-		strategyBotApiTools(longRequestWaitLimit),
-		telegramDeliveryApiTools(),
-		binanceTradingKeyApiTools(),
 		tradeJournalApiTools(replayWaitLimit),
 		spotTradeJournalApiTools(replayWaitLimit),
 	)
