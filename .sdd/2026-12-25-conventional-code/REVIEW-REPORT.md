@@ -522,7 +522,7 @@ number in testify.** The translation, applied to every expectation:
 | no count, or `Times(1)` | `Once()` | a second call fails; a missing one fails at the end, because `NewMock…(t)` asserts the expectations |
 | `Times(n)` | `Times(n)` | the same |
 | `InOrder` | `mock.InOrder` | the one pair whose order matters |
-| `AnyTimes` | `Maybe()` | only in `apitooltest`, where a test may make no call |
+| `AnyTimes` | `Maybe()` | only in `apitooltest`, where a test may make no call. Two more were in `connectorauthorization/delivery_test.go`, on the memory; they have exact counts since the final fix round |
 | no expectation | no expectation | an unexpected call fails the test |
 | a token or value as argument | the same value | only `gomock.Any()` became `mock.Anything` |
 

@@ -14,7 +14,13 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
-const jamesAccessToken = "james-token"
+const (
+	jamesAccessToken = "james-token"
+
+	// lookupsPerInspection is how often the memory is asked for one verdict it does not have: by the caller, and again
+	// when the inspection begins.
+	lookupsPerInspection = 2
+)
 
 var firstCallAt = time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
 
@@ -45,11 +51,12 @@ func newGatekeeper(t *testing.T) *gatekeeper {
 	}
 }
 
-// remembersNoVerdict lets the memory be asked as often as it is; it never knows the authorization.
-func (g *gatekeeper) remembersNoVerdict() {
+// remembersNoVerdict fails the test unless the memory is asked exactly this often; it never knows the authorization.
+func (g *gatekeeper) remembersNoVerdict(lookups int) {
 	g.rememberedVerdicts.EXPECT().
 		Find(jamesAccessToken, mock.Anything).
-		Return(ConnectorAuthorizationDomain{}, false)
+		Return(ConnectorAuthorizationDomain{}, false).
+		Times(lookups)
 }
 
 // expectsToRemember fails the test unless the verdict is remembered exactly once, as of this moment.
@@ -59,9 +66,12 @@ func (g *gatekeeper) expectsToRemember(inspection ConnectorAuthorizationInspecti
 		Once()
 }
 
+// verify gives up after callTimeLimit: a mock that refuses a call ends the inspection without a verdict.
 func (g *gatekeeper) verify() error {
-	_, err := g.connectorAuthorization.VerifyConnectorAuthorization(
-		context.Background(), jamesAccessToken)
+	ctx, stopWaiting := context.WithTimeout(context.Background(), callTimeLimit)
+	defer stopWaiting()
+
+	_, err := g.connectorAuthorization.VerifyConnectorAuthorization(ctx, jamesAccessToken)
 
 	return err
 }
@@ -92,7 +102,7 @@ func TestConnectorAuthorizationUseCase_AConnectorAuthorizationIsLetInOnlyWhenThe
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			gatekeeper := newGatekeeper(t)
-			gatekeeper.remembersNoVerdict()
+			gatekeeper.remembersNoVerdict(lookupsPerInspection)
 			gatekeeper.expectsToRemember(testCase.inspection, firstCallAt)
 			gatekeeper.tradingService.EXPECT().
 				Inspect(mock.Anything, jamesAccessToken).
@@ -111,14 +121,16 @@ func TestConnectorAuthorizationUseCase_AConnectorAuthorizationIsLetInOnlyWhenThe
 
 func TestConnectorAuthorizationUseCase_ALetInAuthorizationSaysWhoseItIs(t *testing.T) {
 	gatekeeper := newGatekeeper(t)
-	gatekeeper.remembersNoVerdict()
+	gatekeeper.remembersNoVerdict(lookupsPerInspection)
 	gatekeeper.expectsToRemember(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), firstCallAt)
 	gatekeeper.tradingService.EXPECT().
 		Inspect(mock.Anything, jamesAccessToken).
 		Return(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), nil).Once()
 
-	authorizationDto, err := gatekeeper.connectorAuthorization.VerifyConnectorAuthorization(
-		context.Background(), jamesAccessToken)
+	ctx, stopWaiting := context.WithTimeout(t.Context(), callTimeLimit)
+	defer stopWaiting()
+
+	authorizationDto, err := gatekeeper.connectorAuthorization.VerifyConnectorAuthorization(ctx, jamesAccessToken)
 
 	require.NoError(t, err)
 	assert.Equal(t, "42", authorizationDto.Subject)
@@ -127,7 +139,7 @@ func TestConnectorAuthorizationUseCase_ALetInAuthorizationSaysWhoseItIs(t *testi
 
 func TestConnectorAuthorizationUseCase_ATradingServiceThatCannotBeReachedIsNotToldAsARejectedAuthorization(t *testing.T) {
 	gatekeeper := newGatekeeper(t)
-	gatekeeper.remembersNoVerdict()
+	gatekeeper.remembersNoVerdict(lookupsPerInspection)
 	gatekeeper.tradingService.EXPECT().
 		Inspect(mock.Anything, jamesAccessToken).
 		Return(ConnectorAuthorizationInspectionVo{}, domainerror.ErrTradingServiceUnreachable).Once()
@@ -191,7 +203,7 @@ func TestConnectorAuthorizationUseCase_NotBeingAbleToAskIsNeverRemembered(t *tes
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			gatekeeper := newGatekeeper(t)
-			gatekeeper.remembersNoVerdict()
+			gatekeeper.remembersNoVerdict(2 * lookupsPerInspection)
 			// Only the answer that came the second time.
 			gatekeeper.expectsToRemember(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), firstCallAt.Add(time.Second))
 			mock.InOrder(
@@ -215,7 +227,8 @@ func TestConnectorAuthorizationUseCase_ConcurrentCacheMissesCoalesceIntoASingleI
 		const callers = 16
 
 		gatekeeper := newGatekeeper(t)
-		gatekeeper.remembersNoVerdict()
+		// Every caller looks, and so does the one inspection.
+		gatekeeper.remembersNoVerdict(callers + 1)
 		gatekeeper.expectsToRemember(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), firstCallAt)
 		inspectionStarted := make(chan struct{})
 		releaseInspection := make(chan struct{})
@@ -258,7 +271,8 @@ func TestConnectorAuthorizationUseCase_ConcurrentCacheMissesCoalesceIntoASingleI
 func TestConnectorAuthorizationUseCase_OneCanceledCallerDoesNotAbortSiblingCallersSharingIntrospection(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		gatekeeper := newGatekeeper(t)
-		gatekeeper.remembersNoVerdict()
+		// Both callers look, and so does the one inspection.
+		gatekeeper.remembersNoVerdict(3)
 		gatekeeper.expectsToRemember(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), firstCallAt)
 		inspectionStarted := make(chan struct{})
 		releaseInspection := make(chan struct{})
