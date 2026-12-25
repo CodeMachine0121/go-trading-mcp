@@ -1,4 +1,4 @@
-package controller_test
+package connectorauthorization_test
 
 import (
 	"encoding/json"
@@ -13,9 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/controller"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/service"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/clock"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/persistence"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
@@ -33,8 +31,8 @@ func guardedConnector(t *testing.T, introspectionAnswers http.HandlerFunc) (*htt
 	tradingServiceStandIn := httptest.NewServer(introspectionAnswers)
 	t.Cleanup(tradingServiceStandIn.Close)
 
-	connectorAuthorizationController := controller.NewConnectorAuthorizationController(
-		application.NewConnectorAuthorizationApplication(service.NewConnectorAuthorizationService(
+	connectorAuthorizationController := connectorauthorization.NewConnectorAuthorizationController(
+		connectorauthorization.NewConnectorAuthorizationApplication(connectorauthorization.NewConnectorAuthorizationService(
 			tradingservice.NewTradingServiceProxy(tradingServiceStandIn.URL, 5*time.Second),
 			persistence.NewConnectorAuthorizationVerdictRepository(),
 			clock.NewClock(),
@@ -193,8 +191,8 @@ func TestATimedOutIntrospectionIsNotAnsweredAsARejectedAuthorizationOrUnreachabl
 	}))
 	t.Cleanup(tradingServiceStandIn.Close)
 
-	connectorAuthorizationController := controller.NewConnectorAuthorizationController(
-		application.NewConnectorAuthorizationApplication(service.NewConnectorAuthorizationService(
+	connectorAuthorizationController := connectorauthorization.NewConnectorAuthorizationController(
+		connectorauthorization.NewConnectorAuthorizationApplication(connectorauthorization.NewConnectorAuthorizationService(
 			tradingservice.NewTradingServiceProxy(tradingServiceStandIn.URL, 80*time.Millisecond),
 			persistence.NewConnectorAuthorizationVerdictRepository(),
 			clock.NewClock(),

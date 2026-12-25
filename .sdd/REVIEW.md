@@ -7,9 +7,9 @@ false alarm.
 
 **Last updated:** 2026-12-25
 
-> The code will move from layers to one folder per feature (`.claude/rules/architecture/go-package-by-feature.md`,
-> 「遷移狀態」). Nothing has moved yet, so the paths below are today's. The pull request that moves the code also updates
-> them: a path left behind silently lowers the risk of a security change.
+> The code is moving from layers to one folder per feature (`.claude/rules/architecture/go-package-by-feature.md`,
+> 「遷移狀態」). The paths below are today's. The commit that moves a file also updates them: a path left behind silently
+> lowers the risk of a security change.
 
 ---
 
@@ -44,6 +44,7 @@ Never raised, at any grade. Usually what linters and formatters already enforce.
 Excluded from the reviewed diff and from the size count in `/pr-prep`.
 
 - `internal/domain/interface/mocks/**`
+- `internal/*/repository_mock.go`
 - `go.sum`
 - `.sdd/**`
 
@@ -60,12 +61,8 @@ Left out of the **size count only**; reviewers still read its diff:
 Any change under these paths makes the pull request `High` risk in `/pr-prep` and should
 be covered by CODEOWNERS (or the platform's equivalent).
 
-- `internal/controller/connector_authorization_controller.go`
+- `internal/connectorauthorization/**`
 - `internal/controller/mcp_caller.go`
-- `internal/application/connector_authorization_application.go`
-- `internal/domain/service/connector_authorization_service.go`
-- `internal/domain/service/verdict_inspections.go`
-- `internal/domain/models/domains/connector_authorization_domain.go`
 - `internal/infrastructure/persistence/connector_authorization_verdict_repository.go`
 - `internal/infrastructure/tradingservice/connector_authorization_inspection_wire.go`
 - `internal/infrastructure/tradingservice/live_answer.go`

@@ -8,15 +8,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/persistence"
 )
 
 var savedAt = time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
 
-func aLiveVerdict() domains.ConnectorAuthorizationDomain {
-	return domains.NewConnectorAuthorizationDomain(vo.ConnectorAuthorizationInspectionVo{
+func aLiveVerdict() connectorauthorization.ConnectorAuthorizationDomain {
+	return connectorauthorization.NewConnectorAuthorizationDomain(connectorauthorization.ConnectorAuthorizationInspectionVo{
 		IsActive: true, Subject: "42", ExpiresAt: savedAt.Add(15 * time.Minute)})
 }
 
@@ -97,7 +96,7 @@ func TestRanOutJudgementsStayUnfoundWhetherOrNotManyAreRemembered(t *testing.T) 
 
 func TestInvalidTokenFloodIsBoundedAndNeverEvictsActiveVerdicts(t *testing.T) {
 	repository := persistence.NewConnectorAuthorizationVerdictRepository()
-	inactiveVerdict := domains.NewConnectorAuthorizationDomain(vo.ConnectorAuthorizationInspectionVo{IsActive: false})
+	inactiveVerdict := connectorauthorization.NewConnectorAuthorizationDomain(connectorauthorization.ConnectorAuthorizationInspectionVo{IsActive: false})
 
 	const activeCount = 50
 	for index := range activeCount {
@@ -129,7 +128,7 @@ func TestInvalidTokenFloodIsBoundedAndNeverEvictsActiveVerdicts(t *testing.T) {
 
 func TestReplacingAVerdictAcrossBucketsDoesNotLeaveAStaleCopyBehind(t *testing.T) {
 	repository := persistence.NewConnectorAuthorizationVerdictRepository()
-	inactiveVerdict := domains.NewConnectorAuthorizationDomain(vo.ConnectorAuthorizationInspectionVo{IsActive: false})
+	inactiveVerdict := connectorauthorization.NewConnectorAuthorizationDomain(connectorauthorization.ConnectorAuthorizationInspectionVo{IsActive: false})
 
 	repository.Save("token-x", aLiveVerdict(), savedAt)
 	repository.Save("token-x", inactiveVerdict, savedAt.Add(time.Second))
@@ -141,7 +140,7 @@ func TestReplacingAVerdictAcrossBucketsDoesNotLeaveAStaleCopyBehind(t *testing.T
 
 func TestConcurrentFindAndSaveAreRaceFree(t *testing.T) {
 	repository := persistence.NewConnectorAuthorizationVerdictRepository()
-	inactiveVerdict := domains.NewConnectorAuthorizationDomain(vo.ConnectorAuthorizationInspectionVo{IsActive: false})
+	inactiveVerdict := connectorauthorization.NewConnectorAuthorizationDomain(connectorauthorization.ConnectorAuthorizationInspectionVo{IsActive: false})
 
 	var group sync.WaitGroup
 	for worker := range 12 {

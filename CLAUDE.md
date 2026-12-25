@@ -9,7 +9,7 @@
 - 每個 feature 的規格與設計：`.sdd/{yyyy-MM-dd}-{feature-slug}/`
 - 審查政策與敏感路徑：[.sdd/REVIEW.md](.sdd/REVIEW.md)
 
-> **程式碼正要從分層搬到 Package-by-Feature，目前一個 feature 都還沒搬。** 規則寫的是目標。動手前先看架構檔的
+> **程式碼正在從分層搬到 Package-by-Feature，引擎先搬，其他 feature 還沒搬。** 規則寫的是目標。動手前先看架構檔的
 > [「遷移狀態」](.claude/rules/architecture/go-package-by-feature.md#遷移狀態)：檔案在舊的資料夾裡，就照那一節的「未搬」欄放檔案、取後綴、寫測試。
 
 ## 動工前必讀

@@ -13,6 +13,7 @@ import (
 	context "context"
 	reflect "reflect"
 
+	connectorauthorization "github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	vo "github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -42,10 +43,10 @@ func (m *MockITradingServiceProxy) EXPECT() *MockITradingServiceProxyMockRecorde
 }
 
 // InspectConnectorAuthorization mocks base method.
-func (m *MockITradingServiceProxy) InspectConnectorAuthorization(ctx context.Context, accessToken string) (vo.ConnectorAuthorizationInspectionVo, error) {
+func (m *MockITradingServiceProxy) InspectConnectorAuthorization(ctx context.Context, accessToken string) (connectorauthorization.ConnectorAuthorizationInspectionVo, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "InspectConnectorAuthorization", ctx, accessToken)
-	ret0, _ := ret[0].(vo.ConnectorAuthorizationInspectionVo)
+	ret0, _ := ret[0].(connectorauthorization.ConnectorAuthorizationInspectionVo)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

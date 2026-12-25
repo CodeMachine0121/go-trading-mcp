@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 )
 
 const (
@@ -16,7 +16,7 @@ const (
 
 type rememberedVerdict struct {
 	fingerprint     [sha256.Size]byte
-	verdict         domains.ConnectorAuthorizationDomain
+	verdict         connectorauthorization.ConnectorAuthorizationDomain
 	rememberedUntil time.Time
 }
 
@@ -37,15 +37,15 @@ func newVerdictBucket(capacity int) verdictBucket {
 func (verdictBucket *verdictBucket) find(
 	fingerprint [sha256.Size]byte,
 	now time.Time,
-) (domains.ConnectorAuthorizationDomain, bool) {
+) (connectorauthorization.ConnectorAuthorizationDomain, bool) {
 	element, isRemembered := verdictBucket.entries[fingerprint]
 	if !isRemembered {
-		return domains.ConnectorAuthorizationDomain{}, false
+		return connectorauthorization.ConnectorAuthorizationDomain{}, false
 	}
 
 	remembered := element.Value.(rememberedVerdict)
 	if !now.Before(remembered.rememberedUntil) {
-		return domains.ConnectorAuthorizationDomain{}, false
+		return connectorauthorization.ConnectorAuthorizationDomain{}, false
 	}
 
 	return remembered.verdict, true
@@ -93,7 +93,7 @@ func NewConnectorAuthorizationVerdictRepository() *ConnectorAuthorizationVerdict
 func (connectorAuthorizationVerdictRepository *ConnectorAuthorizationVerdictRepository) Find(
 	accessToken string,
 	now time.Time,
-) (domains.ConnectorAuthorizationDomain, bool) {
+) (connectorauthorization.ConnectorAuthorizationDomain, bool) {
 	fingerprint := sha256.Sum256([]byte(accessToken))
 
 	connectorAuthorizationVerdictRepository.guard.RLock()
@@ -108,7 +108,7 @@ func (connectorAuthorizationVerdictRepository *ConnectorAuthorizationVerdictRepo
 
 func (connectorAuthorizationVerdictRepository *ConnectorAuthorizationVerdictRepository) Save(
 	accessToken string,
-	verdict domains.ConnectorAuthorizationDomain,
+	verdict connectorauthorization.ConnectorAuthorizationDomain,
 	now time.Time,
 ) {
 	fingerprint := sha256.Sum256([]byte(accessToken))

@@ -9,7 +9,7 @@
 
 ## 遷移狀態
 
-> **本檔描述的是目標結構，程式碼還沒搬。** `internal/{application,controller,domain}` 與 `cmd/server/tool_catalog*.go`
+> **本檔描述的是目標結構，程式碼正在搬。** `internal/{application,controller,domain}` 與 `cmd/server/tool_catalog*.go`
 > 是搬移前的分層結構：在裡面修改時維持現有的放法與後綴，不要在舊資料夾裡先建立新結構。命名、寫法、測試斷言與
 > 重構規則**現在就適用**於所有新寫的程式碼。每搬完一個 feature，就從這段刪掉它。
 
@@ -31,7 +31,7 @@
 | Domain Model / DTO / VO | `internal/domain/models/` 的 `domains/` / `dto/` / `vo/` |
 | Domain Service（application 的唯一入口） | `internal/domain/service/` |
 | 用例編排，只拿得到 DTO | `internal/application/` |
-| MCP 與授權的入口、gzip | `internal/controller/` |
+| MCP 的入口、gzip | `internal/controller/` |
 | 授權確認結果的短暫記憶 | `internal/infrastructure/persistence/` |
 | 呼叫交易服務 | `internal/infrastructure/tradingservice/` |
 

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
@@ -126,7 +127,7 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
 	ctx context.Context,
 	accessToken string,
-) (vo.ConnectorAuthorizationInspectionVo, error) {
+) (connectorauthorization.ConnectorAuthorizationInspectionVo, error) {
 	askCtx, stopWaiting := context.WithTimeout(ctx, tradingServiceProxy.requestTimeout)
 	defer stopWaiting()
 
@@ -134,7 +135,7 @@ func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
 		askCtx, http.MethodPost, tradingServiceProxy.baseUrl+"/oauth/introspection",
 		strings.NewReader(url.Values{"token": {accessToken}}.Encode()))
 	if buildError != nil {
-		return vo.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
+		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
 			"%w：%s", domainerror.ErrTradingServiceUnreachable, buildError.Error())
 	}
 
@@ -143,12 +144,12 @@ func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
 
 	httpResponse, sendError := tradingServiceProxy.httpClient.Do(httpRequest) //nolint:bodyclose // closed by drainAndClose
 	if sendError != nil {
-		return vo.ConnectorAuthorizationInspectionVo{}, tradingServiceProxy.transportError(askCtx, sendError)
+		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, tradingServiceProxy.transportError(askCtx, sendError)
 	}
 	defer drainAndClose(httpResponse.Body)
 
 	if httpResponse.StatusCode != http.StatusOK {
-		return vo.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
+		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
 			"%w：確認外掛授權時交易服務回了 %d", domainerror.ErrTradingServiceUnreachable, httpResponse.StatusCode)
 	}
 
@@ -156,10 +157,10 @@ func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
 	if decodeError := json.NewDecoder(
 		io.LimitReader(httpResponse.Body, answerSizeCeiling)).Decode(&inspection); decodeError != nil {
 		if errors.Is(decodeError, context.DeadlineExceeded) || errors.Is(askCtx.Err(), context.DeadlineExceeded) {
-			return vo.ConnectorAuthorizationInspectionVo{}, tradingServiceProxy.transportError(askCtx, decodeError)
+			return connectorauthorization.ConnectorAuthorizationInspectionVo{}, tradingServiceProxy.transportError(askCtx, decodeError)
 		}
 
-		return vo.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
+		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
 			"%w：交易服務回了一份看不懂的外掛授權確認", domainerror.ErrTradingServiceUnreachable)
 	}
 

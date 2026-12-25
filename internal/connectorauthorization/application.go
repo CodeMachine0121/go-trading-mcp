@@ -1,18 +1,15 @@
-package application
+package connectorauthorization
 
 import (
 	"context"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/service"
 )
 
 type ConnectorAuthorizationApplication struct {
-	connectorAuthorizationService *service.ConnectorAuthorizationService
+	connectorAuthorizationService *ConnectorAuthorizationService
 }
 
 func NewConnectorAuthorizationApplication(
-	connectorAuthorizationService *service.ConnectorAuthorizationService,
+	connectorAuthorizationService *ConnectorAuthorizationService,
 ) *ConnectorAuthorizationApplication {
 	return &ConnectorAuthorizationApplication{connectorAuthorizationService: connectorAuthorizationService}
 }
@@ -20,7 +17,7 @@ func NewConnectorAuthorizationApplication(
 func (connectorAuthorizationApplication *ConnectorAuthorizationApplication) VerifyConnectorAuthorization(
 	ctx context.Context,
 	accessToken string,
-) (dto.ConnectorAuthorizationDto, error) {
+) (ConnectorAuthorizationDto, error) {
 	return connectorAuthorizationApplication.connectorAuthorizationService.
 		VerifyConnectorAuthorization(ctx, accessToken)
 }

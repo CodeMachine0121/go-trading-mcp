@@ -3,7 +3,7 @@ package tradingservice
 import (
 	"time"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 )
 
 type connectorAuthorizationInspectionWire struct {
@@ -13,13 +13,13 @@ type connectorAuthorizationInspectionWire struct {
 	Expiration int64  `json:"exp"`
 }
 
-func (connectorAuthorizationInspectionWire connectorAuthorizationInspectionWire) ToConnectorAuthorizationInspectionVo() vo.ConnectorAuthorizationInspectionVo {
+func (connectorAuthorizationInspectionWire connectorAuthorizationInspectionWire) ToConnectorAuthorizationInspectionVo() connectorauthorization.ConnectorAuthorizationInspectionVo {
 	expiresAt := time.Time{}
 	if connectorAuthorizationInspectionWire.Expiration > 0 {
 		expiresAt = time.Unix(connectorAuthorizationInspectionWire.Expiration, 0)
 	}
 
-	return vo.ConnectorAuthorizationInspectionVo{
+	return connectorauthorization.ConnectorAuthorizationInspectionVo{
 		IsActive:  connectorAuthorizationInspectionWire.Active,
 		Subject:   connectorAuthorizationInspectionWire.Subject,
 		Audience:  connectorAuthorizationInspectionWire.Audience,

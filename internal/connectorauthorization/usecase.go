@@ -1,11 +1,7 @@
-package service
+package connectorauthorization
 
 import (
 	"context"
-
-	_interface "github.com/CodeMachine0121/go-trading-mcp/internal/domain/interface"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
 )
 
 type ConnectorAuthorizationService struct {
@@ -14,9 +10,9 @@ type ConnectorAuthorizationService struct {
 }
 
 func NewConnectorAuthorizationService(
-	tradingServiceProxy _interface.ITradingServiceProxy,
-	connectorAuthorizationVerdictRepository _interface.IConnectorAuthorizationVerdictRepository,
-	clock _interface.IClock,
+	tradingServiceProxy IConnectorAuthorizationProxy,
+	connectorAuthorizationVerdictRepository IConnectorAuthorizationVerdictRepository,
+	clock IClock,
 	protectedResourceUrl string,
 ) *ConnectorAuthorizationService {
 	return &ConnectorAuthorizationService{
@@ -32,14 +28,14 @@ func NewConnectorAuthorizationService(
 func (connectorAuthorizationService *ConnectorAuthorizationService) VerifyConnectorAuthorization(
 	ctx context.Context,
 	accessToken string,
-) (dto.ConnectorAuthorizationDto, error) {
+) (ConnectorAuthorizationDto, error) {
 	verdict, inspectionError := connectorAuthorizationService.verdictInspections.VerdictOn(ctx, accessToken)
 	if inspectionError != nil {
-		return dto.ConnectorAuthorizationDto{}, inspectionError
+		return ConnectorAuthorizationDto{}, inspectionError
 	}
 
 	if !verdict.IsGrantedTo(connectorAuthorizationService.protectedResourceUrl) {
-		return dto.ConnectorAuthorizationDto{}, domains.ErrConnectorAuthorizationRejected
+		return ConnectorAuthorizationDto{}, ErrConnectorAuthorizationRejected
 	}
 
 	return verdict.ToDto(), nil

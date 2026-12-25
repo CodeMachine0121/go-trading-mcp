@@ -6,6 +6,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/controller"
 	_interface "github.com/CodeMachine0121/go-trading-mcp/internal/domain/interface"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/service"
@@ -17,8 +18,8 @@ import (
 func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
 	tradingServiceProxy := tradingservice.NewTradingServiceProxy(
 		applicationConfig.TradingServiceBaseUrl, applicationConfig.TradingServiceRequestTimeout)
-	connectorAuthorizationController := controller.NewConnectorAuthorizationController(
-		application.NewConnectorAuthorizationApplication(service.NewConnectorAuthorizationService(
+	connectorAuthorizationController := connectorauthorization.NewConnectorAuthorizationController(
+		connectorauthorization.NewConnectorAuthorizationApplication(connectorauthorization.NewConnectorAuthorizationService(
 			tradingServiceProxy,
 			persistence.NewConnectorAuthorizationVerdictRepository(),
 			clock.NewClock(),

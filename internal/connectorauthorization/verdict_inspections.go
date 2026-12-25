@@ -1,4 +1,4 @@
-package service
+package connectorauthorization
 
 import (
 	"context"
@@ -6,17 +6,14 @@ import (
 	"encoding/hex"
 
 	"golang.org/x/sync/singleflight"
-
-	_interface "github.com/CodeMachine0121/go-trading-mcp/internal/domain/interface"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 // verdictInspections asks the trading service for the verdict on an authorization, once for everybody who waits for the
 // same one, and remembers the answer.
 type verdictInspections struct {
-	tradingServiceProxy                     _interface.ITradingServiceProxy
-	connectorAuthorizationVerdictRepository _interface.IConnectorAuthorizationVerdictRepository
-	clock                                   _interface.IClock
+	tradingServiceProxy                     IConnectorAuthorizationProxy
+	connectorAuthorizationVerdictRepository IConnectorAuthorizationVerdictRepository
+	clock                                   IClock
 	running                                 singleflight.Group
 }
 
@@ -25,7 +22,7 @@ type verdictInspections struct {
 func (i *verdictInspections) VerdictOn(
 	ctx context.Context,
 	accessToken string,
-) (domains.ConnectorAuthorizationDomain, error) {
+) (ConnectorAuthorizationDomain, error) {
 	if verdict, isRemembered := i.connectorAuthorizationVerdictRepository.Find(accessToken, i.clock.Now()); isRemembered {
 		return verdict, nil
 	}
@@ -42,10 +39,10 @@ func (i *verdictInspections) VerdictOn(
 		// request timeout still bounds the upstream RPC.
 		inspection, err := i.tradingServiceProxy.InspectConnectorAuthorization(context.WithoutCancel(ctx), accessToken)
 		if err != nil {
-			return domains.ConnectorAuthorizationDomain{}, err
+			return ConnectorAuthorizationDomain{}, err
 		}
 
-		verdict := domains.NewConnectorAuthorizationDomain(inspection)
+		verdict := NewConnectorAuthorizationDomain(inspection)
 		i.connectorAuthorizationVerdictRepository.Save(accessToken, verdict, i.clock.Now())
 
 		return verdict, nil
@@ -53,12 +50,12 @@ func (i *verdictInspections) VerdictOn(
 
 	select {
 	case <-ctx.Done():
-		return domains.ConnectorAuthorizationDomain{}, ctx.Err()
+		return ConnectorAuthorizationDomain{}, ctx.Err()
 	case result := <-results:
 		if result.Err != nil {
-			return domains.ConnectorAuthorizationDomain{}, result.Err
+			return ConnectorAuthorizationDomain{}, result.Err
 		}
 
-		return result.Val.(domains.ConnectorAuthorizationDomain), nil
+		return result.Val.(ConnectorAuthorizationDomain), nil
 	}
 }

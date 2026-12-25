@@ -1,4 +1,4 @@
-package vo
+package connectorauthorization
 
 import "time"
 

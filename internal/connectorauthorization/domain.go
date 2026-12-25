@@ -1,17 +1,17 @@
-package domains
+package connectorauthorization
 
 import (
+	"errors"
 	"strings"
 	"time"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
 const (
 	connectorAuthorizationVerdictMemoryLimit = time.Minute
 	inactiveAuthorizationVerdictMemoryLimit  = 15 * time.Second
 )
+
+var ErrConnectorAuthorizationRejected = errors.New("外掛授權無效，或不是發給這個外掛的")
 
 type ConnectorAuthorizationDomain struct {
 	isActive  bool
@@ -21,7 +21,7 @@ type ConnectorAuthorizationDomain struct {
 }
 
 func NewConnectorAuthorizationDomain(
-	inspection vo.ConnectorAuthorizationInspectionVo,
+	inspection ConnectorAuthorizationInspectionVo,
 ) ConnectorAuthorizationDomain {
 	return ConnectorAuthorizationDomain{
 		isActive:  inspection.IsActive,
@@ -56,8 +56,8 @@ func (connectorAuthorizationDomain ConnectorAuthorizationDomain) RememberedUntil
 	return memoryLimit
 }
 
-func (connectorAuthorizationDomain ConnectorAuthorizationDomain) ToDto() dto.ConnectorAuthorizationDto {
-	return dto.ConnectorAuthorizationDto{
+func (connectorAuthorizationDomain ConnectorAuthorizationDomain) ToDto() ConnectorAuthorizationDto {
+	return ConnectorAuthorizationDto{
 		Subject:   connectorAuthorizationDomain.subject,
 		ExpiresAt: connectorAuthorizationDomain.expiresAt,
 	}

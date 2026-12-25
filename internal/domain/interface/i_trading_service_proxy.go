@@ -3,6 +3,7 @@ package _interface
 import (
 	"context"
 
+	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
@@ -28,5 +29,5 @@ type ITradingServiceProxy interface {
 	InspectConnectorAuthorization(
 		ctx context.Context,
 		accessToken string,
-	) (vo.ConnectorAuthorizationInspectionVo, error)
+	) (connectorauthorization.ConnectorAuthorizationInspectionVo, error)
 }

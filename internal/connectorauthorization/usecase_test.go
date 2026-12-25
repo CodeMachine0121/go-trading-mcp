@@ -1,4 +1,4 @@
-package application_test
+package connectorauthorization_test
 
 import (
 	"context"
@@ -10,21 +10,18 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/interface/mocks"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/service"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/persistence"
 )
 
-const protectedResourceUrl = "https://trading-mcp.example.com/mcp"
+const jamesAccessToken = "james-token"
 
 var firstCallAt = time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
 
 type gatekeeper struct {
-	connectorAuthorization *application.ConnectorAuthorizationApplication
+	connectorAuthorization *connectorauthorization.ConnectorAuthorizationApplication
 	tradingService         *mocks.MockITradingServiceProxy
 	now                    *time.Time
 }
@@ -35,12 +32,12 @@ func newGatekeeper(t *testing.T) *gatekeeper {
 	controller := gomock.NewController(t)
 	tradingServiceProxy := mocks.NewMockITradingServiceProxy(controller)
 	now := firstCallAt
-	clock := mocks.NewMockIClock(controller)
+	clock := connectorauthorization.NewMockClock(controller)
 	clock.EXPECT().Now().DoAndReturn(func() time.Time { return now }).AnyTimes()
 
 	return &gatekeeper{
-		connectorAuthorization: application.NewConnectorAuthorizationApplication(
-			service.NewConnectorAuthorizationService(
+		connectorAuthorization: connectorauthorization.NewConnectorAuthorizationApplication(
+			connectorauthorization.NewConnectorAuthorizationService(
 				tradingServiceProxy,
 				persistence.NewConnectorAuthorizationVerdictRepository(),
 				clock,
@@ -62,23 +59,23 @@ func (gatekeeper *gatekeeper) later(elapsed time.Duration) {
 	*gatekeeper.now = firstCallAt.Add(elapsed)
 }
 
-func judgedLive(audience string, expiresAt time.Time) vo.ConnectorAuthorizationInspectionVo {
-	return vo.ConnectorAuthorizationInspectionVo{
+func judgedLive(audience string, expiresAt time.Time) connectorauthorization.ConnectorAuthorizationInspectionVo {
+	return connectorauthorization.ConnectorAuthorizationInspectionVo{
 		IsActive: true, Subject: "42", Audience: audience, ExpiresAt: expiresAt}
 }
 
 func TestAConnectorAuthorizationIsLetInOnlyWhenTheTradingServiceSaysItCountsHere(t *testing.T) {
 	testCases := []struct {
 		name          string
-		inspection    vo.ConnectorAuthorizationInspectionVo
+		inspection    connectorauthorization.ConnectorAuthorizationInspectionVo
 		expectedError error
 	}{
 		{"有效且發給這個外掛", judgedLive(protectedResourceUrl, firstCallAt.Add(15*time.Minute)), nil},
 		{"只差結尾斜線", judgedLive(protectedResourceUrl+"/", firstCallAt.Add(15*time.Minute)), nil},
 		{"發給別的服務", judgedLive("https://elsewhere.example.com/mcp", firstCallAt.Add(15*time.Minute)),
-			domains.ErrConnectorAuthorizationRejected},
-		{"交易服務判定失效", vo.ConnectorAuthorizationInspectionVo{IsActive: false},
-			domains.ErrConnectorAuthorizationRejected},
+			connectorauthorization.ErrConnectorAuthorizationRejected},
+		{"交易服務判定失效", connectorauthorization.ConnectorAuthorizationInspectionVo{IsActive: false},
+			connectorauthorization.ErrConnectorAuthorizationRejected},
 	}
 
 	for _, testCase := range testCases {
@@ -117,12 +114,12 @@ func TestATradingServiceThatCannotBeReachedIsNotToldAsARejectedAuthorization(t *
 	gatekeeper := newGatekeeper(t)
 	gatekeeper.tradingService.EXPECT().
 		InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
-		Return(vo.ConnectorAuthorizationInspectionVo{}, domainerror.ErrTradingServiceUnreachable)
+		Return(connectorauthorization.ConnectorAuthorizationInspectionVo{}, domainerror.ErrTradingServiceUnreachable)
 
 	verificationError := gatekeeper.verify()
 
 	assert.ErrorIs(t, verificationError, domainerror.ErrTradingServiceUnreachable)
-	assert.NotErrorIs(t, verificationError, domains.ErrConnectorAuthorizationRejected)
+	assert.NotErrorIs(t, verificationError, connectorauthorization.ErrConnectorAuthorizationRejected)
 }
 
 func TestTheSameAuthorizationIsAskedAboutAgainOnlyOnceItsJudgementRunsOut(t *testing.T) {
@@ -167,7 +164,7 @@ func TestNotBeingAbleToAskIsNeverRemembered(t *testing.T) {
 			gomock.InOrder(
 				gatekeeper.tradingService.EXPECT().
 					InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
-					Return(vo.ConnectorAuthorizationInspectionVo{}, testCase.transientError),
+					Return(connectorauthorization.ConnectorAuthorizationInspectionVo{}, testCase.transientError),
 				gatekeeper.tradingService.EXPECT().
 					InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
 					Return(judgedLive(protectedResourceUrl, firstCallAt.Add(15*time.Minute)), nil),
@@ -189,7 +186,7 @@ func TestConcurrentCacheMissesCoalesceIntoASingleIntrospection(t *testing.T) {
 
 	gatekeeper.tradingService.EXPECT().
 		InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
-		DoAndReturn(func(_ context.Context, _ string) (vo.ConnectorAuthorizationInspectionVo, error) {
+		DoAndReturn(func(_ context.Context, _ string) (connectorauthorization.ConnectorAuthorizationInspectionVo, error) {
 			close(inspectionStarted)
 			<-releaseInspection
 			return judgedLive(protectedResourceUrl, firstCallAt.Add(15*time.Minute)), nil
@@ -229,11 +226,11 @@ func TestOneCanceledCallerDoesNotAbortSiblingCallersSharingIntrospection(t *test
 
 	gatekeeper.tradingService.EXPECT().
 		InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
-		DoAndReturn(func(ctx context.Context, _ string) (vo.ConnectorAuthorizationInspectionVo, error) {
+		DoAndReturn(func(ctx context.Context, _ string) (connectorauthorization.ConnectorAuthorizationInspectionVo, error) {
 			close(inspectionStarted)
 			<-releaseInspection
 			if ctx.Err() != nil {
-				return vo.ConnectorAuthorizationInspectionVo{}, ctx.Err()
+				return connectorauthorization.ConnectorAuthorizationInspectionVo{}, ctx.Err()
 			}
 			return judgedLive(protectedResourceUrl, firstCallAt.Add(15*time.Minute)), nil
 		}).
