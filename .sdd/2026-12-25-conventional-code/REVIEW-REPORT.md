@@ -395,3 +395,42 @@ or three results, or is nested deeper than 3. Error handling is not counted as a
 - `inputSchemaDto` lists its keys in the order a map gave them: `properties`, `required`, `type`.
 - `singleuse.Add` was nested four deep. It walks one list of declarations now.
 - `contractkcandle.Register` panics without `CondenseKCandleSeries`, at start, as a repeated tool name does.
+
+## Wave 5: names
+
+**Range:** `c65ca3f..` up to the commit that adds this section. **Review:** not done yet.
+
+In the order of `DESIGN.md` §5, with one commit more: `refactor(trading-service): call a request a request`. The table of
+wave 4 above uses the names of that time.
+
+### Checked by the author
+
+| Check | Result |
+|---|---|
+| Every commit | build, vet, lint, `singleuse`, unit tests with `-race` and acceptance tests green; `test/acceptance/testdata` identical to `c751ce0` |
+| Unit and acceptance test functions | 428 → 428, 24 → 24 |
+| Uncovered statements (§3.3) | 33 → 33, of 770 |
+| Changed expected values | none |
+| `git grep -nE 'Replay\|apiToolsPerNames\|methodsPerVerbs' -- '*.go'` | nothing |
+| `go generate ./...` | no difference |
+| `tools/backendanswers -check` with `4065d8e` | all 23 answers equal the kept ones |
+
+Two comparisons by script, not in the repository:
+
+- **Every string literal and struct tag** outside the mocks, `39ce0b3` against the end of the wave: the only differences
+  are four texts in unit tests, where "replay" became "backtest" (three names of cases and the name of a made-up tool).
+- **The commit with the comments** changes comments only: without them, the tokens of every Go file are the same.
+
+### For the reviewer
+
+- **Errors and receivers were renamed by script.** An error keeps its own name where two are in use at once
+  (`tool_catalog_contract_test.go`, `tool_catalog_parameter_sweep_test.go`). Three `:=` had to become `=`, because their
+  only new variable was the error: one in `Inspect`, two in tests.
+- **`Send` and `Inspect` shadow `ctx`** with the one that carries the wait limit. `transportError` must see that one, or a
+  wait that ran out would read as a trading service that cannot be reached.
+- **`ApiToolVo`, `ApiToolDomain` and `ApiToolUseCase` keep `Api`**, because `DESIGN.md` §1.4 names them so. Every other
+  initialism is written as Go does.
+- Two yes-or-no fields that the design does not list were renamed too, with their tags kept: `HasNoSelectableValues` and
+  `IsActive` of the inspection.
+- The names of tests and of their helpers (`abilityName`, `boxNamed`, `TestNoAbility…`) stay for wave 6, which renames
+  tests by subject. Their comments already say tool and parameter.
