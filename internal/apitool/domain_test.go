@@ -185,25 +185,6 @@ func TestWatchingSetsHowLongToStayOnTheLine(t *testing.T) {
 	assert.EqualValues(t, 7_000_000_000, request.LiveUpdateWaitLimit)
 }
 
-func TestToDefinitionDtoTellsTheAssistantEverythingItHasToKnowToChoose(t *testing.T) {
-	apiTool := NewApiToolDomain(
-		"trading_add_to_watchlist", "加進觀察清單", RequestVerbSubmit, "/watchlist",
-		NewToolParameterVo("symbol", ToolParameterKindString, "代號", true, ToolParameterInBody),
-		NewToolParameterVo("market", ToolParameterKindString, "市場", false, ToolParameterInBody),
-	)
-
-	definitionDto := apiTool.ToDefinitionDto()
-
-	assert.Equal(t, "trading_add_to_watchlist", definitionDto.Name)
-	assert.Equal(t, "加進觀察清單", definitionDto.Description)
-	assert.Len(t, definitionDto.Parameters, 2)
-	assert.Equal(t, "symbol", definitionDto.Parameters[0].Name)
-	assert.Equal(t, "string", definitionDto.Parameters[0].Kind)
-	assert.Equal(t, "代號", definitionDto.Parameters[0].Description)
-	assert.True(t, definitionDto.Parameters[0].IsRequired)
-	assert.False(t, definitionDto.Parameters[1].IsRequired)
-}
-
 func TestAnAbilityAnsweringWithARunExplainsOnlyFinishedSuccessfulAnswers(t *testing.T) {
 	explained := NewApiToolDomain("screening", "篩選", RequestVerbRead, "/s").
 		ExplainedOnceFinishedBy("通過不是買賣建議", "candidates")

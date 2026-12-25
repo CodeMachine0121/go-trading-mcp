@@ -97,11 +97,15 @@ func buildMcpServer(
 		Instructions: connectorInstructions,
 	})
 
-	apitool.NewHandler(apitool.NewApiToolUseCase(toolRequestProxy)).Register(server,
-		apiToolCatalog(
-			applicationConfig.LiveUpdateWaitLimit,
-			applicationConfig.TradingServiceLongRequestTimeout,
-			applicationConfig.TradingServiceReplayTimeout)...)
+	toolHandler := apitool.NewHandler(apitool.NewApiToolUseCase(toolRequestProxy, apitool.WaitLimitsVo{
+		Long:       applicationConfig.TradingServiceLongRequestTimeout,
+		Backtest:   applicationConfig.TradingServiceReplayTimeout,
+		LiveUpdate: applicationConfig.LiveUpdateWaitLimit,
+	}))
+	toolHandler.RegisterBuilt(server, apiToolCatalog(
+		applicationConfig.LiveUpdateWaitLimit,
+		applicationConfig.TradingServiceLongRequestTimeout,
+		applicationConfig.TradingServiceReplayTimeout)...)
 
 	return server
 }

@@ -26,7 +26,14 @@ func NewHandler(apiToolUseCase *ApiToolUseCase) *Handler {
 // Describing and declaring are one act: the form the assistant is shown comes from the declaration that later places the
 // values, so the two cannot drift apart. The raw AddTool is on purpose: the generic one would write its own schemas and
 // refusals.
-func (h *Handler) Register(server *mcp.Server, apiTools ...ApiToolDomain) {
+func (h *Handler) Register(server *mcp.Server, apiTools ...ApiToolVo) {
+	for _, apiTool := range apiTools {
+		h.RegisterBuilt(server, apiTool.ToDomain(h.apiToolUseCase.waitLimits))
+	}
+}
+
+// RegisterBuilt is Register for tools that were put together with the methods of ApiToolDomain.
+func (h *Handler) RegisterBuilt(server *mcp.Server, apiTools ...ApiToolDomain) {
 	call := func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		arguments := map[string]json.RawMessage{}
 		if len(request.Params.Arguments) > 0 {
@@ -47,19 +54,19 @@ func (h *Handler) Register(server *mcp.Server, apiTools ...ApiToolDomain) {
 
 	for _, apiTool := range apiTools {
 		h.apiToolUseCase.Declare(apiTool)
-		server.AddTool(apiTool.ToDefinitionDto().ToMcpTool(), call)
+		server.AddTool(apiTool.tool.ToMcpTool(), call)
 	}
 }
 
 // ToMcpTool is the tool as the assistant is shown it: its name, what it is for, and the form to fill in.
-func (toolDefinitionDto ToolDefinitionDto) ToMcpTool() *mcp.Tool {
+func (apiToolVo ApiToolVo) ToMcpTool() *mcp.Tool {
 	properties := map[string]any{}
 	// Never nil: a form without required parameters says [], not null.
-	required := make([]string, 0, len(toolDefinitionDto.Parameters))
+	required := make([]string, 0, len(apiToolVo.Parameters))
 
-	for _, parameter := range toolDefinitionDto.Parameters {
+	for _, parameter := range apiToolVo.Parameters {
 		properties[parameter.Name] = map[string]any{
-			"type":        parameter.Kind,
+			"type":        string(parameter.Kind),
 			"description": parameter.Description,
 		}
 
@@ -69,8 +76,8 @@ func (toolDefinitionDto ToolDefinitionDto) ToMcpTool() *mcp.Tool {
 	}
 
 	return &mcp.Tool{
-		Name:        toolDefinitionDto.Name,
-		Description: toolDefinitionDto.Description,
+		Name:        apiToolVo.Name,
+		Description: apiToolVo.Description,
 		InputSchema: map[string]any{
 			"type":       "object",
 			"properties": properties,

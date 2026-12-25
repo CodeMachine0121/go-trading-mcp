@@ -34,7 +34,7 @@ func connectedAssistant(
 	tradingServiceProxy := tradingservice.NewTradingServiceProxy(
 		tradingServiceStandIn.URL, 5*time.Second)
 	server := mcp.NewServer(&mcp.Implementation{Name: "go-trading-mcp", Version: "test"}, nil)
-	apitool.NewHandler(apitool.NewApiToolUseCase(tradingServiceProxy)).Register(server,
+	apitool.NewHandler(apitool.NewApiToolUseCase(tradingServiceProxy, apitool.WaitLimitsVo{})).RegisterBuilt(server,
 		apitool.NewApiToolDomain(
 			"trading_health", "確認交易服務活著", apitool.RequestVerbRead, "/health"),
 		apitool.NewApiToolDomain(

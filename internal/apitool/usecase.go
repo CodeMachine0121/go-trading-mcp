@@ -9,12 +9,14 @@ import (
 type ApiToolUseCase struct {
 	apiToolsPerNames map[string]ApiToolDomain
 	toolRequestProxy IToolRequestProxy
+	waitLimits       WaitLimitsVo
 }
 
-func NewApiToolUseCase(toolRequestProxy IToolRequestProxy) *ApiToolUseCase {
+func NewApiToolUseCase(toolRequestProxy IToolRequestProxy, waitLimits WaitLimitsVo) *ApiToolUseCase {
 	return &ApiToolUseCase{
 		apiToolsPerNames: map[string]ApiToolDomain{},
 		toolRequestProxy: toolRequestProxy,
+		waitLimits:       waitLimits,
 	}
 }
 

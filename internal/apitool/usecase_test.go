@@ -28,14 +28,14 @@ func newConnector(t *testing.T, apiTools ...ApiToolDomain) *connector {
 
 	toolRequestProxy := NewMockToolRequestProxy(gomock.NewController(t))
 
-	apiToolUseCase := NewApiToolUseCase(toolRequestProxy)
+	apiToolUseCase := NewApiToolUseCase(toolRequestProxy, WaitLimitsVo{})
 	connector := &connector{
 		apiTools:       apiToolUseCase,
 		handler:        NewHandler(apiToolUseCase),
 		server:         mcp.NewServer(&mcp.Implementation{Name: "go-trading-mcp", Version: "test"}, nil),
 		tradingService: toolRequestProxy,
 	}
-	connector.handler.Register(connector.server, apiTools...)
+	connector.handler.RegisterBuilt(connector.server, apiTools...)
 
 	return connector
 }
@@ -209,7 +209,7 @@ func TestAnAbilityAnotherFeatureDeclaredStopsTheConnectorFromStarting(t *testing
 	connector := newConnector(t, checkHealth())
 
 	assert.PanicsWithValue(t, `api tool "trading_health" is declared twice`, func() {
-		connector.handler.Register(connector.server, listStrategyScripts(), checkHealth())
+		connector.handler.RegisterBuilt(connector.server, listStrategyScripts(), checkHealth())
 	})
 }
 

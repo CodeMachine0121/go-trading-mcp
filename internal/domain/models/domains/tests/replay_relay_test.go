@@ -28,7 +28,7 @@ func newConnector(t *testing.T, apiTools ...apitool.ApiToolDomain) *connector {
 
 	toolRequestProxy := apitool.NewMockToolRequestProxy(gomock.NewController(t))
 
-	apiToolUseCase := apitool.NewApiToolUseCase(toolRequestProxy)
+	apiToolUseCase := apitool.NewApiToolUseCase(toolRequestProxy, apitool.WaitLimitsVo{})
 	for _, apiTool := range apiTools {
 		apiToolUseCase.Declare(apiTool)
 	}

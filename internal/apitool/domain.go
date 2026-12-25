@@ -18,44 +18,18 @@ var ErrRequiredArgumentMissing = errors.New("必填欄位沒有填")
 // escaped "/" as a "/" when it looks for the route.
 var ErrPathValueNotAllowed = errors.New("放進網址的欄位不能是「.」或「..」，也不能含有「/」")
 
-// ApiToolDomain is one thing this connector can do, and everything about how one
-// filled-in form turns into an ask the trading service understands.
-//
-// **It is a declaration, not a piece of code.** Every ability shares one path
-// through this connector; what differs between fifty of them is only what is written
-// down here. Adding the fifty-first is adding a line — not a handler, not a branch,
-// not a place for one of fifty to be forgotten.
-//
-// It deliberately holds no rule about what the values *mean*. Whether a lookback of
-// four thousand days is allowed, whether that trading symbol exists, whether that
-// strategy script is yours — all of it belongs to the trading service, and a copy
-// kept here is a copy that will one day disagree with the original.
+// ApiToolDomain is one declared tool at work: how one filled-in form turns into a request the trading service
+// understands, and how its answer is handed on.
 type ApiToolDomain struct {
-	name         string
-	description  string
-	verb         RequestVerb
-	pathTemplate string
-	parameters   []ToolParameterVo
-	// liveUpdateWaitLimit is how long to stay on the line for an ability that
-	// watches. Zero for every ordinary one.
+	tool ApiToolVo
+	// liveUpdateWaitLimit is how long to stay on the line for a live update. Zero for a tool that asks once.
 	liveUpdateWaitLimit time.Duration
-	// responseWaitLimit is how long to wait for an answer when this ability waits
-	// longer than the connector's usual. Zero for every ordinary one.
+	// responseWaitLimit is how long to wait for an answer. Zero for the connector's usual wait.
 	responseWaitLimit time.Duration
-	// condense makes a successful answer small enough to read. Nil hands the answer on
-	// untouched.
-	condense func(content string) string
-	// readingHint is how a successful answer is to be read, and
-	// readingHintRecognisedByField the field that tells the answer is the kind it
-	// explains. Both empty for an ability whose answer needs no explaining.
-	readingHint                  string
-	readingHintRecognisedByField string
-	// readingHintWaitsForFinish is whether the answer is a run that may still be queued
-	// or running, which is handed on without the guide until it finishes.
-	readingHintWaitsForFinish bool
 }
 
-// NewApiToolDomain declares one ability.
+// NewApiToolDomain declares one tool; the methods below add what only some tools need. A tool that is written down as an
+// ApiToolVo needs neither.
 func NewApiToolDomain(
 	name string,
 	description string,
@@ -63,13 +37,13 @@ func NewApiToolDomain(
 	pathTemplate string,
 	parameters ...ToolParameterVo,
 ) ApiToolDomain {
-	return ApiToolDomain{
-		name:         name,
-		description:  description,
-		verb:         verb,
-		pathTemplate: pathTemplate,
-		parameters:   parameters,
-	}
+	return ApiToolDomain{tool: ApiToolVo{
+		Name:        name,
+		Description: description,
+		Verb:        verb,
+		Path:        pathTemplate,
+		Parameters:  parameters,
+	}}
 }
 
 // Watching turns this ability into one that stays on the line for a while rather
@@ -98,7 +72,7 @@ func (apiToolDomain ApiToolDomain) Waiting(responseWaitLimit time.Duration) ApiT
 // CondensedBy gives this ability the rule that makes a successful answer small enough for an assistant to read. The rule
 // must hand on whatever it does not recognise as it arrived: condensing is never the reason an answer gets lost.
 func (apiToolDomain ApiToolDomain) CondensedBy(condense func(content string) string) ApiToolDomain {
-	apiToolDomain.condense = condense
+	apiToolDomain.tool.Condense = condense
 
 	return apiToolDomain
 }
@@ -109,8 +83,8 @@ func (apiToolDomain ApiToolDomain) CondensedBy(condense func(content string) str
 func (apiToolDomain ApiToolDomain) ExplainedBy(
 	readingHint string, recognisedByField string,
 ) ApiToolDomain {
-	apiToolDomain.readingHint = readingHint
-	apiToolDomain.readingHintRecognisedByField = recognisedByField
+	apiToolDomain.tool.ReadingHint.Text = readingHint
+	apiToolDomain.tool.ReadingHint.RecognisedByField = recognisedByField
 
 	return apiToolDomain
 }
@@ -122,7 +96,7 @@ func (apiToolDomain ApiToolDomain) ExplainedOnceFinishedBy(
 	readingHint string, recognisedByField string,
 ) ApiToolDomain {
 	explainedApiToolDomain := apiToolDomain.ExplainedBy(readingHint, recognisedByField)
-	explainedApiToolDomain.readingHintWaitsForFinish = true
+	explainedApiToolDomain.tool.ReadingHint.NeedsFinishedRun = true
 
 	return explainedApiToolDomain
 }
@@ -139,15 +113,15 @@ func (apiToolDomain ApiToolDomain) Relayed(
 		return response
 	}
 
-	if apiToolDomain.condense != nil {
-		response.Content = apiToolDomain.condense(response.Content)
+	if apiToolDomain.tool.Condense != nil {
+		response.Content = apiToolDomain.tool.Condense(response.Content)
 	}
 
-	if apiToolDomain.readingHint != "" {
-		explained := NewReadingHintDomain(response.Content, apiToolDomain.readingHint)
-		isExplained := explained.ExplainsReplyWith(apiToolDomain.readingHintRecognisedByField)
-		if apiToolDomain.readingHintWaitsForFinish {
-			isExplained = explained.ExplainsFinishedReplyWith(apiToolDomain.readingHintRecognisedByField)
+	if apiToolDomain.tool.ReadingHint.Text != "" {
+		explained := NewReadingHintDomain(response.Content, apiToolDomain.tool.ReadingHint.Text)
+		isExplained := explained.ExplainsReplyWith(apiToolDomain.tool.ReadingHint.RecognisedByField)
+		if apiToolDomain.tool.ReadingHint.NeedsFinishedRun {
+			isExplained = explained.ExplainsFinishedReplyWith(apiToolDomain.tool.ReadingHint.RecognisedByField)
 		}
 		if isExplained {
 			response.Content = explained.ToExplainedContent()
@@ -158,26 +132,7 @@ func (apiToolDomain ApiToolDomain) Relayed(
 }
 
 func (apiToolDomain ApiToolDomain) Name() string {
-	return apiToolDomain.name
-}
-
-// ToDefinitionDto is this ability as the assistant is told about it.
-func (apiToolDomain ApiToolDomain) ToDefinitionDto() ToolDefinitionDto {
-	parameterDtos := make([]ToolParameterDto, 0, len(apiToolDomain.parameters))
-	for _, parameter := range apiToolDomain.parameters {
-		parameterDtos = append(parameterDtos, ToolParameterDto{
-			Name:        parameter.Name,
-			Kind:        string(parameter.Kind),
-			Description: parameter.Description,
-			IsRequired:  parameter.IsRequired,
-		})
-	}
-
-	return ToolDefinitionDto{
-		Name:        apiToolDomain.name,
-		Description: apiToolDomain.description,
-		Parameters:  parameterDtos,
-	}
+	return apiToolDomain.tool.Name
 }
 
 // BuildRequest turns one filled-in form into one ask.
@@ -193,18 +148,18 @@ func (apiToolDomain ApiToolDomain) BuildRequest(
 	// Only the first missing one is named: they are filled in one at a time. A null or an empty text in the address counts
 	// as missing too, because it would name something else: DELETE /strategy-scripts/ instead of one script. Anywhere else,
 	// what an empty value means is for the trading service to say.
-	for _, parameter := range apiToolDomain.parameters {
+	for _, parameter := range apiToolDomain.tool.Parameters {
 		isEmptyInPath := parameter.Location == ToolParameterInPath && arguments.PlainTextAt(parameter.Name) == ""
 		if parameter.IsRequired && (!arguments.Has(parameter.Name) || isEmptyInPath) {
 			return TradingServiceRequestVo{}, fmt.Errorf("%w：%s", ErrRequiredArgumentMissing, parameter.Name)
 		}
 	}
 
-	path := apiToolDomain.pathTemplate
+	path := apiToolDomain.tool.Path
 	query := map[string]string{}
-	bodyNames := make([]string, 0, len(apiToolDomain.parameters))
+	bodyNames := make([]string, 0, len(apiToolDomain.tool.Parameters))
 
-	for _, parameter := range apiToolDomain.parameters {
+	for _, parameter := range apiToolDomain.tool.Parameters {
 		if !arguments.Has(parameter.Name) {
 			continue
 		}
@@ -224,7 +179,7 @@ func (apiToolDomain ApiToolDomain) BuildRequest(
 	}
 
 	return TradingServiceRequestVo{
-		Verb:                apiToolDomain.verb,
+		Verb:                apiToolDomain.tool.Verb,
 		Path:                path,
 		Query:               query,
 		Body:                arguments.EncodedSubset(bodyNames),

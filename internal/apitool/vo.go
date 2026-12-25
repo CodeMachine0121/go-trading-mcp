@@ -62,6 +62,101 @@ func NewToolParameterVo(
 	}
 }
 
+// NewPathParameterVo is a value that names which thing, written into the address itself. Naming a thing is never optional,
+// so it is always required and always text.
+func NewPathParameterVo(name string, description string) ToolParameterVo {
+	return NewToolParameterVo(name, ToolParameterKindString, description, true, ToolParameterInPath)
+}
+
+// NewRequiredQueryParameterVo is a value that narrows what comes back and has to be given.
+func NewRequiredQueryParameterVo(name string, kind ToolParameterKind, description string) ToolParameterVo {
+	return NewToolParameterVo(name, kind, description, true, ToolParameterInQuery)
+}
+
+// NewOptionalQueryParameterVo is a value that narrows what comes back and may be left out.
+func NewOptionalQueryParameterVo(name string, kind ToolParameterKind, description string) ToolParameterVo {
+	return NewToolParameterVo(name, kind, description, false, ToolParameterInQuery)
+}
+
+// NewRequiredBodyParameterVo is a part of what is submitted that has to be given.
+func NewRequiredBodyParameterVo(name string, kind ToolParameterKind, description string) ToolParameterVo {
+	return NewToolParameterVo(name, kind, description, true, ToolParameterInBody)
+}
+
+// NewOptionalBodyParameterVo is a part of what is submitted that may be left out.
+func NewOptionalBodyParameterVo(name string, kind ToolParameterKind, description string) ToolParameterVo {
+	return NewToolParameterVo(name, kind, description, false, ToolParameterInBody)
+}
+
+// WaitTier says how long a tool may keep its caller waiting. WaitLimitsVo turns it into a duration.
+type WaitTier int
+
+const (
+	// WaitTierUsual is the connector's usual wait for an answer.
+	WaitTierUsual WaitTier = iota
+	// WaitTierLong is for what the trading service does while the caller waits, such as filling in history.
+	WaitTierLong
+	// WaitTierBacktest is for an answer that replays a stretch of the market, or waits for such a run.
+	WaitTierBacktest
+	// WaitTierLiveUpdate stays on the line for the next live update instead of asking once.
+	WaitTierLiveUpdate
+)
+
+// WaitLimitsVo is how long each tier waits, as this connector was set up. The usual tier is not here: the proxy knows it.
+type WaitLimitsVo struct {
+	Long       time.Duration
+	Backtest   time.Duration
+	LiveUpdate time.Duration
+}
+
+// ReadingHintVo is how a tool's successful answer is to be read. The zero value explains nothing.
+type ReadingHintVo struct {
+	Text string
+	// RecognisedByField is the field that tells the answer is the kind the text explains. An answer without it is handed
+	// on without the hint.
+	RecognisedByField string
+	// NeedsFinishedRun is for an answer that is a run: while it is queued or running, it is handed on without the hint.
+	// Leave it out for what keeps running by nature, such as a strategy bot, or its warnings would never arrive.
+	NeedsFinishedRun bool
+}
+
+// ApiToolVo is the declaration of one tool: everything in which it differs from the others. The way through the
+// connector is the same for all of them.
+//
+// It holds no rule about what the values mean. That belongs to the trading service, and a copy kept here would one day
+// disagree with the original.
+type ApiToolVo struct {
+	// Name is what the assistant calls. It occurs once in the whole connector.
+	Name string
+	// Description says what the tool does and when to use it. It is paid for in every conversation.
+	Description string
+	Verb        RequestVerb
+	// Path is the address, with {name} where a path parameter goes.
+	Path       string
+	Parameters []ToolParameterVo
+	WaitTier   WaitTier
+	// Condense makes a successful answer small enough for an assistant to read; nil hands it on untouched. It must hand
+	// on whatever it does not recognise as it arrived: condensing is never the reason an answer gets lost.
+	Condense    func(content string) string
+	ReadingHint ReadingHintVo
+}
+
+// ToDomain is the declared tool with the waits of this connector.
+func (apiToolVo ApiToolVo) ToDomain(waitLimits WaitLimitsVo) ApiToolDomain {
+	apiTool := ApiToolDomain{tool: apiToolVo}
+	switch apiToolVo.WaitTier {
+	case WaitTierLong:
+		apiTool.responseWaitLimit = waitLimits.Long
+	case WaitTierBacktest:
+		apiTool.responseWaitLimit = waitLimits.Backtest
+	case WaitTierLiveUpdate:
+		apiTool.liveUpdateWaitLimit = waitLimits.LiveUpdate
+	case WaitTierUsual:
+	}
+
+	return apiTool
+}
+
 // RequestVerb is what a request asks the trading service to do.
 //
 // It is deliberately not an HTTP method. The domain of this connector is "relay one
