@@ -40,7 +40,7 @@ func assembledConnector(t *testing.T) *httptest.Server {
 		}))
 	t.Cleanup(tradingServiceStandIn.Close)
 
-	connectorStandIn := httptest.NewServer(newConnector(ApplicationConfig{
+	connectorStandIn := httptest.NewServer(newConnector(serverSettings{
 		McpPath:                          "/mcp",
 		PublicBaseUrl:                    connectorPublicBaseUrl,
 		TradingServiceBaseUrl:            tradingServiceStandIn.URL,
@@ -209,7 +209,7 @@ func TestTheConnectorInstructionsNeverTellAnAssistantToBlindlyResendATimedOutAsk
 }
 
 func TestTheHttpServerGuardsAgainstSlowHeadersWithoutCuttingLongAnswersShort(t *testing.T) {
-	httpServer := newConnector(ApplicationConfig{
+	httpServer := newConnector(serverSettings{
 		ServerBindAddress: "127.0.0.1",
 		ServerPort:        "8090",
 		McpPath:           "/mcp",

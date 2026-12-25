@@ -41,7 +41,7 @@ var sharedAssembledServer = sync.OnceValues(func() (*assembledServer, error) {
 
 			return assembled.response, nil
 		})
-	waitLimits := ApplicationConfig{
+	waitLimits := serverSettings{
 		LiveUpdateWaitLimit:              10 * time.Second,
 		TradingServiceLongRequestTimeout: 210 * time.Second,
 		TradingServiceReplayTimeout:      300 * time.Second,

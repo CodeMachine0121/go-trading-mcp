@@ -11,13 +11,13 @@ import (
 
 const resourceMetadataPath = "/.well-known/oauth-protected-resource"
 
-// ApplicationConfig is everything about this connector that differs between one
+// serverSettings is everything about this connector that differs between one
 // machine and another.
 //
 // Every setting has a default, so the connector runs with no `.env` at all. The one
 // that matters is the trading service's address: point it at the wrong place and
 // nothing here works, which is why it is first.
-type ApplicationConfig struct {
+type serverSettings struct {
 	ServerBindAddress            string
 	ServerPort                   string
 	McpPath                      string
@@ -34,8 +34,9 @@ type ApplicationConfig struct {
 	LiveUpdateWaitLimit         time.Duration
 }
 
-func loadApplicationConfig() ApplicationConfig {
-	return ApplicationConfig{
+// newServerSettings reads the environment.
+func newServerSettings() serverSettings {
+	return serverSettings{
 		ServerBindAddress:     textWithDefault("SERVER_BIND_ADDRESS", "127.0.0.1"),
 		ServerPort:            textWithDefault("SERVER_PORT", "8090"),
 		McpPath:               textWithDefault("MCP_PATH", "/mcp"),
@@ -55,20 +56,20 @@ func loadApplicationConfig() ApplicationConfig {
 }
 
 // Configured rather than derived: Traefik rewrites the scheme.
-func (applicationConfig ApplicationConfig) ProtectedResourceUrl() string {
-	return applicationConfig.PublicBaseUrl + applicationConfig.McpPath
+func (settings serverSettings) ProtectedResourceUrl() string {
+	return settings.PublicBaseUrl + settings.McpPath
 }
 
-func (applicationConfig ApplicationConfig) ResourceMetadataUrl() string {
-	return applicationConfig.PublicBaseUrl + resourceMetadataPath + applicationConfig.McpPath
+func (settings serverSettings) ResourceMetadataUrl() string {
+	return settings.PublicBaseUrl + resourceMetadataPath + settings.McpPath
 }
 
 // WaitLimits is how long each tier of the slow tools waits.
-func (applicationConfig ApplicationConfig) WaitLimits() apitool.WaitLimitsVo {
+func (settings serverSettings) WaitLimits() apitool.WaitLimitsVo {
 	return apitool.WaitLimitsVo{
-		Long:       applicationConfig.TradingServiceLongRequestTimeout,
-		Backtest:   applicationConfig.TradingServiceReplayTimeout,
-		LiveUpdate: applicationConfig.LiveUpdateWaitLimit,
+		Long:       settings.TradingServiceLongRequestTimeout,
+		Backtest:   settings.TradingServiceReplayTimeout,
+		LiveUpdate: settings.LiveUpdateWaitLimit,
 	}
 }
 

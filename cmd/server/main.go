@@ -23,8 +23,8 @@ const shutdownDrainLimit = 15 * time.Second
 func main() {
 	_ = godotenv.Load()
 
-	applicationConfig := loadApplicationConfig()
-	httpServer := newConnector(applicationConfig)
+	settings := newServerSettings()
+	httpServer := newConnector(settings)
 
 	stopSignalled, stopListening := signal.NotifyContext(
 		context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -32,9 +32,9 @@ func main() {
 
 	go func() {
 		log.Printf("交易助理外掛啟動於 %s:%s%s（對外 %s），交易服務為 %s，外掛授權向 %s 取得",
-			applicationConfig.ServerBindAddress, applicationConfig.ServerPort,
-			applicationConfig.McpPath, applicationConfig.ProtectedResourceUrl(),
-			applicationConfig.TradingServiceBaseUrl, applicationConfig.TradingServicePublicUrl)
+			settings.ServerBindAddress, settings.ServerPort,
+			settings.McpPath, settings.ProtectedResourceUrl(),
+			settings.TradingServiceBaseUrl, settings.TradingServicePublicUrl)
 
 		if serveError := httpServer.ListenAndServe(); !errors.Is(serveError, http.ErrServerClosed) {
 			log.Fatalf("外掛停止服務：%v", serveError)

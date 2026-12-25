@@ -36,19 +36,19 @@ import (
 // slow-header and abandoned connections. There is deliberately NO WriteTimeout: it is a deadline on the whole response,
 // so it would cut off Streamable HTTP SSE replies and the 210–300 second tools mid-answer. How long a request may take is
 // bounded per request by the proxy's own wait limits, not by the listener.
-func newConnector(applicationConfig ApplicationConfig) *http.Server {
+func newConnector(settings serverSettings) *http.Server {
 	tradingServiceProxy := tradingservice.NewTradingServiceProxy(
-		applicationConfig.TradingServiceBaseUrl, applicationConfig.TradingServiceRequestTimeout)
+		settings.TradingServiceBaseUrl, settings.TradingServiceRequestTimeout)
 	connectorAuthorizationHandler := connectorauthorization.NewHandler(
 		connectorauthorization.NewConnectorAuthorizationUseCase(
 			tradingServiceProxy,
 			memory.NewConnectorAuthorizationVerdictRepository(),
 			time.Now,
-			applicationConfig.ProtectedResourceUrl(),
+			settings.ProtectedResourceUrl(),
 		),
-		applicationConfig.ProtectedResourceUrl(),
-		applicationConfig.ResourceMetadataUrl(),
-		applicationConfig.TradingServicePublicUrl,
+		settings.ProtectedResourceUrl(),
+		settings.ResourceMetadataUrl(),
+		settings.TradingServicePublicUrl,
 	)
 
 	server := mcp.NewServer(&mcp.Implementation{
@@ -60,10 +60,10 @@ func newConnector(applicationConfig ApplicationConfig) *http.Server {
 	})
 	mux := http.NewServeMux()
 	registerFeatures(server, mux,
-		apitool.NewHandler(apitool.NewApiToolUseCase(tradingServiceProxy, applicationConfig.WaitLimits())),
+		apitool.NewHandler(apitool.NewApiToolUseCase(tradingServiceProxy, settings.WaitLimits())),
 		connectorauthorization.Deps{
 			Handler:       connectorAuthorizationHandler,
-			MetadataPaths: []string{resourceMetadataPath, resourceMetadataPath + applicationConfig.McpPath},
+			MetadataPaths: []string{resourceMetadataPath, resourceMetadataPath + settings.McpPath},
 		})
 
 	// Stateless: every call carries its own bearer, so any replica can answer any call.
@@ -78,11 +78,11 @@ func newConnector(applicationConfig ApplicationConfig) *http.Server {
 			JSONResponse:                 true,
 			PropagateRequestCancellation: true,
 		})
-	mux.Handle(applicationConfig.McpPath,
+	mux.Handle(settings.McpPath,
 		connectorAuthorizationHandler.Guard(httpgzip.CompressGzip(mcpHandler)))
 
 	return &http.Server{
-		Addr:              applicationConfig.ServerBindAddress + ":" + applicationConfig.ServerPort,
+		Addr:              settings.ServerBindAddress + ":" + settings.ServerPort,
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,

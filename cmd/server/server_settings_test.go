@@ -8,19 +8,19 @@ import (
 )
 
 func TestTheConnectorRunsWithNoSettingsAtAll(t *testing.T) {
-	applicationConfig := loadApplicationConfig()
+	settings := newServerSettings()
 
-	assert.Equal(t, "8090", applicationConfig.ServerPort)
-	assert.Equal(t, "/mcp", applicationConfig.McpPath)
-	assert.Equal(t, "http://localhost:8080", applicationConfig.TradingServiceBaseUrl)
-	assert.Equal(t, "http://localhost:8080", applicationConfig.TradingServicePublicUrl)
-	assert.Equal(t, "http://localhost:8090/mcp", applicationConfig.ProtectedResourceUrl())
+	assert.Equal(t, "8090", settings.ServerPort)
+	assert.Equal(t, "/mcp", settings.McpPath)
+	assert.Equal(t, "http://localhost:8080", settings.TradingServiceBaseUrl)
+	assert.Equal(t, "http://localhost:8080", settings.TradingServicePublicUrl)
+	assert.Equal(t, "http://localhost:8090/mcp", settings.ProtectedResourceUrl())
 	assert.Equal(t, "http://localhost:8090/.well-known/oauth-protected-resource/mcp",
-		applicationConfig.ResourceMetadataUrl())
-	assert.Equal(t, 30*time.Second, applicationConfig.TradingServiceRequestTimeout)
-	assert.Equal(t, 210*time.Second, applicationConfig.TradingServiceLongRequestTimeout)
-	assert.Equal(t, 300*time.Second, applicationConfig.TradingServiceReplayTimeout)
-	assert.Equal(t, 10*time.Second, applicationConfig.LiveUpdateWaitLimit)
+		settings.ResourceMetadataUrl())
+	assert.Equal(t, 30*time.Second, settings.TradingServiceRequestTimeout)
+	assert.Equal(t, 210*time.Second, settings.TradingServiceLongRequestTimeout)
+	assert.Equal(t, 300*time.Second, settings.TradingServiceReplayTimeout)
+	assert.Equal(t, 10*time.Second, settings.LiveUpdateWaitLimit)
 }
 
 func TestASettingThatWasActuallySaidIsUsed(t *testing.T) {
@@ -30,13 +30,13 @@ func TestASettingThatWasActuallySaidIsUsed(t *testing.T) {
 	t.Setenv("TRADING_SERVICE_REPLAY_TIMEOUT_SECONDS", "400")
 	t.Setenv("TRADING_SERVICE_LONG_REQUEST_TIMEOUT_SECONDS", "250")
 
-	applicationConfig := loadApplicationConfig()
+	settings := newServerSettings()
 
-	assert.Equal(t, "http://trading.internal:9000", applicationConfig.TradingServiceBaseUrl)
-	assert.Equal(t, "9999", applicationConfig.ServerPort)
-	assert.Equal(t, 3*time.Second, applicationConfig.LiveUpdateWaitLimit)
-	assert.Equal(t, 400*time.Second, applicationConfig.TradingServiceReplayTimeout)
-	assert.Equal(t, 250*time.Second, applicationConfig.TradingServiceLongRequestTimeout)
+	assert.Equal(t, "http://trading.internal:9000", settings.TradingServiceBaseUrl)
+	assert.Equal(t, "9999", settings.ServerPort)
+	assert.Equal(t, 3*time.Second, settings.LiveUpdateWaitLimit)
+	assert.Equal(t, 400*time.Second, settings.TradingServiceReplayTimeout)
+	assert.Equal(t, 250*time.Second, settings.TradingServiceLongRequestTimeout)
 }
 
 func TestATimingThatMakesNoSenseFallsBackRatherThanStoppingTheConnector(t *testing.T) {
@@ -53,14 +53,14 @@ func TestATimingThatMakesNoSenseFallsBackRatherThanStoppingTheConnector(t *testi
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Setenv("LIVE_UPDATE_WAIT_LIMIT_SECONDS", testCase.declared)
 
-			assert.Equal(t, 10*time.Second, loadApplicationConfig().LiveUpdateWaitLimit,
+			assert.Equal(t, 10*time.Second, newServerSettings().LiveUpdateWaitLimit,
 				"一個打錯的時間不該讓整個外掛起不來")
 		})
 	}
 }
 
 func TestTheConnectorOnlyListensOnLoopbackUnlessTheOperatorSaysOtherwise(t *testing.T) {
-	assert.Equal(t, "127.0.0.1", loadApplicationConfig().ServerBindAddress)
+	assert.Equal(t, "127.0.0.1", newServerSettings().ServerBindAddress)
 }
 
 func TestThePublicAddressesComeFromConfigurationWithoutATrailingSlash(t *testing.T) {
@@ -68,16 +68,16 @@ func TestThePublicAddressesComeFromConfigurationWithoutATrailingSlash(t *testing
 	t.Setenv("TRADING_SERVICE_PUBLIC_URL", "https://trading-api.example.com/")
 	t.Setenv("MCP_PATH", "/connector")
 
-	applicationConfig := loadApplicationConfig()
+	settings := newServerSettings()
 
-	assert.Equal(t, "https://trading-mcp.example.com/connector", applicationConfig.ProtectedResourceUrl())
+	assert.Equal(t, "https://trading-mcp.example.com/connector", settings.ProtectedResourceUrl())
 	assert.Equal(t, "https://trading-mcp.example.com/.well-known/oauth-protected-resource/connector",
-		applicationConfig.ResourceMetadataUrl())
-	assert.Equal(t, "https://trading-api.example.com", applicationConfig.TradingServicePublicUrl)
+		settings.ResourceMetadataUrl())
+	assert.Equal(t, "https://trading-api.example.com", settings.TradingServicePublicUrl)
 }
 
 func TestOpeningItUpIsPossibleButHasToBeSaidOutLoud(t *testing.T) {
 	t.Setenv("SERVER_BIND_ADDRESS", "0.0.0.0")
 
-	assert.Equal(t, "0.0.0.0", loadApplicationConfig().ServerBindAddress)
+	assert.Equal(t, "0.0.0.0", newServerSettings().ServerBindAddress)
 }
