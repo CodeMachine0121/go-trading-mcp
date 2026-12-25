@@ -11,6 +11,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/contractkcandle"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/contractmarketdata"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/health"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/indicator"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/memory"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/kcandle"
@@ -119,6 +120,7 @@ func buildMcpServer(
 	contractmarketdata.Register(server, contractmarketdata.Deps{ToolHandler: toolHandler})
 	tradingsymbol.Register(server, tradingsymbol.Deps{ToolHandler: toolHandler})
 	watchlist.Register(server, watchlist.Deps{ToolHandler: toolHandler})
+	indicator.Register(server, indicator.Deps{ToolHandler: toolHandler})
 
 	return server
 }

@@ -1,7 +1,9 @@
-package main
+package indicator
 
 import (
 	"slices"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
@@ -20,7 +22,7 @@ var indicatorCalculationParameters = []apitool.ToolParameterVo{
 		"本次旋鈕值"),
 }
 
-var indicatorApiTools = []apitool.ApiToolVo{
+var tools = []apitool.ApiToolVo{
 	{
 		Name:        "trading_calculate_indicator",
 		Description: "用算式算一次**現貨**指標（strategyScriptId 與 script 擇一）；合約的用 trading_calculate_contract_indicator。只採用走完的刻度區間、不補洞；與交易時段沒有重疊會被拒絕。",
@@ -47,4 +49,14 @@ var indicatorApiTools = []apitool.ApiToolVo{
 		),
 		WaitTier: apitool.WaitTierLong,
 	},
+}
+
+// Deps is what the composition root hands over.
+type Deps struct {
+	ToolHandler *apitool.Handler
+}
+
+// Register offers the tools that calculate an indicator, of spot and of contracts, on the server.
+func Register(server *mcp.Server, deps Deps) {
+	deps.ToolHandler.Register(server, tools...)
 }
