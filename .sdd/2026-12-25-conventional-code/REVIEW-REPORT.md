@@ -183,3 +183,33 @@ connector does not start: `api tool "trading_health" is declared twice`.
 - **Nit:** 1
 - **Pre-existing:** 0
 - **Spec gaps:** none
+
+## Wave 3a: the market features
+
+**Range:** `47ce7c3..` up to the commit that adds this section. **Review:** not done yet.
+
+`health`, `user`, `kcandle`, `contractkcandle`, `contractmarketdata`, `tradingsymbol`, `watchlist`, `indicator` and
+`chartdrawing`, one commit each. `tool_catalog_{market,contract,chart_drawing}.go` are gone.
+
+### Checked by the author
+
+| Check | Result |
+|---|---|
+| Every commit | build, vet, lint, `singleuse`, unit tests with `-race` and acceptance tests green; `test/acceptance/testdata` identical to `c751ce0` |
+| End of the wave | `go generate ./...` changes nothing |
+| Unit test functions | 423 → 425, none lost |
+| Acceptance test functions | 24 → 24 |
+| Uncovered statements (§3.3) | 33 → 33, of 738 → 759 |
+| `singleuse` baseline | 5 → 5 |
+| Changed expected values | none |
+
+### For the reviewer
+
+- **Two cases of `TestEveryCondensationKindCondensesOnlyWhenSucceeded` became tests of their own**, because no feature
+  may import another: `TestKCandleSeriesIsCondensedOnlyWhenSucceeded` and
+  `TestChartDrawingBoardIsCondensedOnlyWhenSucceeded`. Payload, marker and the three assertions are the same.
+- **`contractkcandle` declares the series tool apart from its table.** How a long series is shortened comes in with
+  `Deps`, so `Register` completes a copy of the declaration.
+- `buildMcpServer` takes the mux since `health` adds an address to it. The helper of the catalogue tests passes an empty
+  one.
+- `.sdd/REVIEW.md`: a change of any `internal/*/delivery.go` counts as a change of the catalogue (Medium).
