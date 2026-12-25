@@ -105,15 +105,15 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 		return vo.TradingServiceResponseVo{}, tradingServiceProxy.transportError(askCtx, readError)
 	}
 
-	response := tradingServiceProxy.responseOf(
-		httpResponse.StatusCode, string(content[:min(len(content), answerSizeCeiling)]))
-	// A refusal that was cut is still a refusal, and an unknown identity still asks to reconnect.
-	if response.Outcome == vo.TradingServiceSucceeded && len(content) > answerSizeCeiling {
+	// Decided before the answer becomes a string, which would copy all of it. A refusal that was cut is still a refusal,
+	// and an unknown identity still asks to reconnect.
+	if len(content) > answerSizeCeiling && outcomeOf(httpResponse.StatusCode) == vo.TradingServiceSucceeded {
 		return vo.TradingServiceResponseVo{}, fmt.Errorf(
 			"%w：超過 %d MiB", domains.ErrTradingServiceAnswerTooLarge, answerSizeCeiling>>20)
 	}
 
-	return response, nil
+	return tradingServiceProxy.responseOf(
+		httpResponse.StatusCode, string(content[:min(len(content), answerSizeCeiling)])), nil
 }
 
 func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
@@ -274,28 +274,27 @@ func drainAndClose(body io.ReadCloser) {
 	_ = body.Close()
 }
 
-// Unauthorized is singled out because it is answered by reconnecting, not rewording.
+// outcomeOf is the verdict a status stands for. Unauthorized is singled out because it is answered by reconnecting, not
+// rewording.
+func outcomeOf(statusCode int) vo.TradingServiceOutcome {
+	switch {
+	case statusCode == http.StatusUnauthorized:
+		return vo.TradingServiceIdentityNotRecognized
+	case statusCode < http.StatusOK || statusCode >= http.StatusMultipleChoices:
+		return vo.TradingServiceRefused
+	default:
+		return vo.TradingServiceSucceeded
+	}
+}
+
 func (tradingServiceProxy *TradingServiceProxy) responseOf(
 	statusCode int,
 	content string,
 ) vo.TradingServiceResponseVo {
-	if statusCode == http.StatusUnauthorized {
-		return vo.TradingServiceResponseVo{
-			Outcome: vo.TradingServiceIdentityNotRecognized,
-			Content: content,
-		}
+	outcome := outcomeOf(statusCode)
+	if outcome == vo.TradingServiceSucceeded && strings.TrimSpace(content) == "" {
+		content = "已完成（交易服務沒有回傳內容）"
 	}
 
-	if statusCode < http.StatusOK || statusCode >= http.StatusMultipleChoices {
-		return vo.TradingServiceResponseVo{Outcome: vo.TradingServiceRefused, Content: content}
-	}
-
-	if strings.TrimSpace(content) == "" {
-		return vo.TradingServiceResponseVo{
-			Outcome: vo.TradingServiceSucceeded,
-			Content: "已完成（交易服務沒有回傳內容）",
-		}
-	}
-
-	return vo.TradingServiceResponseVo{Outcome: vo.TradingServiceSucceeded, Content: content}
+	return vo.TradingServiceResponseVo{Outcome: outcome, Content: content}
 }
