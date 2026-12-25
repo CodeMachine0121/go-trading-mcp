@@ -1,4 +1,4 @@
-package controller
+package httpgzip
 
 import (
 	"compress/gzip"

@@ -13,6 +13,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/service"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/memory"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/httpgzip"
 )
 
 func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
@@ -46,7 +47,7 @@ func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
 
 	router := http.NewServeMux()
 	router.Handle(applicationConfig.McpPath,
-		connectorAuthorizationHandler.Guard(controller.CompressGzip(mcpHandler)))
+		connectorAuthorizationHandler.Guard(httpgzip.CompressGzip(mcpHandler)))
 	connectorauthorization.Register(router, connectorauthorization.Deps{
 		Handler:       connectorAuthorizationHandler,
 		MetadataPaths: []string{resourceMetadataPath, resourceMetadataPath + applicationConfig.McpPath},

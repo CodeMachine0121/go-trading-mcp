@@ -1,4 +1,4 @@
-package controller_test
+package httpgzip
 
 import (
 	"compress/gzip"
@@ -10,8 +10,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/controller"
 )
 
 func TestCompressGzipCompressesJsonWhenClientAcceptsGzip(t *testing.T) {
@@ -28,7 +26,7 @@ func TestCompressGzipCompressesJsonWhenClientAcceptsGzip(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			handler := controller.CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			handler := CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 				writer.Header().Set("Content-Type", "application/json")
 				writer.Header().Set("Content-Length", "99999")
 				_, _ = writer.Write([]byte(payload))
@@ -78,7 +76,7 @@ func TestCompressGzipPassesThroughUncompressedWhenClientRejectsOrOmitsGzip(t *te
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			handler := controller.CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			handler := CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 				writer.Header().Set("Content-Type", "application/json")
 				_, _ = writer.Write([]byte(payload))
 			}))
@@ -170,7 +168,7 @@ func TestCompressGzipSkipsEventStreamsPreEncodedHeadAndBodylessStatuses(t *testi
 			request.Header.Set("Accept-Encoding", "gzip")
 			recorder := httptest.NewRecorder()
 
-			controller.CompressGzip(testCase.handler).ServeHTTP(recorder, request)
+			CompressGzip(testCase.handler).ServeHTTP(recorder, request)
 
 			result := recorder.Result()
 			t.Cleanup(func() { _ = result.Body.Close() })
@@ -188,7 +186,7 @@ func TestCompressGzipSupportsFlusherAndUnwrap(t *testing.T) {
 	flushed := false
 
 	recorder := httptest.NewRecorder()
-	handler := controller.CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+	handler := CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
 		_, _ = writer.Write([]byte(`{"ok":true}`))
 
@@ -215,7 +213,7 @@ func TestCompressGzipSupportsFlusherAndUnwrap(t *testing.T) {
 }
 
 func TestCompressGzipCommitsTheFirstStatusAndNamesTheContentType(t *testing.T) {
-	handler := controller.CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+	handler := CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Link", "</style.css>; rel=preload")
 		writer.WriteHeader(http.StatusEarlyHints)
 		_, _ = writer.Write([]byte("plain words"))
@@ -240,7 +238,7 @@ func TestCompressGzipDoesNotDuplicateVaryAcceptEncoding(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	recorder.Header().Set("Vary", "Origin, Accept-Encoding")
 
-	handler := controller.CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+	handler := CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = writer.Write([]byte(`{"ok":true}`))
 	}))
 
@@ -253,7 +251,7 @@ func TestCompressGzipDoesNotDuplicateVaryAcceptEncoding(t *testing.T) {
 func TestCompressGzipFlushBeforeWriteCommitsHeadersAndCompressesCleanly(t *testing.T) {
 	payload := `{"status":"flushed-first"}`
 	recorder := httptest.NewRecorder()
-	handler := controller.CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+	handler := CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
 		flusher, implementsFlusher := writer.(http.Flusher)
 		require.True(t, implementsFlusher)
@@ -284,7 +282,7 @@ func TestCompressGzipFlushBeforeWriteCommitsHeadersAndCompressesCleanly(t *testi
 
 func TestCompressGzipFlushBeforeWriteSkipsEventStream(t *testing.T) {
 	recorder := httptest.NewRecorder()
-	handler := controller.CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+	handler := CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "text/event-stream")
 		writer.(http.Flusher).Flush()
 		_, _ = writer.Write([]byte("data: event\n\n"))

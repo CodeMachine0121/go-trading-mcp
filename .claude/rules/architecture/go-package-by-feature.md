@@ -31,7 +31,7 @@
 | Domain Model / DTO / VO | `internal/domain/models/` 的 `domains/` / `dto/` / `vo/` |
 | Domain Service（application 的唯一入口） | `internal/domain/service/` |
 | 用例編排，只拿得到 DTO | `internal/application/` |
-| MCP 的入口、gzip | `internal/controller/` |
+| MCP 的入口 | `internal/controller/` |
 | 授權確認結果的短暫記憶 | `internal/infrastructure/memory/` |
 | 呼叫交易服務 | `internal/infrastructure/tradingservice/` |
 
