@@ -66,7 +66,7 @@ be covered by CODEOWNERS (or the platform's equivalent).
 - `internal/infrastructure/tradingservice/connector_authorization_inspection_wire.go`
 - `internal/infrastructure/tradingservice/live_answer.go`
 - `internal/infrastructure/tradingservice/trading_service_proxy.go`
-- `cmd/server/config.go`
+- `cmd/server/server_settings.go`
 - `internal/binancetradingkey/**`
 - `.env.example`
 - `.github/workflows/**`
