@@ -23,6 +23,7 @@ const (
 	metadataPath  = "/.well-known/oauth-protected-resource"
 	oneSecondWait = "TRADING_SERVICE_REQUEST_TIMEOUT_SECONDS=1"
 	oneSecondPeek = "LIVE_UPDATE_WAIT_LIMIT_SECONDS=1"
+	oneHourPeek   = "LIVE_UPDATE_WAIT_LIMIT_SECONDS=3600"
 )
 
 var (
@@ -161,14 +162,10 @@ func TestConnector_PeeksAtTheFirstLiveUpdate(t *testing.T) {
 		close(isLineClosed)
 	})
 
-	// The wait limit is left at ten seconds: an answer that waits for the line to end would come much later than this
-	// one.
-	connector := startConnector(t, backend.URL)
-	asked := time.Now()
-	reply := connector.CallTool(t, peekLiveTool, peekLiveArguments)
+	// The connector would wait an hour for the line to end, much longer than the caller waits for the answer.
+	reply := startConnector(t, backend.URL, oneHourPeek).CallTool(t, peekLiveTool, peekLiveArguments)
 
 	assert.Equal(t, toolReply{Text: `{"status":"forming"}`}, reply)
-	assert.Less(t, time.Since(asked), 8*time.Second)
 	select {
 	case <-isLineClosed:
 	case <-time.After(answerWaitLimit):

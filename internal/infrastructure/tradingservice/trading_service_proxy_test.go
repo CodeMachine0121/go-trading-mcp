@@ -552,15 +552,21 @@ func TestAnOversizedAnswerStopsDrainingAtTheCeiling(t *testing.T) {
 		standIn.Close()
 	})
 
-	proxy := NewTradingServiceProxy(standIn.URL, 5*time.Second)
+	// Nothing but the ceiling ends this call: the body stays open and the wait limit is out of reach.
+	proxy := NewTradingServiceProxy(standIn.URL, time.Hour)
+	returned := make(chan error, 1)
+	go func() {
+		_, err := proxy.Send(context.Background(),
+			apitool.TradingServiceRequestVo{Verb: apitool.RequestVerbRead, Path: "/k-candles"}, "")
+		returned <- err
+	}()
 
-	startedAt := time.Now()
-	_, err := proxy.Send(context.Background(),
-		apitool.TradingServiceRequestVo{Verb: apitool.RequestVerbRead, Path: "/k-candles"}, "")
-
-	require.ErrorIs(t, err, domainerror.ErrTradingServiceAnswerTooLarge)
-	assert.Less(t, time.Since(startedAt), 2*time.Second,
-		"bounded drain must close after 64 KiB rather than waiting for the rest of a runaway body")
+	select {
+	case err := <-returned:
+		assert.ErrorIs(t, err, domainerror.ErrTradingServiceAnswerTooLarge)
+	case <-time.After(20 * time.Second):
+		assert.Fail(t, "the proxy waits for the rest of a body that never ends")
+	}
 }
 
 func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.T) {
