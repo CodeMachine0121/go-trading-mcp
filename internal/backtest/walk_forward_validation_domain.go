@@ -1,4 +1,4 @@
-package domains
+package backtest
 
 import (
 	"encoding/json"

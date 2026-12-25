@@ -6,47 +6,6 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-// backtestParameters are the account rules a replay trades by. Shared by replaying a
-// strategy script and replaying a trading strategy, spot and contract alike.
-//
-// The test for belonging here is one question: **does that endpoint actually use it?**
-// The two exit distances do — both replays read them, because a trading strategy has
-// no opinion about what its owner can sit through — so they are here, and a box added
-// once is a box both abilities get.
-//
-// **Which set of rules to trade by is not here, and neither is borrowing.** A spot
-// replay has one set of rules and lends nothing, so there is nothing to ask. The
-// contract replays extend this list with their own boxes (contractBacktestParameters),
-// the way contract candles are their own line rather than a flag on spot ones — a box
-// here would put a choice back on the two replays that cannot honour it. The spot ones
-// extend it too (spotBacktestParameters): only they accumulate or replay a portfolio,
-// which is also why the symbol and the starting capital are not here — a contract
-// replay always needs both, and a spot one does not.
-var backtestParameters = []apitool.ToolParameterVo{
-	apitool.NewRequiredBodyParameterVo("startTime", apitool.ToolParameterKindString, "起點"),
-	apitool.NewRequiredBodyParameterVo("endTime", apitool.ToolParameterKindString, "終點"),
-	apitool.NewOptionalBodyParameterVo("fillTiming", apitool.ToolParameterKindString,
-		"close（預設，當根收盤價）或 nextOpen（下根開盤價，最後一根不成交）。研發短線策略請用 nextOpen"),
-	apitool.NewOptionalBodyParameterVo("validationStartTime", apitool.ToolParameterKindString,
-		"切成調參段（inSample）與驗證段（validation）的時刻，兩段各自空手重演；不給則只有整段"),
-	apitool.NewOptionalBodyParameterVo("positionSizingMode", apitool.ToolParameterKindString,
-		"allIn（預設）／percentage／fixedAmount"),
-	apitool.NewOptionalBodyParameterVo("positionSizingValue", apitool.ToolParameterKindString,
-		"搭配 positionSizingMode 的數字"),
-	apitool.NewOptionalBodyParameterVo("stopLossPercentage", apitool.ToolParameterKindString,
-		"止損距進場價。不給就是不模擬止損。與機器人 positionPlan 同名、不同事"),
-	apitool.NewOptionalBodyParameterVo("takeProfitPercentage", apitool.ToolParameterKindString,
-		"止盈距進場價，可單獨給。同一根同時碰到止損與止盈算止損"),
-	apitool.NewOptionalBodyParameterVo("entryCostPercentage", apitool.ToolParameterKindString,
-		"開倉手續費，佔押下去的金額（合約為名目）。不給就是不計，成績偏樂觀；比較不同交易頻率時務必填"),
-	apitool.NewOptionalBodyParameterVo("exitCostPercentage", apitool.ToolParameterKindString,
-		"平倉手續費與稅。不給時沿用 entryCostPercentage。參考（先向使用者確認）：台股買 0.0855、賣 0.3855；幣安吃單各 0.1"),
-	apitool.NewOptionalBodyParameterVo("slippagePercentage", apitool.ToolParameterKindString,
-		"每次成交的不利滑點（強平不算）。不給就是不計，成績偏樂觀"),
-	apitool.NewOptionalBodyParameterVo("parameterSweep", apitool.ToolParameterKindObject, "參數掃描，寫法見 trading_get_backtest_run"),
-	apitool.NewOptionalBodyParameterVo("walkForwardValidation", apitool.ToolParameterKindObject, "滾動驗證，寫法見 trading_get_backtest_run"),
-}
-
 // apiToolCatalog is everything this connector can do.
 //
 // **One thing the trading service offers is deliberately not here: its own chat
@@ -73,9 +32,6 @@ var backtestParameters = []apitool.ToolParameterVo{
 // connector cutting the ask off and having it read as a retryable outage.
 func apiToolCatalog() []apitool.ApiToolVo {
 	return slices.Concat(
-		backtestApiTools,
-		contractBacktestApiTools,
-		backtestRunApiTools,
 		strategyBotApiTools,
 		telegramDeliveryApiTools,
 		binanceTradingKeyApiTools,

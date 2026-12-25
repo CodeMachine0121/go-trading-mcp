@@ -1,4 +1,4 @@
-package domains_test
+package backtest
 
 import (
 	"encoding/json"
@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 // aReplayResultWith is a replay result with that many equity points and trades, point
@@ -45,7 +45,7 @@ func condensedOf(t *testing.T, content string) condensedReplay {
 
 	condensed := condensedReplay{}
 	require.NoError(t, json.Unmarshal(
-		[]byte(domains.NewReplayResultDomain(content).ToCondensedContent()), &condensed))
+		[]byte(NewReplayResultDomain(content).ToCondensedContent()), &condensed))
 
 	return condensed
 }
@@ -65,7 +65,7 @@ func TestAShortReplayResultIsHandedOnExactlyAsItArrived(t *testing.T) {
 		aReplayResultWith(200, 100, ""),
 		aReplayResultWith(3, 1, ""),
 	} {
-		assert.Equal(t, content, domains.NewReplayResultDomain(content).ToCondensedContent())
+		assert.Equal(t, content, NewReplayResultDomain(content).ToCondensedContent())
 	}
 }
 
@@ -114,7 +114,7 @@ func TestOnlyTheMostRecentDepositsAndPurchasesAreKeptAndTheTotalIsSaid(t *testin
 			detail := struct {
 				Result map[string]json.RawMessage `json:"result"`
 			}{}
-			require.NoError(t, json.Unmarshal([]byte(domains.NewReplayResultDomain(
+			require.NoError(t, json.Unmarshal([]byte(NewReplayResultDomain(
 				`{"id":40,"status":"succeeded","result":{"twr":0.1425,"deposits":[`+strings.Join(deposits, ",")+
 					`],"orders":[`+strings.Join(orders, ",")+`]}}`).ToCondensedContent()), &detail))
 
@@ -151,12 +151,12 @@ func TestTheReportCardIsNeverTouched(t *testing.T) {
 
 func TestWhatIsNotAReplayResultIsHandedOnUntouched(t *testing.T) {
 	for _, content := range []string{"已完成（交易服務沒有回傳內容）", "[1,2,3]", `{"message":"驗證起點必須落在期間之內"}`} {
-		assert.Equal(t, content, domains.NewReplayResultDomain(content).ToCondensedContent())
+		assert.Equal(t, content, NewReplayResultDomain(content).ToCondensedContent())
 	}
 }
 
 func TestCondensingDoesNotEscapeWhatTheTradingServiceWrote(t *testing.T) {
-	content := domains.NewReplayResultDomain(
+	content := NewReplayResultDomain(
 		aReplayResultWith(300, 0, `,"note":"<短線> & 合約"`)).ToCondensedContent()
 
 	assert.Contains(t, content, `"note":"<短線> & 合約"`)
@@ -173,7 +173,7 @@ func condensedDetailOf(t *testing.T, content string) condensedRunDetail {
 
 	detail := condensedRunDetail{}
 	require.NoError(t, json.Unmarshal(
-		[]byte(domains.NewReplayResultDomain(content).ToCondensedContent()), &detail))
+		[]byte(NewReplayResultDomain(content).ToCondensedContent()), &detail))
 
 	return detail
 }
@@ -204,7 +204,7 @@ func TestABacktestRunWithoutAResultIsHandedOnUntouched(t *testing.T) {
 		`{"id":41,"status":"queued"}`,
 		`{"id":42,"status":"failed","failureReason":"超過時間上限","result":null}`,
 	} {
-		assert.Equal(t, content, domains.NewReplayResultDomain(content).ToCondensedContent())
+		assert.Equal(t, content, NewReplayResultDomain(content).ToCondensedContent())
 	}
 }
 
@@ -212,7 +212,7 @@ func TestNestedReplayResultCondensationPreservesExactDecimalsAndReturnsUntouched
 	shortNestedResult := aReplayResultWith(50, 20,
 		`,"inSample":`+aReplayResultWith(30, 10, "")+`,"validation":`+aReplayResultWith(40, 15, ""))
 	shortNested := `{"id":40,"status":"succeeded","result":` + shortNestedResult + `}`
-	content, hint := withoutReadingHint(t, domains.NewReplayResultDomain(shortNested).ToCondensedContent())
+	content, hint := withoutReadingHint(t, NewReplayResultDomain(shortNested).ToCondensedContent())
 	assert.NotEmpty(t, hint)
 	assert.JSONEq(t, `{"id":40,"status":"succeeded"}`, content.runWithoutResult)
 	assert.Equal(t, shortNestedResult, content.result)
@@ -280,4 +280,27 @@ func TestCondensingLeavesEveryPartsBuyAndHoldBenchmarkAlone(t *testing.T) {
 			assert.Equal(t, testCase.expectedSegments[1], string(condensed.Validation.Summary))
 		})
 	}
+}
+
+func TestReplayResultIsCondensedOnlyWhenSucceeded(t *testing.T) {
+	largePayload := aReplayResultWith(300, 0, "")
+	tool := apitool.ApiToolVo{
+		Name: "replay", Description: "重演",
+		Verb: apitool.RequestVerbRead, Path: "/r",
+		Condense: func(content string) string {
+			return NewReplayResultDomain(content).ToCondensedContent()
+		},
+	}.ToDomain(apitool.WaitLimitsVo{})
+
+	succeeded := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceSucceeded, Content: largePayload})
+	assert.Contains(t, succeeded.Content, `"equityCurvePointTotalCount":300`)
+
+	refused := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceRefused, Content: largePayload})
+	assert.Equal(t, largePayload, refused.Content)
+
+	unrecognized := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceIdentityNotRecognized, Content: largePayload})
+	assert.Equal(t, largePayload, unrecognized.Content)
 }

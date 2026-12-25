@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
@@ -72,4 +73,27 @@ func TestStrategyBotRunsHandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *te
 				domains.NewStrategyBotRunsResponseDomain(testCase.content).ToCondensedContent())
 		})
 	}
+}
+
+func TestStrategyBotRunsAreCondensedOnlyWhenSucceeded(t *testing.T) {
+	largePayload := aBotRunsArrayWith(55)
+	tool := apitool.ApiToolVo{
+		Name: "runs", Description: "紀錄",
+		Verb: apitool.RequestVerbRead, Path: "/b",
+		Condense: func(content string) string {
+			return domains.NewStrategyBotRunsResponseDomain(content).ToCondensedContent()
+		},
+	}.ToDomain(apitool.WaitLimitsVo{})
+
+	succeeded := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceSucceeded, Content: largePayload})
+	assert.Contains(t, succeeded.Content, `"totalCount":55`)
+
+	refused := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceRefused, Content: largePayload})
+	assert.Equal(t, largePayload, refused.Content)
+
+	unrecognized := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceIdentityNotRecognized, Content: largePayload})
+	assert.Equal(t, largePayload, unrecognized.Content)
 }

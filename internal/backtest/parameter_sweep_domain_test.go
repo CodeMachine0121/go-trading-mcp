@@ -1,4 +1,4 @@
-package domains_test
+package backtest
 
 import (
 	"encoding/json"
@@ -8,8 +8,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 type condensedMatrix struct {
@@ -38,7 +36,7 @@ func aSweepMatrix(axes []string, cells []string) string {
 
 func condensedMatrixOf(t *testing.T, matrix string) condensedMatrix {
 	t.Helper()
-	content, isMatrix := domains.NewParameterSweepResultDomain([]byte(matrix)).ToCondensedContent()
+	content, isMatrix := NewParameterSweepResultDomain([]byte(matrix)).ToCondensedContent()
 	require.True(t, isMatrix)
 	condensed := condensedMatrix{}
 	require.NoError(t, json.Unmarshal([]byte(content), &condensed))
@@ -93,7 +91,7 @@ func TestAParameterSweepIsLaidOutAsOneTablePerFigure(t *testing.T) {
 		assert.Equal(t, "null", tableOf(t, condensed, "whole", "winRate")[0][0])
 		assert.NotContains(t, condensed.Segments["whole"], "maintenanceMarginBasis")
 		assert.Empty(t, condensed.FailedCells)
-		content, _ := domains.NewParameterSweepResultDomain(
+		content, _ := NewParameterSweepResultDomain(
 			[]byte(aSweepMatrix([]string{emaPeriodAxis, stopLossAxis}, twoAxisCells(aSweepSummary)))).ToCondensedContent()
 		assert.Equal(t, 1, strings.Count(content, `"totalReturnRate":[`), "one table per figure")
 	})
@@ -190,7 +188,7 @@ func TestAnythingButAReadableMatrixIsNotLaidOut(t *testing.T) {
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			_, isMatrix := domains.NewParameterSweepResultDomain([]byte(testCase.content)).ToCondensedContent()
+			_, isMatrix := NewParameterSweepResultDomain([]byte(testCase.content)).ToCondensedContent()
 
 			assert.False(t, isMatrix)
 		})
@@ -202,7 +200,7 @@ func TestABacktestRunDetailCarryingAMatrixIsLaidOut(t *testing.T) {
 	detail := `{"id":40,"status":"succeeded","parameterSweep":{"axes":[],"cellCount":6},"result":` + matrix + `}`
 
 	condensed := map[string]json.RawMessage{}
-	require.NoError(t, json.Unmarshal([]byte(domains.NewReplayResultDomain(detail).ToCondensedContent()), &condensed))
+	require.NoError(t, json.Unmarshal([]byte(NewReplayResultDomain(detail).ToCondensedContent()), &condensed))
 
 	assert.JSONEq(t, `"succeeded"`, string(condensed["status"]))
 	assert.JSONEq(t, `{"axes":[],"cellCount":6}`, string(condensed["parameterSweep"]))
@@ -211,16 +209,16 @@ func TestABacktestRunDetailCarryingAMatrixIsLaidOut(t *testing.T) {
 	assert.Equal(t, 6, result.CellCount)
 	assert.Contains(t, result.Segments["whole"], "totalReturnRate")
 
-	_, hint := withoutReadingHint(t, domains.NewReplayResultDomain(detail).ToCondensedContent())
+	_, hint := withoutReadingHint(t, NewReplayResultDomain(detail).ToCondensedContent())
 	assert.Contains(t, hint, "不挑最佳一組")
 }
 
 func TestABacktestRunDetailWithoutAMatrixIsPassedOnAsBefore(t *testing.T) {
 	stillRunning := `{"id":40,"status":"running","progressPercent":50,"parameterSweep":{"axes":[],"cellCount":6},"result":null}`
-	assert.Equal(t, stillRunning, domains.NewReplayResultDomain(stillRunning).ToCondensedContent())
+	assert.Equal(t, stillRunning, NewReplayResultDomain(stillRunning).ToCondensedContent())
 
 	shortReport := aReplayResultWith(3, 2, "")
-	content, hint := withoutReadingHint(t, domains.NewReplayResultDomain(
+	content, hint := withoutReadingHint(t, NewReplayResultDomain(
 		`{"id":41,"status":"succeeded","result":`+shortReport+`}`).ToCondensedContent())
 	assert.NotEmpty(t, hint)
 	assert.JSONEq(t, `{"id":41,"status":"succeeded"}`, content.runWithoutResult)
@@ -244,7 +242,7 @@ func TestAHundredCellSplitContractSweepComesBackAsOneSmallerAnswer(t *testing.T)
 	}
 	matrix := aSweepMatrix([]string{axis, strings.Replace(axis, "stopLossPercentage", "leverage", 1)}, cells)
 
-	content, isMatrix := domains.NewParameterSweepResultDomain([]byte(matrix)).ToCondensedContent()
+	content, isMatrix := NewParameterSweepResultDomain([]byte(matrix)).ToCondensedContent()
 
 	require.True(t, isMatrix)
 	assert.Less(t, len(content), len(matrix))

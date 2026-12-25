@@ -1,4 +1,4 @@
-package domains_test
+package backtest
 
 import (
 	"encoding/json"
@@ -8,8 +8,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 // aWalkForwardWindow is one window as the trading service writes it; the validation return names the window.
@@ -47,7 +45,7 @@ type condensedWalkForward struct {
 
 func condensedWalkForwardOf(t *testing.T, result string) (condensedWalkForward, string) {
 	t.Helper()
-	content, isWalkForward := domains.NewWalkForwardValidationResultDomain([]byte(result)).ToCondensedContent()
+	content, isWalkForward := NewWalkForwardValidationResultDomain([]byte(result)).ToCondensedContent()
 	require.True(t, isWalkForward)
 	condensed := condensedWalkForward{}
 	require.NoError(t, json.Unmarshal([]byte(content), &condensed))
@@ -140,7 +138,7 @@ func TestWhatIsNotAWalkForwardValidationResultIsLeftAlone(t *testing.T) {
 		`{"windows":null}`,
 		`not json`,
 	} {
-		_, isWalkForward := domains.NewWalkForwardValidationResultDomain([]byte(content)).ToCondensedContent()
+		_, isWalkForward := NewWalkForwardValidationResultDomain([]byte(content)).ToCondensedContent()
 
 		assert.False(t, isWalkForward, content)
 	}
@@ -153,9 +151,9 @@ func TestABacktestRunDetailLaysOutAWalkForwardValidationAndLeavesASweepToItsTabl
 		aSweepCell(`"2"`, aSweepSummary("a")) + `,` + aSweepCell(`"3"`, aSweepSummary("b")) + `]}}`
 
 	walking := map[string]json.RawMessage{}
-	require.NoError(t, json.Unmarshal([]byte(domains.NewReplayResultDomain(walkingDetail).ToCondensedContent()), &walking))
+	require.NoError(t, json.Unmarshal([]byte(NewReplayResultDomain(walkingDetail).ToCondensedContent()), &walking))
 	swept := map[string]json.RawMessage{}
-	require.NoError(t, json.Unmarshal([]byte(domains.NewReplayResultDomain(sweptDetail).ToCondensedContent()), &swept))
+	require.NoError(t, json.Unmarshal([]byte(NewReplayResultDomain(sweptDetail).ToCondensedContent()), &swept))
 
 	walkingResult := condensedWalkForward{}
 	require.NoError(t, json.Unmarshal(walking["result"], &walkingResult))
@@ -165,9 +163,9 @@ func TestABacktestRunDetailLaysOutAWalkForwardValidationAndLeavesASweepToItsTabl
 	assert.Contains(t, string(swept["result"]), `"segments"`)
 	assert.NotContains(t, string(swept["result"]), `"windows"`)
 
-	_, walkingHint := withoutReadingHint(t, domains.NewReplayResultDomain(walkingDetail).ToCondensedContent())
+	_, walkingHint := withoutReadingHint(t, NewReplayResultDomain(walkingDetail).ToCondensedContent())
 	assert.Contains(t, walkingHint, "walkForwardEfficiency")
-	_, sweptHint := withoutReadingHint(t, domains.NewReplayResultDomain(sweptDetail).ToCondensedContent())
+	_, sweptHint := withoutReadingHint(t, NewReplayResultDomain(sweptDetail).ToCondensedContent())
 	assert.NotContains(t, sweptHint, "walkForwardEfficiency")
 }
 

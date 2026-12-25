@@ -1,4 +1,4 @@
-package domains_test
+package backtest
 
 import (
 	"encoding/json"
@@ -7,8 +7,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 // explainedRun is a run's detail with its guide taken out: what is left must be what the
@@ -107,7 +105,7 @@ func TestEachKindOfReplayResultCarriesItsOwnGuide(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			hint, isRecognised := domains.NewReplayReadingHintDomain([]byte(testCase.content)).Hint()
+			hint, isRecognised := NewReplayReadingHintDomain([]byte(testCase.content)).Hint()
 
 			require.True(t, isRecognised)
 			for _, expected := range testCase.contains {
@@ -126,7 +124,7 @@ func TestAResultItDoesNotRecogniseHasNoGuide(t *testing.T) {
 		`null`, `[]`, `"done"`, `not json`, `{"symbol":"BTCUSDT"}`, `{"summary":null}`,
 		`{"axes":[],"cells":[]}`, `{"windows":"later"}`,
 	} {
-		_, isRecognised := domains.NewReplayReadingHintDomain([]byte(content)).Hint()
+		_, isRecognised := NewReplayReadingHintDomain([]byte(content)).Hint()
 
 		assert.False(t, isRecognised, content)
 	}
@@ -145,13 +143,13 @@ func TestABacktestRunThatIsNotFinishedOrNotRecognisedIsHandedOnWithoutAGuide(t *
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			assert.Equal(t, testCase.content, domains.NewReplayResultDomain(testCase.content).ToCondensedContent())
+			assert.Equal(t, testCase.content, NewReplayResultDomain(testCase.content).ToCondensedContent())
 		})
 	}
 }
 
 func TestOnlyTheWholeResultCarriesTheGuide(t *testing.T) {
-	content := domains.NewReplayResultDomain(`{"id":1,"status":"succeeded","result":` +
+	content := NewReplayResultDomain(`{"id":1,"status":"succeeded","result":` +
 		aReplayResultWith(500, 1, `,"inSample":`+aReplayResultWith(500, 1, "")+`,"validation":`+aReplayResultWith(500, 1, "")) + `}`).
 		ToCondensedContent()
 

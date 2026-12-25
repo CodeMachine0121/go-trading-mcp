@@ -1,4 +1,4 @@
-package domains_test
+package backtest
 
 import (
 	"context"
@@ -13,7 +13,6 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 const jamesAccessToken = "james-token"
@@ -56,7 +55,7 @@ func replayStrategyScript() apitool.ApiToolVo {
 		Verb: apitool.RequestVerbSubmit, Path: "/backtests",
 		WaitTier: apitool.WaitTierBacktest,
 		Condense: func(content string) string {
-			return domains.NewReplayResultDomain(content).ToCondensedContent()
+			return NewReplayResultDomain(content).ToCondensedContent()
 		},
 	}
 }
@@ -153,7 +152,7 @@ func TestAReplayAbilityWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) {
 		Verb: apitool.RequestVerbSubmit, Path: "/backtests",
 		WaitTier: apitool.WaitTierBacktest,
 		Condense: func(content string) string {
-			return domains.NewReplayResultDomain(content).ToCondensedContent()
+			return NewReplayResultDomain(content).ToCondensedContent()
 		},
 	}.ToDomain(apitool.WaitLimitsVo{Backtest: 120 * time.Second})
 
@@ -182,54 +181,4 @@ func TestAnOrdinaryAbilityNeitherWaitsLongerNorCondenses(t *testing.T) {
 
 	relayed := ordinary.Relayed(apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: longContent})
 	assert.Equal(t, longContent, relayed.Content)
-}
-
-func TestEveryCondensationKindCondensesOnlyWhenSucceeded(t *testing.T) {
-	testCases := []struct {
-		name               string
-		tool               apitool.ApiToolVo
-		largePayload       string
-		expectedMarkerJson string
-	}{
-		{
-			name: "replay result",
-			tool: apitool.ApiToolVo{
-				Name: "replay", Description: "重演",
-				Verb: apitool.RequestVerbRead, Path: "/r",
-				Condense: func(content string) string {
-					return domains.NewReplayResultDomain(content).ToCondensedContent()
-				},
-			},
-			largePayload:       aReplayResultWith(300, 0, ""),
-			expectedMarkerJson: `"equityCurvePointTotalCount":300`,
-		},
-		{
-			name: "strategy bot runs",
-			tool: apitool.ApiToolVo{
-				Name: "runs", Description: "紀錄",
-				Verb: apitool.RequestVerbRead, Path: "/b",
-				Condense: func(content string) string {
-					return domains.NewStrategyBotRunsResponseDomain(content).ToCondensedContent()
-				},
-			},
-			largePayload:       aBotRunsArrayWith(55),
-			expectedMarkerJson: `"totalCount":55`,
-		},
-	}
-
-	for _, testCase := range testCases {
-		t.Run(testCase.name, func(t *testing.T) {
-			succeeded := testCase.tool.ToDomain(apitool.WaitLimitsVo{}).Relayed(apitool.TradingServiceResponseVo{
-				Outcome: apitool.TradingServiceSucceeded, Content: testCase.largePayload})
-			assert.Contains(t, succeeded.Content, testCase.expectedMarkerJson)
-
-			refused := testCase.tool.ToDomain(apitool.WaitLimitsVo{}).Relayed(apitool.TradingServiceResponseVo{
-				Outcome: apitool.TradingServiceRefused, Content: testCase.largePayload})
-			assert.Equal(t, testCase.largePayload, refused.Content)
-
-			unrecognized := testCase.tool.ToDomain(apitool.WaitLimitsVo{}).Relayed(apitool.TradingServiceResponseVo{
-				Outcome: apitool.TradingServiceIdentityNotRecognized, Content: testCase.largePayload})
-			assert.Equal(t, testCase.largePayload, unrecognized.Content)
-		})
-	}
 }
