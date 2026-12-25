@@ -177,7 +177,7 @@ connector does not start: `api tool "trading_health" is declared twice`.
 
 | ID | Grade | Tags | Location | Failing scenario | Status |
 |---|---|---|---|---|---|
-| W2-N1 | Nit | | `cmd/server/assembled_server_test.go:167-177` | Given a test that passes `apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceIdentityNotRecognized, ...}` to `offeredTool.AnswerTo` (or `answerOf`), the MCP layer collapses every non-succeeded outcome to `IsError: true`, so `AnswerTo` maps `isError` back to `apitool.TradingServiceRefused` rather than `TradingServiceIdentityNotRecognized`. No current test in `cmd/server/` passes `TradingServiceIdentityNotRecognized` to `AnswerTo`/`answerOf`, so nothing is mis-asserted today; worth keeping in mind when these helpers move to `internal/apitool/apitooltest` in wave 6. | open |
+| W2-N1 | Nit | | `cmd/server/assembled_server_test.go:167-177` | Given a test that passes `apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceIdentityNotRecognized, ...}` to `offeredTool.AnswerTo` (or `answerOf`), the MCP layer collapses every non-succeeded outcome to `IsError: true`, so `AnswerTo` maps `isError` back to `apitool.TradingServiceRefused` rather than `TradingServiceIdentityNotRecognized`. No current test in `cmd/server/` passes `TradingServiceIdentityNotRecognized` to `AnswerTo`/`answerOf`, so nothing is mis-asserted today; worth keeping in mind when these helpers move to `internal/apitool/apitooltest` in wave 6. | fixed in `66703fd` |
 
 - **Important:** 0 (0 security)
 - **Nit:** 1
@@ -484,7 +484,7 @@ Two comparisons by script, not in the repository:
 
 | ID | Wave | Grade | Tags | Location | Failing scenario | Status |
 |---|---|---|---|---|---|---|
-| W4-N1 | 4 | Nit | | `internal/apitool/domain.go:78` (`internal/apitool/vo.go:92`) | Given a tool call with large `ToolParameterInBody` arguments (such as a strategy `script` string or `parameterSweep` / `drawings` JSON), `BuildRequest` evaluates `arguments.PlainTextAt(parameter.Name)` before calling `parameter.PlaceValue`, running `json.Unmarshal` and allocating a string copy for every body parameter only for `PlaceValue` to discard `value` in the `ToolParameterInBody` branch. Passing `arguments ToolArgumentsDomain` to `PlaceValue` (matching `IsMissingIn` right above it) avoids the wasted decode and allocation while preserving identical behaviour. | open |
+| W4-N1 | 4 | Nit | | `internal/apitool/domain.go:78` (`internal/apitool/vo.go:92`) | Given a tool call with large `ToolParameterInBody` arguments (such as a strategy `script` string or `parameterSweep` / `drawings` JSON), `BuildRequest` evaluates `arguments.PlainTextAt(parameter.Name)` before calling `parameter.PlaceValue`, running `json.Unmarshal` and allocating a string copy for every body parameter only for `PlaceValue` to discard `value` in the `ToolParameterInBody` branch. Passing `arguments ToolArgumentsDomain` to `PlaceValue` (matching `IsMissingIn` right above it) avoids the wasted decode and allocation while preserving identical behaviour. | fixed in `28cfa9f` |
 
 - **Important:** 0 (0 security)
 - **Nit:** 1 (1 in Wave 4, 0 in Wave 5)
@@ -646,11 +646,40 @@ the tests of the two handlers. The proxy's own tests check it: 503 and the cut c
 
 | ID | Wave | Grade | Tags | Location | Failing scenario | Status |
 |---|---|---|---|---|---|---|
-| W6-N1 | 6 | Nit | | `internal/apitool/delivery_test.go:169-181` (same pattern at `140-318` and `internal/connectorauthorization/delivery_test.go:93-178`) | Given a regression that forwards a non-Bearer `Authorization` header (e.g. `"Basic amFtZXM6c2VjcmV0"`), `tradingService.Send` fails its testify expectation inside the `httptest.NewServer` handler goroutine, calling `t.FailNow()` (`runtime.Goexit()`). That kills the server goroutine without closing the connection while the test goroutine stays blocked in `assistantSession.CallTool(context.Background(), ...)` until `go test` times out (10 min default), and invokes `FailNow` off the test goroutine. **Quick-failing fix (cheap):** match `mock.Anything` for the token in `RunAndReturn`, capture `forwardedToken`, and assert `assert.Empty(t, forwardedToken)` on the test goroutine (fails in `<1 ms` with an exact diff); optionally set a 5 s timeout on the test HTTP client / `CallTool` context in `connectedAssistant` and `callConnector` so unexpected-call `Goexit` failures also fail promptly. | open |
-| W6-N2 | 6 | Nit | | `internal/connectorauthorization/usecase_test.go:48-52` (`internal/connectorauthorization/delivery_test.go:31-32`, `REVIEW-REPORT.md:552`) | Given a regression in `verdictInspections` that loops and calls `rememberedVerdicts.Find` repeatedly on a single uncontended lookup, `remembersNoVerdict()` has no `Once()`/`Times(n)` (or `.Maybe()`), so testify accepts any call count ≥1 — conflicting literally with `.sdd/REVIEW.md:25` ("an expectation without `Once()` or `Times(n)`, which accepts any number of calls"). Also `delivery_test.go:31-32` uses `.Maybe()` on `Find`/`Save`, whereas `REVIEW-REPORT.md:552` says `Maybe()` is used only in `apitooltest`. No business-logic check is lost because every `Inspect`/`Send`/`Save` expectation in `usecase_test.go` uses `Once()`/`Times(n)` and both cache-hit and singleflight double-check paths are pinned with `.Once()` at lines 156 and 170–173. | open |
-| W6-N3 | 6 | Nit | | `cmd/server/tool_catalog_order_flow_test.go:11,37` | Mechanical `Box` → `Parameter` rename produced duplicated words in two test names (`TestToolCatalog_EveryParameterParameterNamesTheFourKindsTheSameWay` and `TestToolCatalog_OnlyARunsParameterParameterTalksAboutThisTimesValues`), making `-run` filtering awkward. Cosmetic only. | open |
+| W6-N1 | 6 | Nit | | `internal/apitool/delivery_test.go:169-181` (same pattern at `140-318` and `internal/connectorauthorization/delivery_test.go:93-178`) | Given a regression that forwards a non-Bearer `Authorization` header (e.g. `"Basic amFtZXM6c2VjcmV0"`), `tradingService.Send` fails its testify expectation inside the `httptest.NewServer` handler goroutine, calling `t.FailNow()` (`runtime.Goexit()`). That kills the server goroutine without closing the connection while the test goroutine stays blocked in `assistantSession.CallTool(context.Background(), ...)` until `go test` times out (10 min default), and invokes `FailNow` off the test goroutine. **Quick-failing fix (cheap):** match `mock.Anything` for the token in `RunAndReturn`, capture `forwardedToken`, and assert `assert.Empty(t, forwardedToken)` on the test goroutine (fails in `<1 ms` with an exact diff); optionally set a 5 s timeout on the test HTTP client / `CallTool` context in `connectedAssistant` and `callConnector` so unexpected-call `Goexit` failures also fail promptly. | fixed in `5fb1410` |
+| W6-N2 | 6 | Nit | | `internal/connectorauthorization/usecase_test.go:48-52` (`internal/connectorauthorization/delivery_test.go:31-32`, `REVIEW-REPORT.md:552`) | Given a regression in `verdictInspections` that loops and calls `rememberedVerdicts.Find` repeatedly on a single uncontended lookup, `remembersNoVerdict()` has no `Once()`/`Times(n)` (or `.Maybe()`), so testify accepts any call count ≥1 — conflicting literally with `.sdd/REVIEW.md:25` ("an expectation without `Once()` or `Times(n)`, which accepts any number of calls"). Also `delivery_test.go:31-32` uses `.Maybe()` on `Find`/`Save`, whereas `REVIEW-REPORT.md:552` says `Maybe()` is used only in `apitooltest`. No business-logic check is lost because every `Inspect`/`Send`/`Save` expectation in `usecase_test.go` uses `Once()`/`Times(n)` and both cache-hit and singleflight double-check paths are pinned with `.Once()` at lines 156 and 170–173. | fixed in `4ca15c6` |
+| W6-N3 | 6 | Nit | | `cmd/server/tool_catalog_order_flow_test.go:11,37` | Mechanical `Box` → `Parameter` rename produced duplicated words in two test names (`TestToolCatalog_EveryParameterParameterNamesTheFourKindsTheSameWay` and `TestToolCatalog_OnlyARunsParameterParameterTalksAboutThisTimesValues`), making `-run` filtering awkward. Cosmetic only. | fixed in `bef8149` |
 
 - **Important:** 0 (0 security)
 - **Nit:** 3 (3 in Wave 6, 0 in Wave 7)
 - **Pre-existing:** 0
 - **Spec gaps:** none
+
+## Final fix round
+
+- **Commits:** `5fb1410..bef8149` (3, first and last included), and the one that adds this section
+- **Author's status:** done; the three nits of wave 6 are fixed, none is open. W2-N1 and W4-N1 were
+  fixed in wave 6 but still marked open; their rows are corrected
+- **Behaviour:** only tests and documents changed; `test/acceptance/testdata` is untouched and no expected value was edited
+
+| Finding | Commit | Fix |
+|---|---|---|
+| W6-N1 | `5fb1410` | the tests of `apitool` compare the forwarded token and request themselves, after the call. A request whose goroutine ends without an answer is answered with an error. A call gives up after 5 s, there and in `callConnector` |
+| W6-N2 | `4ca15c6` | `remembersNoVerdict` takes the exact number of lookups: 2 for each verdict, 4 for two calls, 17 for 16 callers at once, 3 for two callers. The tests of the handler count `Find`, `Inspect` and `Save`. `Maybe()` is left in `apitooltest` only, and the table of wave 6 says so |
+| W6-N3 | `bef8149` | `TestToolCatalog_TheFourParameterKindsAreNamedTheSameWayEverywhere` and `TestToolCatalog_OnlyARunTakesParameterValues`; `TESTS.md` follows |
+
+**A time limit alone was not enough for W6-N1.** `CallTool` came back after 5 s, but closing the test server then waited
+for the request whose goroutine was gone. That is why such a request is answered (`answeringEveryRequest`).
+
+Breaking the code in a copy:
+
+| Break | Before | Now |
+|---|---|---|
+| a scheme other than Bearer is forwarded | no result within the limit of 30 s | fails in under 0.01 s: `Should be empty, but was Basic …` |
+| a request is sent twice | not run | eight tests fail, each in under 0.01 s |
+| the wrong token is inspected | not run | the tests of the handler fail after 5 s each |
+| the memory is asked once more, by the caller or in the inspection | accepted, as W6-N2 says; not run | the mock names the call too many; a test that waits for the verdict fails after 5 s |
+| a verdict is never saved | not run | seven tests fail at once, two of them tests of the handler |
+
+Checked for each of the three commits: build, vet, lint, `singleuse`, unit tests with `-race` and the acceptance tests are
+green. Still 432 unit and 24 acceptance test functions.

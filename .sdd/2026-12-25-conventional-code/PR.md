@@ -17,7 +17,8 @@ It is also far over 800 changed lines, most of them moves.
 
 ## Before the merge
 
-- An independent review of waves 6 and 7, then of the whole range `c751ce0..HEAD`.
+- An independent review of the whole range `c751ce0..HEAD`. Waves 6 and 7 are reviewed: PASS, and their three nits are
+  fixed (`REVIEW-REPORT.md`, final fix round).
 - `tools/backendanswers -check` against the deployed commit of go-trading.
 - `docker build .`, and the image answers `/health`.
 
