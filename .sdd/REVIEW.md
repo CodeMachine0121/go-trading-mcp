@@ -64,6 +64,7 @@ be covered by CODEOWNERS (or the platform's equivalent).
 - `internal/controller/mcp_caller.go`
 - `internal/application/connector_authorization_application.go`
 - `internal/domain/service/connector_authorization_service.go`
+- `internal/domain/service/verdict_inspections.go`
 - `internal/domain/models/domains/connector_authorization_domain.go`
 - `internal/infrastructure/persistence/connector_authorization_verdict_repository.go`
 - `internal/infrastructure/tradingservice/connector_authorization_inspection_wire.go`

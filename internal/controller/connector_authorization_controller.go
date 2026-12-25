@@ -35,11 +35,29 @@ func NewConnectorAuthorizationController(
 	}
 }
 
+// Guard lets a request through to the handler only with an authorization that was granted to this connector.
 func (connectorAuthorizationController *ConnectorAuthorizationController) Guard(handler http.Handler) http.Handler {
-	return auth.RequireBearerToken(
-		connectorAuthorizationController.verify,
-		&auth.RequireBearerTokenOptions{ResourceMetadataURL: connectorAuthorizationController.resourceMetadataUrl},
-	)(handler)
+	verify := func(ctx context.Context, accessToken string, _ *http.Request) (*auth.TokenInfo, error) {
+		authorizationDto, verificationError := connectorAuthorizationController.connectorAuthorizationApplication.
+			VerifyConnectorAuthorization(ctx, accessToken)
+		// Unreachable must not read as a rejection, or the person is sent to sign in again.
+		switch {
+		case verificationError == nil:
+			return &auth.TokenInfo{UserID: authorizationDto.Subject, Expiration: authorizationDto.ExpiresAt}, nil
+		case errors.Is(verificationError, domains.ErrConnectorAuthorizationRejected):
+			return nil, fmt.Errorf("%w：%s", auth.ErrInvalidToken, verificationError.Error())
+		case errors.Is(verificationError, domains.ErrTradingServiceTimedOut):
+			slog.Error("確認外掛授權逾時", slog.String("error", verificationError.Error()))
+			return nil, domains.ErrTradingServiceTimedOut
+		default:
+			slog.Error("確認外掛授權失敗", slog.String("error", verificationError.Error()))
+			return nil, domains.ErrTradingServiceUnreachable
+		}
+	}
+
+	return auth.RequireBearerToken(verify, &auth.RequireBearerTokenOptions{
+		ResourceMetadataURL: connectorAuthorizationController.resourceMetadataUrl,
+	})(handler)
 }
 
 func (connectorAuthorizationController *ConnectorAuthorizationController) MetadataHandler() http.Handler {
@@ -48,31 +66,4 @@ func (connectorAuthorizationController *ConnectorAuthorizationController) Metada
 		AuthorizationServers:   []string{connectorAuthorizationController.authorizationServerUrl},
 		BearerMethodsSupported: []string{"header"},
 	})
-}
-
-// Unreachable must not read as a rejection, or the person is sent to sign in again.
-func (connectorAuthorizationController *ConnectorAuthorizationController) verify(
-	ctx context.Context,
-	accessToken string,
-	_ *http.Request,
-) (*auth.TokenInfo, error) {
-	authorizationDto, verificationError := connectorAuthorizationController.connectorAuthorizationApplication.
-		VerifyConnectorAuthorization(ctx, accessToken)
-	if errors.Is(verificationError, domains.ErrConnectorAuthorizationRejected) {
-		return nil, fmt.Errorf("%w：%s", auth.ErrInvalidToken, verificationError.Error())
-	}
-
-	if errors.Is(verificationError, domains.ErrTradingServiceTimedOut) {
-		slog.Error("確認外掛授權逾時", slog.String("error", verificationError.Error()))
-
-		return nil, domains.ErrTradingServiceTimedOut
-	}
-
-	if verificationError != nil {
-		slog.Error("確認外掛授權失敗", slog.String("error", verificationError.Error()))
-
-		return nil, domains.ErrTradingServiceUnreachable
-	}
-
-	return &auth.TokenInfo{UserID: authorizationDto.Subject, Expiration: authorizationDto.ExpiresAt}, nil
 }

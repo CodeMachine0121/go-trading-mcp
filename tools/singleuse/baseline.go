@@ -30,7 +30,6 @@ var baselineExceptions = []exceptionVo{
 	{function: "cmd/server.tradingSymbolApiTools", reason: "wave 3a moves the market features"},
 	{function: "internal/controller.ApiToolController.handle", reason: "wave 2 builds the engine: apitool, authorization"},
 	{function: "internal/controller.ApiToolController.toMcpTool", reason: "wave 2 builds the engine: apitool, authorization"},
-	{function: "internal/controller.ConnectorAuthorizationController.verify", reason: "wave 1 splits the long functions in place"},
 	{function: "internal/controller.callerOn", reason: "wave 2 builds the engine: apitool, authorization"},
 	{function: "internal/controller.recordAttempt", reason: "wave 2 builds the engine: apitool, authorization"},
 	{function: "internal/domain/models/domains.ApiToolDomain.firstMissingRequiredName", reason: "wave 2 builds the engine: apitool, authorization"},
