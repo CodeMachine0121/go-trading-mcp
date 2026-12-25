@@ -85,17 +85,18 @@ func (p ToolParameterVo) IsMissingIn(arguments ToolArgumentsDomain) bool {
 	return !arguments.Has(p.Name) || p.Location == ToolParameterInPath && arguments.PlainTextAt(p.Name) == ""
 }
 
-// PlaceValue puts the value where this parameter was declared to go. It refuses one that would make the address name
-// something else.
-func (p ToolParameterVo) PlaceValue(value string, draft *requestDraft) error {
+// PlaceValue puts the value of this parameter where it was declared to go. It refuses one that would make the address
+// name something else. A value for the body is only named, not read: the body carries it as it arrived.
+func (p ToolParameterVo) PlaceValue(arguments ToolArgumentsDomain, draft *requestDraft) error {
 	switch p.Location {
 	case ToolParameterInPath:
+		value := arguments.PlainTextAt(p.Name)
 		if value == "." || value == ".." || strings.Contains(value, "/") {
 			return fmt.Errorf("%w：%s", ErrPathValueNotAllowed, p.Name)
 		}
 		draft.path = strings.ReplaceAll(draft.path, "{"+p.Name+"}", url.PathEscape(value))
 	case ToolParameterInQuery:
-		draft.query[p.Name] = value
+		draft.query[p.Name] = arguments.PlainTextAt(p.Name)
 	case ToolParameterInBody:
 		draft.bodyNames = append(draft.bodyNames, p.Name)
 	}

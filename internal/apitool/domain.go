@@ -69,7 +69,7 @@ func (a APIToolDomain) BuildRequest(
 		if !arguments.Has(parameter.Name) {
 			continue
 		}
-		if err := parameter.PlaceValue(arguments.PlainTextAt(parameter.Name), &draft); err != nil {
+		if err := parameter.PlaceValue(arguments, &draft); err != nil {
 			return TradingServiceRequestVo{}, err
 		}
 	}
