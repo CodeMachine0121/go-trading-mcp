@@ -171,7 +171,7 @@ func Register(server *mcp.Server, deps Deps) {
 | `models/vo/response_condensation_kind_vo.go` | deleted, replaced by `Condense` | 1 |
 | `models/vo/connector_authorization_inspection_vo.go` | `connectorauthorization/vo.go` | 2 |
 | `internal/infrastructure/persistence/connector_authorization_verdict_repository.go` | `infrastructure/memory/`, same name | 2 |
-| `internal/infrastructure/tradingservice/*.go` (2) | stay | – |
+| `internal/infrastructure/tradingservice/*.go` (2; 3 with `live_answer.go` of wave 1) | stay | – |
 
 ### 2.2 Tests
 
