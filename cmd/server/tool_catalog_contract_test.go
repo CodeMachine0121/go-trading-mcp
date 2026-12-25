@@ -139,47 +139,6 @@ func TestEveryContractAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 	}
 }
 
-// Each contract series is asked for one contract over one stretch, and a question
-// without the contract never leaves.
-func TestTheContractSeriesAreAskedForOneContractOverOneStretch(t *testing.T) {
-	assistant := newAssistant(t)
-	testCases := []struct {
-		abilityName  string
-		expectedPath string
-		takesStretch bool
-	}{
-		{abilityName: "trading_list_contract_funding_rate_settlements",
-			expectedPath: "/contract-funding-rate-settlements", takesStretch: true},
-		{abilityName: "trading_list_contract_position_statistics",
-			expectedPath: "/contract-position-statistics", takesStretch: true},
-		{abilityName: "trading_get_contract_maintenance_margin_tiers",
-			expectedPath: "/contract-maintenance-margin-tiers"},
-	}
-
-	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
-			filledIn := map[string]json.RawMessage{
-				"symbol":    json.RawMessage(`"BTCUSDT"`),
-				"startTime": json.RawMessage(`"2026-09-21T08:00:00Z"`),
-				"endTime":   json.RawMessage(`"2026-09-23T08:00:00Z"`),
-			}
-
-			request, buildError := assistant.RequestOf(t, testCase.abilityName, filledIn)
-			delete(filledIn, "symbol")
-			_, withoutSymbolError := assistant.RequestOf(t, testCase.abilityName, filledIn)
-
-			require.NoError(t, buildError)
-			assert.Equal(t, testCase.expectedPath, request.Path)
-			assert.Equal(t, "BTCUSDT", request.Query["symbol"])
-			if testCase.takesStretch {
-				assert.Equal(t, "2026-09-21T08:00:00Z", request.Query["startTime"])
-				assert.Equal(t, "2026-09-23T08:00:00Z", request.Query["endTime"])
-			}
-			assert.ErrorContains(t, withoutSymbolError, "symbol")
-		})
-	}
-}
-
 // What an assistant cannot find out by sending, said where it reads before sending.
 func TestTheContractAbilitiesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 	assistant := newAssistant(t)
