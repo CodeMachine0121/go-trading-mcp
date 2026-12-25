@@ -15,6 +15,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/service"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/persistence"
 )
 
@@ -116,11 +117,11 @@ func TestATradingServiceThatCannotBeReachedIsNotToldAsARejectedAuthorization(t *
 	gatekeeper := newGatekeeper(t)
 	gatekeeper.tradingService.EXPECT().
 		InspectConnectorAuthorization(gomock.Any(), jamesAccessToken).
-		Return(vo.ConnectorAuthorizationInspectionVo{}, domains.ErrTradingServiceUnreachable)
+		Return(vo.ConnectorAuthorizationInspectionVo{}, domainerror.ErrTradingServiceUnreachable)
 
 	verificationError := gatekeeper.verify()
 
-	assert.ErrorIs(t, verificationError, domains.ErrTradingServiceUnreachable)
+	assert.ErrorIs(t, verificationError, domainerror.ErrTradingServiceUnreachable)
 	assert.NotErrorIs(t, verificationError, domains.ErrConnectorAuthorizationRejected)
 }
 
@@ -156,8 +157,8 @@ func TestNotBeingAbleToAskIsNeverRemembered(t *testing.T) {
 		name           string
 		transientError error
 	}{
-		{"連不到交易服務", domains.ErrTradingServiceUnreachable},
-		{"等待交易服務回覆逾時", domains.ErrTradingServiceTimedOut},
+		{"連不到交易服務", domainerror.ErrTradingServiceUnreachable},
+		{"等待交易服務回覆逾時", domainerror.ErrTradingServiceTimedOut},
 	}
 
 	for _, testCase := range testCases {

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
 // answerSizeCeiling is the most of one answer this connector will read.
@@ -116,7 +116,7 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 	// and an unknown identity still asks to reconnect.
 	if len(content) > answerSizeCeiling && outcomeOf(httpResponse.StatusCode) == vo.TradingServiceSucceeded {
 		return vo.TradingServiceResponseVo{}, fmt.Errorf(
-			"%w：超過 %d MiB", domains.ErrTradingServiceAnswerTooLarge, answerSizeCeiling>>20)
+			"%w：超過 %d MiB", domainerror.ErrTradingServiceAnswerTooLarge, answerSizeCeiling>>20)
 	}
 
 	return responseOf(
@@ -135,7 +135,7 @@ func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
 		strings.NewReader(url.Values{"token": {accessToken}}.Encode()))
 	if buildError != nil {
 		return vo.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
-			"%w：%s", domains.ErrTradingServiceUnreachable, buildError.Error())
+			"%w：%s", domainerror.ErrTradingServiceUnreachable, buildError.Error())
 	}
 
 	httpRequest.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -149,7 +149,7 @@ func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
 
 	if httpResponse.StatusCode != http.StatusOK {
 		return vo.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
-			"%w：確認外掛授權時交易服務回了 %d", domains.ErrTradingServiceUnreachable, httpResponse.StatusCode)
+			"%w：確認外掛授權時交易服務回了 %d", domainerror.ErrTradingServiceUnreachable, httpResponse.StatusCode)
 	}
 
 	var inspection connectorAuthorizationInspectionWire
@@ -160,7 +160,7 @@ func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
 		}
 
 		return vo.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
-			"%w：交易服務回了一份看不懂的外掛授權確認", domains.ErrTradingServiceUnreachable)
+			"%w：交易服務回了一份看不懂的外掛授權確認", domainerror.ErrTradingServiceUnreachable)
 	}
 
 	return inspection.ToConnectorAuthorizationInspectionVo(), nil
@@ -186,7 +186,7 @@ func (tradingServiceProxy *TradingServiceProxy) send(
 	httpRequest, buildError := http.NewRequestWithContext(
 		ctx, methodsPerVerbs[request.Verb], address, bytes.NewReader(request.Body))
 	if buildError != nil {
-		return nil, fmt.Errorf("%w：%s", domains.ErrTradingServiceUnreachable, buildError.Error())
+		return nil, fmt.Errorf("%w：%s", domainerror.ErrTradingServiceUnreachable, buildError.Error())
 	}
 
 	httpRequest.Header.Set("Accept", accepting)
@@ -208,10 +208,10 @@ func (tradingServiceProxy *TradingServiceProxy) send(
 
 func (tradingServiceProxy *TradingServiceProxy) transportError(ctx context.Context, cause error) error {
 	if errors.Is(cause, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return fmt.Errorf("%w：%s", domains.ErrTradingServiceTimedOut, cause.Error())
+		return fmt.Errorf("%w：%s", domainerror.ErrTradingServiceTimedOut, cause.Error())
 	}
 
-	return fmt.Errorf("%w：%s", domains.ErrTradingServiceUnreachable, cause.Error())
+	return fmt.Errorf("%w：%s", domainerror.ErrTradingServiceUnreachable, cause.Error())
 }
 
 func drainAndClose(body io.ReadCloser) {

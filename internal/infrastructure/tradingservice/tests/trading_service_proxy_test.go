@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
 )
 
@@ -162,7 +162,7 @@ func TestATradingServiceThatIsNotThereIsNotARefusal(t *testing.T) {
 	_, sendError := proxy.Send(context.Background(),
 		vo.TradingServiceRequestVo{Verb: vo.RequestVerbRead, Path: "/health"}, "")
 
-	assert.ErrorIs(t, sendError, domains.ErrTradingServiceUnreachable)
+	assert.ErrorIs(t, sendError, domainerror.ErrTradingServiceUnreachable)
 }
 
 func TestWatchingStopsAtTheFirstUpdate(t *testing.T) {
@@ -229,7 +229,7 @@ func TestWatchingSomethingThatIsNotThereIsNotARefusalEither(t *testing.T) {
 		LiveUpdateWaitLimit: time.Second,
 	}, "")
 
-	assert.ErrorIs(t, sendError, domains.ErrTradingServiceUnreachable)
+	assert.ErrorIs(t, sendError, domainerror.ErrTradingServiceUnreachable)
 }
 
 func TestAnAddressThatCannotBeBuiltIsSaidRatherThanSent(t *testing.T) {
@@ -238,7 +238,7 @@ func TestAnAddressThatCannotBeBuiltIsSaidRatherThanSent(t *testing.T) {
 	_, sendError := proxy.Send(context.Background(),
 		vo.TradingServiceRequestVo{Verb: vo.RequestVerbRead, Path: "/health"}, "")
 
-	assert.ErrorIs(t, sendError, domains.ErrTradingServiceUnreachable)
+	assert.ErrorIs(t, sendError, domainerror.ErrTradingServiceUnreachable)
 }
 
 func TestAStreamThatBreaksMidWayIsNotReportedAsAQuietMarket(t *testing.T) {
@@ -259,7 +259,7 @@ func TestAStreamThatBreaksMidWayIsNotReportedAsAQuietMarket(t *testing.T) {
 		LiveUpdateWaitLimit: 2 * time.Second,
 	}, "")
 
-	assert.ErrorIs(t, sendError, domains.ErrTradingServiceUnreachable,
+	assert.ErrorIs(t, sendError, domainerror.ErrTradingServiceUnreachable,
 		"說成「這段時間沒有更新」會讓人去看市場，而該看的是線路")
 }
 
@@ -275,9 +275,9 @@ func TestAnAnswerOverTheCeilingIsNeverHandedOnCutAsASuccess(t *testing.T) {
 		{name: "Success: an answer of exactly the ceiling is whole", status: http.StatusOK, size: ceiling,
 			wantOutcome: vo.TradingServiceSucceeded},
 		{name: "Failure: one byte more is too large", status: http.StatusOK, size: ceiling + 1,
-			wantErr: domains.ErrTradingServiceAnswerTooLarge},
+			wantErr: domainerror.ErrTradingServiceAnswerTooLarge},
 		{name: "Failure: a far larger answer is too large", status: http.StatusOK, size: 40 << 20,
-			wantErr: domains.ErrTradingServiceAnswerTooLarge},
+			wantErr: domainerror.ErrTradingServiceAnswerTooLarge},
 		{name: "Success: a refusal stays a refusal, cut at the ceiling", status: http.StatusBadRequest, size: ceiling + 1,
 			wantOutcome: vo.TradingServiceRefused},
 		{name: "Success: an unknown identity still asks to reconnect", status: http.StatusUnauthorized, size: ceiling + 1,
@@ -337,8 +337,8 @@ func TestAnAskThatWaitsLongerOutlastsTheUsualWait(t *testing.T) {
 
 				return
 			}
-			assert.ErrorIs(t, sendError, domains.ErrTradingServiceTimedOut)
-			assert.NotErrorIs(t, sendError, domains.ErrTradingServiceUnreachable)
+			assert.ErrorIs(t, sendError, domainerror.ErrTradingServiceTimedOut)
+			assert.NotErrorIs(t, sendError, domainerror.ErrTradingServiceUnreachable)
 		})
 	}
 }
@@ -389,7 +389,7 @@ func TestNotGettingAJudgementIsBeingUnableToReachTheTradingService(t *testing.T)
 
 			_, inspectionError := proxy.InspectConnectorAuthorization(context.Background(), "a-token")
 
-			assert.ErrorIs(t, inspectionError, domains.ErrTradingServiceUnreachable)
+			assert.ErrorIs(t, inspectionError, domainerror.ErrTradingServiceUnreachable)
 		})
 	}
 }
@@ -409,7 +409,7 @@ func TestInspectingWhenTheTradingServiceIsNotThereIsNotAJudgement(t *testing.T) 
 
 			_, inspectionError := proxy.InspectConnectorAuthorization(context.Background(), "a-token")
 
-			assert.ErrorIs(t, inspectionError, domains.ErrTradingServiceUnreachable)
+			assert.ErrorIs(t, inspectionError, domainerror.ErrTradingServiceUnreachable)
 		})
 	}
 }
@@ -510,7 +510,7 @@ func TestNon200IntrospectionResponseDrainsBodyAndReusesConnection(t *testing.T) 
 	proxy := tradingservice.NewTradingServiceProxy(standIn.URL, 5*time.Second)
 
 	_, firstError := proxy.InspectConnectorAuthorization(context.Background(), "token-1")
-	assert.ErrorIs(t, firstError, domains.ErrTradingServiceUnreachable)
+	assert.ErrorIs(t, firstError, domainerror.ErrTradingServiceUnreachable)
 
 	inspection, secondError := proxy.InspectConnectorAuthorization(context.Background(), "token-2")
 	require.NoError(t, secondError)
@@ -553,7 +553,7 @@ func TestAnOversizedAnswerStopsDrainingAtTheCeiling(t *testing.T) {
 	_, sendError := proxy.Send(context.Background(),
 		vo.TradingServiceRequestVo{Verb: vo.RequestVerbRead, Path: "/k-candles"}, "")
 
-	require.ErrorIs(t, sendError, domains.ErrTradingServiceAnswerTooLarge)
+	require.ErrorIs(t, sendError, domainerror.ErrTradingServiceAnswerTooLarge)
 	assert.Less(t, time.Since(startedAt), 2*time.Second,
 		"bounded drain must close after 64 KiB rather than waiting for the rest of a runaway body")
 }
@@ -577,8 +577,8 @@ func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.
 					vo.TradingServiceRequestVo{Verb: vo.RequestVerbRead, Path: "/slow"}, "")
 				return err
 			},
-			expectedErr: domains.ErrTradingServiceTimedOut,
-			notErr:      domains.ErrTradingServiceUnreachable,
+			expectedErr: domainerror.ErrTradingServiceTimedOut,
+			notErr:      domainerror.ErrTradingServiceUnreachable,
 		},
 		{
 			name: "Send 讀取內文逾時回逾時哨兵",
@@ -593,8 +593,8 @@ func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.
 					vo.TradingServiceRequestVo{Verb: vo.RequestVerbRead, Path: "/slow-body"}, "")
 				return err
 			},
-			expectedErr: domains.ErrTradingServiceTimedOut,
-			notErr:      domains.ErrTradingServiceUnreachable,
+			expectedErr: domainerror.ErrTradingServiceTimedOut,
+			notErr:      domainerror.ErrTradingServiceUnreachable,
 		},
 		{
 			name: "InspectConnectorAuthorization 標頭逾時回逾時哨兵",
@@ -606,8 +606,8 @@ func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.
 				_, err := proxy.InspectConnectorAuthorization(context.Background(), "token")
 				return err
 			},
-			expectedErr: domains.ErrTradingServiceTimedOut,
-			notErr:      domains.ErrTradingServiceUnreachable,
+			expectedErr: domainerror.ErrTradingServiceTimedOut,
+			notErr:      domainerror.ErrTradingServiceUnreachable,
 		},
 		{
 			name: "InspectConnectorAuthorization 讀取內文逾時回逾時哨兵",
@@ -621,8 +621,8 @@ func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.
 				_, err := proxy.InspectConnectorAuthorization(context.Background(), "token")
 				return err
 			},
-			expectedErr: domains.ErrTradingServiceTimedOut,
-			notErr:      domains.ErrTradingServiceUnreachable,
+			expectedErr: domainerror.ErrTradingServiceTimedOut,
+			notErr:      domainerror.ErrTradingServiceUnreachable,
 		},
 	}
 

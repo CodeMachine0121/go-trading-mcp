@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
 type FailureReasonDomain struct {
@@ -24,7 +25,7 @@ func (failureReasonDomain FailureReasonDomain) ToToolResultDto() dto.ToolResultD
 			Outcome: dto.ToolOutcomeReconnectRequired,
 			Content: ErrReconnectRequired.Error(),
 		}
-	case errors.Is(failureReasonDomain.cause, ErrTradingServiceTimedOut):
+	case errors.Is(failureReasonDomain.cause, domainerror.ErrTradingServiceTimedOut):
 		return dto.ToolResultDto{
 			Outcome: dto.ToolOutcomeTradingServiceTimedOut,
 			Content: failureReasonDomain.cause.Error(),
@@ -32,14 +33,14 @@ func (failureReasonDomain FailureReasonDomain) ToToolResultDto() dto.ToolResultD
 	case errors.Is(failureReasonDomain.cause, context.DeadlineExceeded):
 		return dto.ToolResultDto{
 			Outcome: dto.ToolOutcomeTradingServiceTimedOut,
-			Content: ErrTradingServiceTimedOut.Error() + "：" + failureReasonDomain.cause.Error(),
+			Content: domainerror.ErrTradingServiceTimedOut.Error() + "：" + failureReasonDomain.cause.Error(),
 		}
-	case errors.Is(failureReasonDomain.cause, ErrTradingServiceAnswerTooLarge):
+	case errors.Is(failureReasonDomain.cause, domainerror.ErrTradingServiceAnswerTooLarge):
 		return dto.ToolResultDto{
 			Outcome: dto.ToolOutcomeTradingServiceAnswerTooLarge,
 			Content: failureReasonDomain.cause.Error(),
 		}
-	case errors.Is(failureReasonDomain.cause, ErrTradingServiceUnreachable):
+	case errors.Is(failureReasonDomain.cause, domainerror.ErrTradingServiceUnreachable):
 		return dto.ToolResultDto{
 			Outcome: dto.ToolOutcomeTradingServiceUnreachable,
 			Content: failureReasonDomain.cause.Error(),
@@ -47,7 +48,7 @@ func (failureReasonDomain FailureReasonDomain) ToToolResultDto() dto.ToolResultD
 	default:
 		return dto.ToolResultDto{
 			Outcome: dto.ToolOutcomeTradingServiceUnreachable,
-			Content: ErrTradingServiceUnreachable.Error() + "：" + failureReasonDomain.cause.Error(),
+			Content: domainerror.ErrTradingServiceUnreachable.Error() + "：" + failureReasonDomain.cause.Error(),
 		}
 	}
 }

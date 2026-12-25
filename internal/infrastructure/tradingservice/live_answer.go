@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
 // liveAnswer is the trading service's answer to an ask that stays on the line: a stream of updates, or a refusal.
@@ -58,7 +58,7 @@ func (a liveAnswer) FirstUpdate() (vo.TradingServiceResponseVo, error) {
 	// somebody to look at the market when they should be looking at the wire.
 	if readError := lines.Err(); readError != nil && !errors.Is(readError, context.DeadlineExceeded) {
 		return vo.TradingServiceResponseVo{}, fmt.Errorf(
-			"%w：即時更新讀到一半斷了：%s", domains.ErrTradingServiceUnreachable, readError.Error())
+			"%w：即時更新讀到一半斷了：%s", domainerror.ErrTradingServiceUnreachable, readError.Error())
 	}
 
 	return vo.TradingServiceResponseVo{

@@ -12,6 +12,7 @@ import (
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
 type ConnectorAuthorizationController struct {
@@ -46,12 +47,12 @@ func (connectorAuthorizationController *ConnectorAuthorizationController) Guard(
 			return &auth.TokenInfo{UserID: authorizationDto.Subject, Expiration: authorizationDto.ExpiresAt}, nil
 		case errors.Is(verificationError, domains.ErrConnectorAuthorizationRejected):
 			return nil, fmt.Errorf("%w：%s", auth.ErrInvalidToken, verificationError.Error())
-		case errors.Is(verificationError, domains.ErrTradingServiceTimedOut):
+		case errors.Is(verificationError, domainerror.ErrTradingServiceTimedOut):
 			slog.Error("確認外掛授權逾時", slog.String("error", verificationError.Error()))
-			return nil, domains.ErrTradingServiceTimedOut
+			return nil, domainerror.ErrTradingServiceTimedOut
 		default:
 			slog.Error("確認外掛授權失敗", slog.String("error", verificationError.Error()))
-			return nil, domains.ErrTradingServiceUnreachable
+			return nil, domainerror.ErrTradingServiceUnreachable
 		}
 	}
 

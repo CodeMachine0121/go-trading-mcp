@@ -13,6 +13,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
 func (connector *connector) call(toolName string, accessToken string) dto.ToolResultDto {
@@ -80,7 +81,7 @@ func TestNotReachingTheTradingServiceIsNotToldAsTheCallersMistake(t *testing.T) 
 	resultDto := connector.call("trading_health", jamesAccessToken)
 
 	assert.Equal(t, dto.ToolOutcomeTradingServiceUnreachable, resultDto.Outcome)
-	assert.Contains(t, resultDto.Content, domains.ErrTradingServiceUnreachable.Error())
+	assert.Contains(t, resultDto.Content, domainerror.ErrTradingServiceUnreachable.Error())
 	assert.NotContains(t, resultDto.Content, "重新連線")
 }
 
