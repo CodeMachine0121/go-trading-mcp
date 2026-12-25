@@ -23,7 +23,7 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 
 // A bot is not a run that finishes: whatever state it is in, what stopped a symbol and
 // whether real money is at stake have to reach the assistant.
-func TestAStrategyBotIsExplainedWhateverStateItIsIn(t *testing.T) {
+func TestTools_AStrategyBotIsExplainedWhateverStateItIsIn(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, state := range []string{
 		`"runState":"running"`, `"runState":"stopped"`, `"status":"running"`, `"status":"queued"`,
@@ -45,7 +45,7 @@ func TestAStrategyBotIsExplainedWhateverStateItIsIn(t *testing.T) {
 // whatever the assistant put inside it. Figures with no capital read as no plan at
 // all, and the cost lands on whoever reads the message — so its description is the
 // only guard there is, and every sentence in it is asserted rather than trusted.
-func TestWritingAStrategyBotSaysHowToSizeAPosition(t *testing.T) {
+func TestTools_WritingAStrategyBotSaysHowToSizeAPosition(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_create_strategy_bot",
@@ -94,7 +94,7 @@ func TestWritingAStrategyBotSaysHowToSizeAPosition(t *testing.T) {
 // so its most natural next step is to take rules that backtested well and hang a stop
 // on them. The backtest can now count those exits, but only when asked, so this warning
 // stays and points at how to ask rather than saying it cannot be done.
-func TestPuttingABotLiveSaysHowToReconcileTheExits(t *testing.T) {
+func TestTools_PuttingABotLiveSaysHowToReconcileTheExits(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_create_strategy_bot").Description
 
 	// What it must no longer claim: that a backtest never counts them.
@@ -108,7 +108,7 @@ func TestPuttingABotLiveSaysHowToReconcileTheExits(t *testing.T) {
 }
 
 // Every other parameter on a bot is untouched: this slice adds one and changes none.
-func TestWritingAStrategyBotStillAsksForEverythingItAlwaysDid(t *testing.T) {
+func TestTools_WritingAStrategyBotStillAsksForEverythingItAlwaysDid(t *testing.T) {
 	create := newAssistant(t).Tool(t, "trading_create_strategy_bot")
 
 	for _, parameterName := range []string{

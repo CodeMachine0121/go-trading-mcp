@@ -13,7 +13,7 @@ import (
 const aTwoAxisSweep = `{"axes":[{"field":"strategyScriptParameter","strategyScriptParameterName":"均線週期","from":"10","to":"30","step":"10"},` +
 	`{"field":"stopLossPercentage","values":["1","2"]}]}`
 
-func TestEveryBacktestCanSendAParameterSweep(t *testing.T) {
+func TestTools_EveryBacktestCanSendAParameterSweep(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range backtestToolNames {
 		t.Run(toolName, func(t *testing.T) {
@@ -43,7 +43,7 @@ func TestEveryBacktestCanSendAParameterSweep(t *testing.T) {
 
 const aFinishedSweepReply = `{"id":42,"status":"succeeded","result":{"axes":[{"label":"槓桿","values":["2"]}],"cells":[{"values":["2"],"summary":{"winRate":0.5}}]}}`
 
-func TestLookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest(t *testing.T) {
+func TestTools_LookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest(t *testing.T) {
 	assistant := newAssistant(t)
 	hint := assistant.ReadingHintOf(t, "trading_get_backtest_run", aFinishedSweepReply)
 	for _, taught := range []string{
@@ -68,7 +68,7 @@ func TestLookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest(t *testin
 	assert.Contains(t, listing, "改看 parameterSweep")
 }
 
-func TestARefusedSweepReachesTheAssistantInTheTradingServicesOwnWords(t *testing.T) {
+func TestTools_ARefusedSweepReachesTheAssistantInTheTradingServicesOwnWords(t *testing.T) {
 	assistant := newAssistant(t)
 	refusal := `{"message":"parameter sweep invalid: 一次參數掃描最多 100 格，這次是 110 格"}`
 
@@ -81,7 +81,7 @@ func TestARefusedSweepReachesTheAssistantInTheTradingServicesOwnWords(t *testing
 	}
 }
 
-func TestAnAcceptedSweepRunReachesTheAssistantAsTheTradingServiceAnswered(t *testing.T) {
+func TestTools_AnAcceptedSweepRunReachesTheAssistantAsTheTradingServiceAnswered(t *testing.T) {
 	assistant := newAssistant(t)
 	accepted := `{"id":40,"kind":"spotScript","status":"queued","parameterSweep":{"axes":[{"label":"均線週期","values":["10","20","30"]},` +
 		`{"label":"回測止損距離","values":["1","2"]}],"cellCount":6}}`

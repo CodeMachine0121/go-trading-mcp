@@ -20,7 +20,7 @@ var backtestToolNames = []string{
 	"trading_backtest_contract_trading_strategy",
 }
 
-func TestEveryBacktestTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
+func TestTools_EveryBacktestTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
 	assistant := newAssistant(t)
 	canonical := assistant.Tool(t, "trading_backtest_strategy_script").Description
 	for _, taught := range []string{
@@ -63,7 +63,7 @@ func backtestArgumentsWith(extra map[string]json.RawMessage) map[string]json.Raw
 	return arguments
 }
 
-func TestEveryBacktestStillSendsWhatItSentBefore(t *testing.T) {
+func TestTools_EveryBacktestStillSendsWhatItSentBefore(t *testing.T) {
 	assistant := newAssistant(t)
 	expectedPaths := map[string]string{
 		"trading_backtest_strategy_script":           "/backtests",
@@ -95,7 +95,7 @@ func TestEveryBacktestStillSendsWhatItSentBefore(t *testing.T) {
 	}
 }
 
-func TestLookingAtABacktestRunCanWaitAWhile(t *testing.T) {
+func TestTools_LookingAtABacktestRunCanWaitAWhile(t *testing.T) {
 	assistant := newAssistant(t)
 	tool := assistant.Tool(t, "trading_get_backtest_run")
 	idParameter, hasID := tool.Parameter("id")
@@ -117,14 +117,14 @@ func TestLookingAtABacktestRunCanWaitAWhile(t *testing.T) {
 	assert.Empty(t, request.Body)
 }
 
-func TestLookingAtABacktestRunWithoutWaitingSendsNoWait(t *testing.T) {
+func TestTools_LookingAtABacktestRunWithoutWaitingSendsNoWait(t *testing.T) {
 	request, err := newAssistant(t).RequestOf(t, "trading_get_backtest_run", map[string]json.RawMessage{"id": json.RawMessage(`40`)})
 
 	require.NoError(t, err)
 	assert.Empty(t, request.Query)
 }
 
-func TestLookingAtABacktestRunTeachesHowToReadIt(t *testing.T) {
+func TestTools_LookingAtABacktestRunTeachesHowToReadIt(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_get_backtest_run").Description
 
 	for _, taught := range []string{
@@ -136,7 +136,7 @@ func TestLookingAtABacktestRunTeachesHowToReadIt(t *testing.T) {
 	}
 }
 
-func TestListingBacktestRunsFiltersOnlyWhatWasAsked(t *testing.T) {
+func TestTools_ListingBacktestRunsFiltersOnlyWhatWasAsked(t *testing.T) {
 	assistant := newAssistant(t)
 	tool := assistant.Tool(t, "trading_list_backtest_runs")
 	for _, optionalName := range []string{"status", "strategyScriptId", "tradingStrategyId", "limit"} {
@@ -163,7 +163,7 @@ func TestListingBacktestRunsFiltersOnlyWhatWasAsked(t *testing.T) {
 	}
 }
 
-func TestCancellingABacktestRunNamesTheRun(t *testing.T) {
+func TestTools_CancellingABacktestRunNamesTheRun(t *testing.T) {
 	assistant := newAssistant(t)
 	tool := assistant.Tool(t, "trading_cancel_backtest_run")
 	idParameter, hasID := tool.Parameter("id")
@@ -181,7 +181,7 @@ func TestCancellingABacktestRunNamesTheRun(t *testing.T) {
 	}
 }
 
-func TestBothScriptBacktestsSayTheNamedScriptMustBeACalculationOne(t *testing.T) {
+func TestTools_BothScriptBacktestsSayTheNamedScriptMustBeACalculationOne(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script"} {
 		t.Run(toolName, func(t *testing.T) {

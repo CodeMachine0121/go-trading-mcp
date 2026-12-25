@@ -9,7 +9,7 @@ import (
 )
 
 // A bot's direction and notifications are forwarded exactly as given.
-func TestWritingAStrategyBotForwardsItsDirectionAndNotificationsAsGiven(t *testing.T) {
+func TestTools_WritingAStrategyBotForwardsItsDirectionAndNotificationsAsGiven(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range bothStrategyBotWrites {
 		for _, given := range []struct{ parameter, value string }{
@@ -35,7 +35,7 @@ func TestWritingAStrategyBotForwardsItsDirectionAndNotificationsAsGiven(t *testi
 
 // Left out, nothing is sent: the trading service picks both directions and the default
 // notifications on a create, and keeps what is stored on a rewrite.
-func TestWritingAStrategyBotWithoutDirectionOrNotificationsSendsNeither(t *testing.T) {
+func TestTools_WritingAStrategyBotWithoutDirectionOrNotificationsSendsNeither(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range bothStrategyBotWrites {
 		t.Run(toolName, func(t *testing.T) {
@@ -48,7 +48,7 @@ func TestWritingAStrategyBotWithoutDirectionOrNotificationsSendsNeither(t *testi
 	}
 }
 
-func TestWritingAStrategyBotDeclaresItsDirectionAndNotifications(t *testing.T) {
+func TestTools_WritingAStrategyBotDeclaresItsDirectionAndNotifications(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range bothStrategyBotWrites {
 		t.Run(toolName, func(t *testing.T) {
@@ -88,7 +88,7 @@ func TestWritingAStrategyBotDeclaresItsDirectionAndNotifications(t *testing.T) {
 }
 
 // The direction decides what buy and sell mean, and three things refuse a change of it.
-func TestWritingAStrategyBotSaysWhatItsDirectionMeansAndWhenItCannotChange(t *testing.T) {
+func TestTools_WritingAStrategyBotSaysWhatItsDirectionMeansAndWhenItCannotChange(t *testing.T) {
 	assistant := newAssistant(t)
 	create := assistant.Tool(t, "trading_create_strategy_bot").Description
 	for _, phrase := range []string{
@@ -106,7 +106,7 @@ func TestWritingAStrategyBotSaysWhatItsDirectionMeansAndWhenItCannotChange(t *te
 	}
 }
 
-func TestWritingAStrategyBotSaysANotificationOnlySilencesTheMessage(t *testing.T) {
+func TestTools_WritingAStrategyBotSaysANotificationOnlySilencesTheMessage(t *testing.T) {
 	assistant := newAssistant(t)
 	assert.Contains(t, assistant.Tool(t, "trading_create_strategy_bot").Description,
 		"**通知只管寄不寄訊息**，關掉照樣下單；連續持有只寄一次")
@@ -114,21 +114,21 @@ func TestWritingAStrategyBotSaysANotificationOnlySilencesTheMessage(t *testing.T
 		"notifications 只管寄不寄訊息，不影響下單")
 }
 
-func TestCreatingAContractBotSaysItReadsItsOwnDirection(t *testing.T) {
+func TestTools_CreatingAContractBotSaysItReadsItsOwnDirection(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_create_strategy_bot").Description
 
 	assert.Contains(t, description, "**交易方向（合約）**")
 	assert.NotContains(t, description, "照那份交易策略的交易模式")
 }
 
-func TestRewritingAStrategyBotSaysTheDirectionAndNotificationsAreKept(t *testing.T) {
+func TestTools_RewritingAStrategyBotSaysTheDirectionAndNotificationsAreKept(t *testing.T) {
 	kept := keptWhenLeftOutOf(t, newAssistant(t).Tool(t, "trading_update_strategy_bot").Description)
 
 	assert.Contains(t, kept, "tradingDirections")
 	assert.Contains(t, kept, "notifications")
 }
 
-func TestEveryAbilityAnsweringWithABotSaysHowToReadItsDirectionAndNotifications(t *testing.T) {
+func TestTools_EveryToolAnsweringWithABotSaysHowToReadItsDirectionAndNotifications(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range everyToolThatExplainsAStrategyBot {
 		t.Run(toolName, func(t *testing.T) {
@@ -141,7 +141,7 @@ func TestEveryAbilityAnsweringWithABotSaysHowToReadItsDirectionAndNotifications(
 }
 
 // An assistant asked to flip a live bot reads that first the bot has to stop ordering.
-func TestTheInstructionsSayADirectionCannotChangeWhileAutoOrderIsOn(t *testing.T) {
+func TestTools_RewritingAStrategyBotSaysTheDirectionCannotChangeWhileAutoOrderIsOn(t *testing.T) {
 	assert.Contains(t, newAssistant(t).Tool(t, "trading_update_strategy_bot").Description,
 		"tradingDirectionAutoOrderOn（請使用者到網頁關掉自動下單再改方向）")
 }

@@ -15,7 +15,7 @@ const entrySlippageToleranceParameter = "autoOrderEntrySlippageTolerancePercenta
 
 var bothStrategyBotWrites = []string{"trading_create_strategy_bot", "trading_update_strategy_bot"}
 
-func TestWritingAStrategyBotOffersAnOptionalEntrySlippageTolerance(t *testing.T) {
+func TestTools_WritingAStrategyBotOffersAnOptionalEntrySlippageTolerance(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range bothStrategyBotWrites {
 		t.Run(toolName, func(t *testing.T) {
@@ -44,7 +44,7 @@ func aBotWriteForm(extraParameters map[string]json.RawMessage) map[string]json.R
 	return parameters
 }
 
-func TestAGivenEntrySlippageToleranceTravelsAsGiven(t *testing.T) {
+func TestTools_AGivenEntrySlippageToleranceTravelsAsGiven(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range bothStrategyBotWrites {
 		for _, givenTolerance := range []string{`"0.05"`, `"0"`} {
@@ -58,7 +58,7 @@ func TestAGivenEntrySlippageToleranceTravelsAsGiven(t *testing.T) {
 	}
 }
 
-func TestAnUngivenEntrySlippageToleranceIsNotSentSoTheTradingServiceDefaultsOrKeepsIt(t *testing.T) {
+func TestTools_AnUngivenEntrySlippageToleranceIsNotSentSoTheTradingServiceDefaultsOrKeepsIt(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range bothStrategyBotWrites {
 		t.Run(toolName, func(t *testing.T) {
@@ -70,7 +70,7 @@ func TestAnUngivenEntrySlippageToleranceIsNotSentSoTheTradingServiceDefaultsOrKe
 	}
 }
 
-func TestTheEntrySlippageToleranceSaysWhatItMeansBeforeAnythingIsSent(t *testing.T) {
+func TestTools_TheEntrySlippageToleranceSaysWhatItMeansBeforeAnythingIsSent(t *testing.T) {
 	parameter, _ := newAssistant(t).Tool(t, "trading_create_strategy_bot").Parameter(entrySlippageToleranceParameter)
 
 	for _, phrase := range []string{
@@ -97,7 +97,7 @@ func keptWhenLeftOutOf(t *testing.T, description string) string {
 	return sentence
 }
 
-func TestRewritingAStrategyBotSaysTheEntrySlippageToleranceIsKeptWhenNotGiven(t *testing.T) {
+func TestTools_RewritingAStrategyBotSaysTheEntrySlippageToleranceIsKeptWhenNotGiven(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_update_strategy_bot").Description
 
 	assert.Contains(t, description, "整份改寫")
@@ -106,7 +106,7 @@ func TestRewritingAStrategyBotSaysTheEntrySlippageToleranceIsKeptWhenNotGiven(t 
 	assert.Contains(t, keptWhenLeftOutOf(t, description), "autoOrderEntrySlippageTolerancePercentage")
 }
 
-func TestReadingABotsRoundsSaysHowEachAutoOrderEntryWent(t *testing.T) {
+func TestTools_ReadingABotsRoundsSaysHowEachAutoOrderEntryWent(t *testing.T) {
 	assistant := newAssistant(t)
 	canonical := assistant.Tool(t, "trading_list_strategy_bot_runs").Description
 	for _, phrase := range []string{
@@ -123,7 +123,7 @@ func TestReadingABotsRoundsSaysHowEachAutoOrderEntryWent(t *testing.T) {
 	assert.Contains(t, assistant.Tool(t, "trading_run_strategy_bot_now").Description, "trading_list_strategy_bot_runs")
 }
 
-func TestDeletingABotSaysWhatToDoWhileItsEntryOrderStillRests(t *testing.T) {
+func TestTools_DeletingABotSaysWhatToDoWhileItsEntryOrderStillRests(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_delete_strategy_bot").Description
 
 	for _, phrase := range []string{
@@ -146,7 +146,7 @@ var everyToolThatExplainsAStrategyBot = []string{
 	"trading_run_strategy_bot_now",
 }
 
-func TestEveryAbilityThatAnswersWithAStrategyBotSaysAutoOrderReallyTrades(t *testing.T) {
+func TestTools_EveryToolThatAnswersWithAStrategyBotSaysAutoOrderReallyTrades(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range everyToolThatExplainsAStrategyBot {
 		t.Run(toolName, func(t *testing.T) {
@@ -165,7 +165,7 @@ func TestEveryAbilityThatAnswersWithAStrategyBotSaysAutoOrderReallyTrades(t *tes
 	assert.Contains(t, assistant.Tool(t, "trading_list_strategy_bots").Description, "trading_get_strategy_bot 回覆的 readingHint")
 }
 
-func TestWritingAStrategyBotNeverForwardsAutoOrder(t *testing.T) {
+func TestTools_WritingAStrategyBotNeverForwardsAutoOrder(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
 		t.Run(toolName, func(t *testing.T) {
@@ -181,7 +181,7 @@ func TestWritingAStrategyBotNeverForwardsAutoOrder(t *testing.T) {
 	}
 }
 
-func TestWritingAStrategyBotSaysAutoOrderIsSwitchedOnlyOnTheWeb(t *testing.T) {
+func TestTools_WritingAStrategyBotSaysAutoOrderIsSwitchedOnlyOnTheWeb(t *testing.T) {
 	assistant := newAssistant(t)
 	create := assistant.Tool(t, "trading_create_strategy_bot").Description
 	assert.Contains(t, create, "**新建的自動下單一律是關的**，只能由使用者在網頁打開，打開後會真的下單")

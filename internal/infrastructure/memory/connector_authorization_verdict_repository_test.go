@@ -18,7 +18,7 @@ func aLiveVerdict() connectorauthorization.ConnectorAuthorizationDomain {
 		IsActive: true, Subject: "42", ExpiresAt: savedAt.Add(15 * time.Minute)})
 }
 
-func TestAJudgementIsFoundOnlyUntilItsTimeRunsOut(t *testing.T) {
+func TestConnectorAuthorizationVerdictRepository_AVerdictIsFoundOnlyUntilItsTimeRunsOut(t *testing.T) {
 	testCases := []struct {
 		name          string
 		askedAt       time.Time
@@ -43,7 +43,7 @@ func TestAJudgementIsFoundOnlyUntilItsTimeRunsOut(t *testing.T) {
 	}
 }
 
-func TestAJudgementBelongsOnlyToTheTokenItWasMadeAbout(t *testing.T) {
+func TestConnectorAuthorizationVerdictRepository_AVerdictBelongsOnlyToTheTokenItWasMadeAbout(t *testing.T) {
 	repository := NewConnectorAuthorizationVerdictRepository()
 	repository.Save("token-a", aLiveVerdict(), savedAt)
 
@@ -52,7 +52,7 @@ func TestAJudgementBelongsOnlyToTheTokenItWasMadeAbout(t *testing.T) {
 	assert.False(t, isFound)
 }
 
-func TestSavingAgainAfterOthersRanOutKeepsTheFreshOne(t *testing.T) {
+func TestConnectorAuthorizationVerdictRepository_SavingAgainAfterOthersRanOutKeepsTheFreshOne(t *testing.T) {
 	repository := NewConnectorAuthorizationVerdictRepository()
 	repository.Save("token-a", aLiveVerdict(), savedAt)
 	repository.Save("token-b", aLiveVerdict(), savedAt.Add(2*time.Minute))
@@ -64,7 +64,7 @@ func TestSavingAgainAfterOthersRanOutKeepsTheFreshOne(t *testing.T) {
 	assert.True(t, isFreshFound)
 }
 
-func TestRanOutJudgementsStayUnfoundWhetherOrNotManyAreRemembered(t *testing.T) {
+func TestConnectorAuthorizationVerdictRepository_RanOutVerdictsStayUnfoundWhetherOrNotManyAreRemembered(t *testing.T) {
 	testCases := []struct {
 		name            string
 		rememberedCount int
@@ -93,7 +93,7 @@ func TestRanOutJudgementsStayUnfoundWhetherOrNotManyAreRemembered(t *testing.T) 
 	}
 }
 
-func TestInvalidTokenFloodIsBoundedAndNeverEvictsActiveVerdicts(t *testing.T) {
+func TestConnectorAuthorizationVerdictRepository_InvalidTokenFloodIsBoundedAndNeverEvictsActiveVerdicts(t *testing.T) {
 	repository := NewConnectorAuthorizationVerdictRepository()
 	inactiveVerdict := connectorauthorization.NewConnectorAuthorizationDomain(connectorauthorization.ConnectorAuthorizationInspectionVo{IsActive: false})
 
@@ -125,7 +125,7 @@ func TestInvalidTokenFloodIsBoundedAndNeverEvictsActiveVerdicts(t *testing.T) {
 	assert.False(t, isExpiredInvalidFound)
 }
 
-func TestReplacingAVerdictAcrossBucketsDoesNotLeaveAStaleCopyBehind(t *testing.T) {
+func TestConnectorAuthorizationVerdictRepository_ReplacingAVerdictAcrossBucketsDoesNotLeaveAStaleCopyBehind(t *testing.T) {
 	repository := NewConnectorAuthorizationVerdictRepository()
 	inactiveVerdict := connectorauthorization.NewConnectorAuthorizationDomain(connectorauthorization.ConnectorAuthorizationInspectionVo{IsActive: false})
 
@@ -137,7 +137,7 @@ func TestReplacingAVerdictAcrossBucketsDoesNotLeaveAStaleCopyBehind(t *testing.T
 	assert.False(t, found.IsActive())
 }
 
-func TestConcurrentFindAndSaveAreRaceFree(t *testing.T) {
+func TestConnectorAuthorizationVerdictRepository_ConcurrentFindAndSaveAreRaceFree(t *testing.T) {
 	repository := NewConnectorAuthorizationVerdictRepository()
 	inactiveVerdict := connectorauthorization.NewConnectorAuthorizationDomain(connectorauthorization.ConnectorAuthorizationInspectionVo{IsActive: false})
 

@@ -21,7 +21,7 @@ func argumentsOf(t *testing.T, filledIn map[string]any) ToolArgumentsDomain {
 	return NewToolArgumentsDomain(values)
 }
 
-func TestBuildRequestPlacesEachValueWhereItsDeclarationSays(t *testing.T) {
+func TestAPIToolDomain_BuildRequestPlacesEachValueWhereItsDeclarationSays(t *testing.T) {
 	apiTool := APIToolVo{
 		Name: "trading_update_k_candle", Description: "改一根 K 線",
 		Verb: RequestVerbReplace, Path: "/k-candles/{symbol}/{openTime}",
@@ -47,7 +47,7 @@ func TestBuildRequestPlacesEachValueWhereItsDeclarationSays(t *testing.T) {
 	assert.JSONEq(t, `{"close":"110"}`, string(request.Body))
 }
 
-func TestBuildRequestEscapesAValueThatWouldOtherwiseNameSomethingElse(t *testing.T) {
+func TestAPIToolDomain_BuildRequestEscapesAValueThatWouldOtherwiseNameSomethingElse(t *testing.T) {
 	apiTool := APIToolVo{
 		Name: "trading_remove_from_watchlist", Description: "移出觀察清單",
 		Verb: RequestVerbRemove, Path: "/watchlist/{symbol}",
@@ -77,7 +77,7 @@ func TestBuildRequestEscapesAValueThatWouldOtherwiseNameSomethingElse(t *testing
 	}
 }
 
-func TestBuildRequestRefusesAPathValueThatWouldNameSomethingElse(t *testing.T) {
+func TestAPIToolDomain_BuildRequestRefusesAPathValueThatWouldNameSomethingElse(t *testing.T) {
 	apiTool := APIToolVo{
 		Name: "trading_delete_strategy_script", Description: "刪策略腳本",
 		Verb: RequestVerbRemove, Path: "/strategy-scripts/{id}",
@@ -95,7 +95,7 @@ func TestBuildRequestRefusesAPathValueThatWouldNameSomethingElse(t *testing.T) {
 	}
 }
 
-func TestBuildRequestLeavesOutBoxesThatWereNotFilledIn(t *testing.T) {
+func TestAPIToolDomain_BuildRequestLeavesOutParametersThatWereNotGiven(t *testing.T) {
 	apiTool := APIToolVo{
 		Name: "trading_list_k_candles", Description: "查 K 線",
 		Verb: RequestVerbRead, Path: "/k-candles",
@@ -111,7 +111,7 @@ func TestBuildRequestLeavesOutBoxesThatWereNotFilledIn(t *testing.T) {
 	assert.Equal(t, map[string]string{"symbol": "BTCUSDT"}, request.Query)
 }
 
-func TestBuildRequestSendsNoContentsWhenNothingBelongsInside(t *testing.T) {
+func TestAPIToolDomain_BuildRequestSendsNoContentsWhenNothingBelongsInside(t *testing.T) {
 	apiTool := APIToolVo{
 		Name: "trading_list_trading_symbols", Description: "列出交易標的",
 		Verb: RequestVerbRead, Path: "/trading-symbols",
@@ -123,7 +123,7 @@ func TestBuildRequestSendsNoContentsWhenNothingBelongsInside(t *testing.T) {
 	assert.Nil(t, request.Body)
 }
 
-func TestBuildRequestNamesTheRequiredBoxThatWasLeftEmpty(t *testing.T) {
+func TestAPIToolDomain_BuildRequestNamesTheRequiredParameterThatWasLeftEmpty(t *testing.T) {
 	apiTool := APIToolVo{
 		Name: "trading_sync_k_candle_history", Description: "同步歷史",
 		Verb: RequestVerbSubmit, Path: "/k-candles/history",
@@ -139,7 +139,7 @@ func TestBuildRequestNamesTheRequiredBoxThatWasLeftEmpty(t *testing.T) {
 	assert.Contains(t, err.Error(), "lookbackDays")
 }
 
-func TestBuildRequestRefusesARequiredPathValueThatWouldLeaveTheAddressUnfinished(t *testing.T) {
+func TestAPIToolDomain_BuildRequestRefusesARequiredPathValueThatWouldLeaveTheAddressUnfinished(t *testing.T) {
 	apiTool := APIToolVo{
 		Name: "trading_update_strategy_script", Description: "改策略腳本",
 		Verb: RequestVerbReplace, Path: "/strategy-scripts/{id}",
@@ -179,7 +179,7 @@ func TestBuildRequestRefusesARequiredPathValueThatWouldLeaveTheAddressUnfinished
 	}
 }
 
-func TestBuildRequestWritesNumbersAndTextIntoTheAddressTheSameWayTheyRead(t *testing.T) {
+func TestAPIToolDomain_BuildRequestWritesNumbersAndTextIntoTheAddressTheSameWayTheyRead(t *testing.T) {
 	apiTool := APIToolVo{
 		Name: "trading_get_strategy_script", Description: "讀策略腳本",
 		Verb: RequestVerbRead, Path: "/strategy-scripts/{id}",
@@ -195,7 +195,7 @@ func TestBuildRequestWritesNumbersAndTextIntoTheAddressTheSameWayTheyRead(t *tes
 	assert.Equal(t, "/strategy-scripts/7", fromText.Path)
 }
 
-func TestWatchingSetsHowLongToStayOnTheLine(t *testing.T) {
+func TestAPIToolDomain_WatchingSetsHowLongToStayOnTheLine(t *testing.T) {
 	apiTool := APIToolVo{
 		Name: "trading_peek_live_k_candle", Description: "看一眼",
 		Verb: RequestVerbRead, Path: "/k-candles/live",
@@ -208,7 +208,7 @@ func TestWatchingSetsHowLongToStayOnTheLine(t *testing.T) {
 	assert.EqualValues(t, 7_000_000_000, request.LiveUpdateWaitLimit)
 }
 
-func TestAnAbilityAnsweringWithARunExplainsOnlyFinishedSuccessfulAnswers(t *testing.T) {
+func TestAPIToolDomain_AToolAnsweringWithARunExplainsOnlyFinishedSuccessfulAnswers(t *testing.T) {
 	explained := APIToolVo{
 		Name: "screening", Description: "篩選",
 		Verb: RequestVerbRead, Path: "/s",

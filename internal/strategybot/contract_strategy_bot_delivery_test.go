@@ -10,19 +10,19 @@ import (
 
 // How a contract bot's suggestion was worked out is said with the bot, not before one is
 // written: the message itself carries the figures, the rounding and the venue's reason.
-func TestWritingABotSaysAContractSuggestionFollowsTheVenuesRules(t *testing.T) {
+func TestTools_WritingABotSaysAContractSuggestionFollowsTheVenuesRules(t *testing.T) {
 	hint := newAssistant(t).ReadingHintOf(t, "trading_create_strategy_bot", aStrategyBotReply)
 
 	assert.Contains(t, hint, "合約訊息裡的建議照交易所規則取整")
 	assert.Contains(t, hint, "預估強平價與資金費率成本是估算")
 }
 
-func TestWritingABotNamesWhenTheVenueRefusesAContractSuggestion(t *testing.T) {
+func TestTools_WritingABotNamesWhenTheVenueRefusesAContractSuggestion(t *testing.T) {
 	assert.Contains(t, newAssistant(t).ReadingHintOf(t, "trading_create_strategy_bot", aStrategyBotReply),
 		"交易所不收時只寫原因，請調整 capital、倉位大小或槓桿")
 }
 
-func TestReadingABotsRoundsNamesTheContractRunDetails(t *testing.T) {
+func TestTools_ReadingABotsRoundsNamesTheContractRunDetails(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_list_strategy_bot_runs").Description
 
 	for _, phrase := range []string{
@@ -37,7 +37,7 @@ func TestReadingABotsRoundsNamesTheContractRunDetails(t *testing.T) {
 
 // Running a round now answers with the bot, not the round, so it points to the round's
 // record instead of describing fields its own answer does not carry.
-func TestRunningABotNowPointsToTheRoundsRecord(t *testing.T) {
+func TestTools_RunningABotNowPointsToTheRoundsRecord(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_run_strategy_bot_now").Description
 
 	assert.Contains(t, description, "這一輪的紀錄用 trading_list_strategy_bot_runs 讀")
@@ -45,7 +45,7 @@ func TestRunningABotNowPointsToTheRoundsRecord(t *testing.T) {
 }
 
 // Leverage stays out of what a spot bot is told it may send.
-func TestWritingABotKeepsTheSpotSentences(t *testing.T) {
+func TestTools_WritingABotKeepsTheSpotSentences(t *testing.T) {
 	description := positionPlanDescriptionOf(t, "trading_create_strategy_bot")
 
 	assert.Contains(t, description, "leverage 只有合約機器人收")
@@ -54,7 +54,7 @@ func TestWritingABotKeepsTheSpotSentences(t *testing.T) {
 
 // Writing a bot says which kind it is — and which trading strategies and symbols each
 // kind takes — before the assistant is refused for mixing them.
-func TestWritingAStrategyBotSaysWhichKindItIs(t *testing.T) {
+func TestTools_WritingAStrategyBotSaysWhichKindItIs(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
 		t.Run(toolName, func(t *testing.T) {
@@ -80,7 +80,7 @@ func TestWritingAStrategyBotSaysWhichKindItIs(t *testing.T) {
 
 // What the assistant says about the kind is forwarded; what it leaves out is not
 // filled in for it — a contract bot's rename must not arrive as a request to be spot.
-func TestWritingAStrategyBotForwardsTheKindOnlyWhenGiven(t *testing.T) {
+func TestTools_WritingAStrategyBotForwardsTheKindOnlyWhenGiven(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
 		t.Run(toolName+" given", func(t *testing.T) {
@@ -101,13 +101,13 @@ func TestWritingAStrategyBotForwardsTheKindOnlyWhenGiven(t *testing.T) {
 	}
 }
 
-func TestRewritingAStrategyBotSaysTheKindIsKept(t *testing.T) {
+func TestTools_RewritingAStrategyBotSaysTheKindIsKept(t *testing.T) {
 	assert.Contains(t, keptWhenLeftOutOf(t, newAssistant(t).Tool(t, "trading_update_strategy_bot").Description), "marketDataKind")
 }
 
 // A contract bot's leverage travels inside the plan exactly as given, and a plan that
 // gives none sends none.
-func TestAContractBotsLeverageTravelsInsideItsPlan(t *testing.T) {
+func TestTools_AContractBotsLeverageTravelsInsideItsPlan(t *testing.T) {
 	assistant := newAssistant(t)
 	givenRequest, err := assistant.RequestOf(t, "trading_create_strategy_bot", aBotWriteForm(map[string]json.RawMessage{
 		"marketDataKind": json.RawMessage(`"contractKCandle"`),
@@ -124,7 +124,7 @@ func TestAContractBotsLeverageTravelsInsideItsPlan(t *testing.T) {
 }
 
 // Listing can ask for one kind only, and asks for nothing when no kind is given.
-func TestListingStrategyBotsCanAskForOneKind(t *testing.T) {
+func TestTools_ListingStrategyBotsCanAskForOneKind(t *testing.T) {
 	assistant := newAssistant(t)
 	tool := assistant.Tool(t, "trading_list_strategy_bots")
 
@@ -146,7 +146,7 @@ func TestListingStrategyBotsCanAskForOneKind(t *testing.T) {
 }
 
 // Reading one bot says where a contract bot differs from a spot one.
-func TestReadingAStrategyBotSaysItCarriesItsKind(t *testing.T) {
+func TestTools_ReadingAStrategyBotSaysItCarriesItsKind(t *testing.T) {
 	assistant := newAssistant(t)
 	assert.Contains(t, assistant.Tool(t, "trading_get_strategy_bot").Description, "怎麼讀寫在回覆的 readingHint")
 	// A contract bot is told apart in the guide by what only it carries.
@@ -157,7 +157,7 @@ func TestReadingAStrategyBotSaysItCarriesItsKind(t *testing.T) {
 
 // Reading a bot's rounds says that a contract bot's run of holds may be rounds it skipped
 // because its contract's candles stopped arriving — not a bot with no signal yet.
-func TestReadingABotsRoundsSaysAContractBotsHoldsMayBeSkippedRounds(t *testing.T) {
+func TestTools_ReadingABotsRoundsSaysAContractBotsHoldsMayBeSkippedRounds(t *testing.T) {
 	assistant := newAssistant(t)
 	canonical := assistant.Tool(t, "trading_list_strategy_bot_runs").Description
 	for _, phrase := range []string{

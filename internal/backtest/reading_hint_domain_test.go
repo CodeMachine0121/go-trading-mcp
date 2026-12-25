@@ -43,7 +43,7 @@ func withoutReadingHint(t *testing.T, content string) (explainedRun, string) {
 	}, explained.ReadingHint
 }
 
-func TestEachKindOfBacktestResultCarriesItsOwnGuide(t *testing.T) {
+func TestBacktestReadingHintDomain_EachKindOfBacktestResultCarriesItsOwnGuide(t *testing.T) {
 	testCases := []struct {
 		name        string
 		content     string
@@ -119,7 +119,7 @@ func TestEachKindOfBacktestResultCarriesItsOwnGuide(t *testing.T) {
 	}
 }
 
-func TestAResultItDoesNotRecogniseHasNoGuide(t *testing.T) {
+func TestBacktestReadingHintDomain_AResultItDoesNotRecognizeHasNoGuide(t *testing.T) {
 	for _, content := range []string{
 		`null`, `[]`, `"done"`, `not json`, `{"symbol":"BTCUSDT"}`, `{"summary":null}`,
 		`{"axes":[],"cells":[]}`, `{"windows":"later"}`,
@@ -130,7 +130,7 @@ func TestAResultItDoesNotRecogniseHasNoGuide(t *testing.T) {
 	}
 }
 
-func TestABacktestRunThatIsNotFinishedOrNotRecognisedIsHandedOnWithoutAGuide(t *testing.T) {
+func TestBacktestReadingHintDomain_ABacktestRunThatIsNotFinishedOrNotRecognizedIsHandedOnWithoutAGuide(t *testing.T) {
 	testCases := []struct {
 		name    string
 		content string
@@ -148,7 +148,7 @@ func TestABacktestRunThatIsNotFinishedOrNotRecognisedIsHandedOnWithoutAGuide(t *
 	}
 }
 
-func TestOnlyTheWholeResultCarriesTheGuide(t *testing.T) {
+func TestBacktestReadingHintDomain_OnlyTheWholeResultCarriesTheGuide(t *testing.T) {
 	content := NewBacktestResultDomain(`{"id":1,"status":"succeeded","result":` +
 		aBacktestResultWith(500, 1, `,"inSample":`+aBacktestResultWith(500, 1, "")+`,"validation":`+aBacktestResultWith(500, 1, "")) + `}`).
 		Condense()

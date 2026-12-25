@@ -23,7 +23,7 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 
 // Taking a contract off the watchlist blinds every contract bot watching it, so the
 // tool says so before the assistant tidies a watchlist a live bot depends on.
-func TestRemovingAContractFromTheWatchlistWarnsOfTheBotsWatchingIt(t *testing.T) {
+func TestTools_RemovingAContractFromTheWatchlistWarnsOfTheBotsWatchingIt(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_remove_from_contract_watchlist").Description
 
 	for _, phrase := range []string{"監聽它的合約機器人", "每一輪跳過它", "trading_list_strategy_bots"} {
@@ -31,7 +31,7 @@ func TestRemovingAContractFromTheWatchlistWarnsOfTheBotsWatchingIt(t *testing.T)
 	}
 }
 
-func TestJoiningTheContractWatchlistNamesTheContract(t *testing.T) {
+func TestTools_JoiningTheContractWatchlistNamesTheContract(t *testing.T) {
 	request, err := newAssistant(t).RequestOf(t, "trading_add_to_contract_watchlist", map[string]json.RawMessage{
 		"symbol": json.RawMessage(`"BTCUSDT"`),
 	})
@@ -41,7 +41,7 @@ func TestJoiningTheContractWatchlistNamesTheContract(t *testing.T) {
 	assert.JSONEq(t, `{"symbol":"BTCUSDT"}`, string(request.Body))
 }
 
-func TestRemovingAContractFromTheWatchlistBlindsOnlyThatWatchedSymbol(t *testing.T) {
+func TestTools_RemovingAContractFromTheWatchlistBlindsOnlyThatWatchedSymbol(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_remove_from_contract_watchlist").Description
 
 	assert.Contains(t, description, "監聽它的合約機器人會每一輪跳過它")

@@ -19,7 +19,7 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 	})
 }
 
-func TestAdoptingSaysItHandsOverACopyThatTheAuthorCanNoLongerChange(t *testing.T) {
+func TestTools_AdoptingSaysItHandsOverACopyThatTheAuthorCanNoLongerChange(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_adopt_strategy_script").Description
 
 	assert.Contains(t, description, "複製一份給你")

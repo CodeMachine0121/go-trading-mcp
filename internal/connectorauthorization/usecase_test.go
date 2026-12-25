@@ -75,7 +75,7 @@ func judgedLive(audience string, expiresAt time.Time) ConnectorAuthorizationInsp
 		IsActive: true, Subject: "42", Audience: audience, ExpiresAt: expiresAt}
 }
 
-func TestAConnectorAuthorizationIsLetInOnlyWhenTheTradingServiceSaysItCountsHere(t *testing.T) {
+func TestConnectorAuthorizationUseCase_AConnectorAuthorizationIsLetInOnlyWhenTheTradingServiceSaysItCountsHere(t *testing.T) {
 	testCases := []struct {
 		name          string
 		inspection    ConnectorAuthorizationInspectionVo
@@ -109,7 +109,7 @@ func TestAConnectorAuthorizationIsLetInOnlyWhenTheTradingServiceSaysItCountsHere
 	}
 }
 
-func TestALetInAuthorizationSaysWhoseItIs(t *testing.T) {
+func TestConnectorAuthorizationUseCase_ALetInAuthorizationSaysWhoseItIs(t *testing.T) {
 	gatekeeper := newGatekeeper(t)
 	gatekeeper.remembersNoVerdict()
 	gatekeeper.expectsToRemember(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), firstCallAt)
@@ -125,7 +125,7 @@ func TestALetInAuthorizationSaysWhoseItIs(t *testing.T) {
 	assert.Equal(t, firstCallAt.Add(15*time.Minute), authorizationDto.ExpiresAt)
 }
 
-func TestATradingServiceThatCannotBeReachedIsNotToldAsARejectedAuthorization(t *testing.T) {
+func TestConnectorAuthorizationUseCase_ATradingServiceThatCannotBeReachedIsNotToldAsARejectedAuthorization(t *testing.T) {
 	gatekeeper := newGatekeeper(t)
 	gatekeeper.remembersNoVerdict()
 	gatekeeper.tradingService.EXPECT().
@@ -179,7 +179,7 @@ func TestConnectorAuthorizationUseCase_UsesAVerdictThatArrivedWhileItWasAboutToA
 	assert.NoError(t, gatekeeper.verify())
 }
 
-func TestNotBeingAbleToAskIsNeverRemembered(t *testing.T) {
+func TestConnectorAuthorizationUseCase_NotBeingAbleToAskIsNeverRemembered(t *testing.T) {
 	testCases := []struct {
 		name           string
 		transientError error
@@ -210,7 +210,7 @@ func TestNotBeingAbleToAskIsNeverRemembered(t *testing.T) {
 	}
 }
 
-func TestConcurrentCacheMissesCoalesceIntoASingleIntrospection(t *testing.T) {
+func TestConnectorAuthorizationUseCase_ConcurrentCacheMissesCoalesceIntoASingleIntrospection(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		const callers = 16
 
@@ -255,7 +255,7 @@ func TestConcurrentCacheMissesCoalesceIntoASingleIntrospection(t *testing.T) {
 	})
 }
 
-func TestOneCanceledCallerDoesNotAbortSiblingCallersSharingIntrospection(t *testing.T) {
+func TestConnectorAuthorizationUseCase_OneCanceledCallerDoesNotAbortSiblingCallersSharingIntrospection(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		gatekeeper := newGatekeeper(t)
 		gatekeeper.remembersNoVerdict()

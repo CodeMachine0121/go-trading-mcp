@@ -98,7 +98,7 @@ func textOf(t *testing.T, result *mcp.CallToolResult) string {
 	return textContent.Text
 }
 
-func TestTheAssistantIsShownEveryAbilityWithItsFormAndNoSignInNote(t *testing.T) {
+func TestHandler_TheAssistantIsShownEveryToolWithItsFormAndNoSignInNote(t *testing.T) {
 	assistantSession, _ := authorizedAssistant(t)
 
 	listed, err := assistantSession.ListTools(context.Background(), nil)
@@ -123,7 +123,7 @@ func TestTheAssistantIsShownEveryAbilityWithItsFormAndNoSignInNote(t *testing.T)
 	assert.Contains(t, string(encodedSchema), `"required"`)
 }
 
-func TestEveryAbilityForwardsTheCallersConnectorAuthorization(t *testing.T) {
+func TestHandler_EveryToolForwardsTheCallersConnectorAuthorization(t *testing.T) {
 	testCases := []struct {
 		name      string
 		toolName  string
@@ -151,7 +151,7 @@ func TestEveryAbilityForwardsTheCallersConnectorAuthorization(t *testing.T) {
 	}
 }
 
-func TestAnAuthorizationTheTradingServiceDoesNotRecognizeAsksToReconnectFromClaudeCode(t *testing.T) {
+func TestHandler_AnAuthorizationTheTradingServiceDoesNotRecognizeAsksToReconnectFromClaudeCode(t *testing.T) {
 	assistantSession, tradingService := authorizedAssistant(t)
 	tradingService.EXPECT().
 		Send(mock.Anything, mock.Anything, "connector-authorization").
@@ -166,7 +166,7 @@ func TestAnAuthorizationTheTradingServiceDoesNotRecognizeAsksToReconnectFromClau
 	assert.Contains(t, textOf(t, result), "重新連線")
 }
 
-func TestAnAuthorizationThatIsNotABearerProofIsNotForwarded(t *testing.T) {
+func TestHandler_AnAuthorizationThatIsNotABearerProofIsNotForwarded(t *testing.T) {
 	assistantSession, tradingService := connectedAssistant(t,
 		map[string]string{"Authorization": "Basic amFtZXM6c2VjcmV0"})
 	tradingService.EXPECT().
@@ -180,7 +180,7 @@ func TestAnAuthorizationThatIsNotABearerProofIsNotForwarded(t *testing.T) {
 	assert.False(t, result.IsError)
 }
 
-func TestAnAccountNobodyHasLetInYetIsRefusedInTheTradingServicesOwnWords(t *testing.T) {
+func TestHandler_AnAccountNobodyHasLetInYetIsRefusedInTheTradingServicesOwnWords(t *testing.T) {
 	assistantSession, tradingService := authorizedAssistant(t)
 	tradingService.EXPECT().
 		Send(mock.Anything, mock.Anything, "connector-authorization").
@@ -198,7 +198,7 @@ func TestAnAccountNobodyHasLetInYetIsRefusedInTheTradingServicesOwnWords(t *test
 	assert.NotContains(t, textOf(t, result), "重新連線")
 }
 
-func TestEveryAttemptLeavesATraceThatNamesNoSecret(t *testing.T) {
+func TestHandler_EveryAttemptLeavesATraceThatNamesNoSecret(t *testing.T) {
 	var recorded bytes.Buffer
 	previousLogger := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&recorded, nil)))
@@ -220,7 +220,7 @@ func TestEveryAttemptLeavesATraceThatNamesNoSecret(t *testing.T) {
 	assert.NotContains(t, trace, "james@example.com")
 }
 
-func TestAHalfFilledFormIsAnsweredWithoutTroublingTheTradingService(t *testing.T) {
+func TestHandler_AMissingParameterIsAnsweredWithoutAskingTheTradingService(t *testing.T) {
 	// The trading service expects no call.
 	assistantSession, _ := connectedAssistant(t, nil)
 
@@ -234,7 +234,7 @@ func TestAHalfFilledFormIsAnsweredWithoutTroublingTheTradingService(t *testing.T
 	assert.Contains(t, textOf(t, result), "openTime")
 }
 
-func TestAnAbilityThisConnectorDoesNotHaveIsNotOfferedAtAll(t *testing.T) {
+func TestHandler_AToolThisConnectorDoesNotHaveIsNotOfferedAtAll(t *testing.T) {
 	assistantSession, _ := authorizedAssistant(t)
 
 	_, err := assistantSession.CallTool(context.Background(),
@@ -245,7 +245,7 @@ func TestAnAbilityThisConnectorDoesNotHaveIsNotOfferedAtAll(t *testing.T) {
 		strings.Contains(err.Error(), "trading_place_an_order"))
 }
 
-func TestBoxesThatAreNotEvenASetOfBoxesAreAnsweredRatherThanCrashed(t *testing.T) {
+func TestHandler_ArgumentsThatAreNoObjectAreAnsweredRatherThanCrashed(t *testing.T) {
 	assistantSession, _ := authorizedAssistant(t)
 
 	result, err := assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
@@ -258,7 +258,7 @@ func TestBoxesThatAreNotEvenASetOfBoxesAreAnsweredRatherThanCrashed(t *testing.T
 	assert.Contains(t, textOf(t, result), "不是一組可以讀的資料")
 }
 
-func TestATraceSaysWhichKindOfFailureItWas(t *testing.T) {
+func TestHandler_ATraceSaysWhichKindOfFailureItWas(t *testing.T) {
 	var recorded bytes.Buffer
 	previousLogger := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&recorded, nil)))
@@ -281,7 +281,7 @@ func TestATraceSaysWhichKindOfFailureItWas(t *testing.T) {
 		"回覆內容不進紀錄——它可能裝著使用者的資料")
 }
 
-func TestAnAbilityWithNoLiveSlotSaysSoAndSaysItWillNotFixItself(t *testing.T) {
+func TestHandler_AToolWithNoLiveSlotSaysSoAndSaysItWillNotFixItself(t *testing.T) {
 	assistantSession, tradingService := connectedAssistant(t, nil)
 	tradingService.EXPECT().
 		Send(mock.Anything, TradingServiceRequestVo{
@@ -311,7 +311,7 @@ func TestAnAbilityWithNoLiveSlotSaysSoAndSaysItWillNotFixItself(t *testing.T) {
 	}
 }
 
-func TestARefusalReachesTheAssistantInTheTradingServicesOwnWordsAndIsMarkedAsOne(t *testing.T) {
+func TestHandler_ARefusalReachesTheAssistantInTheTradingServicesOwnWordsAndIsMarkedAsOne(t *testing.T) {
 	assistantSession, tradingService := connectedAssistant(t, nil)
 	tradingService.EXPECT().
 		Send(mock.Anything, mock.Anything, "").

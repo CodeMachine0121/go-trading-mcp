@@ -28,7 +28,7 @@ func backtestArgumentsWith(extra map[string]json.RawMessage) map[string]json.Raw
 	return arguments
 }
 
-func TestEachAbilityWaitsAsLongAsItsTierSaysAndNoLonger(t *testing.T) {
+func TestToolCatalog_EachToolWaitsAsLongAsItsTierSaysAndNoLonger(t *testing.T) {
 	longWaiting := map[string]bool{
 		"trading_calculate_indicator":          true,
 		"trading_calculate_contract_indicator": true,
@@ -72,7 +72,7 @@ func TestEachAbilityWaitsAsLongAsItsTierSaysAndNoLonger(t *testing.T) {
 	assert.Equal(t, len(backtestWaiting), foundBacktest, "四件重演等待能力都要在清單上")
 }
 
-func TestOnlyLookingAtABacktestRunCondensesWhatItHandsOn(t *testing.T) {
+func TestToolCatalog_OnlyLookingAtABacktestRunCondensesWhatItHandsOn(t *testing.T) {
 	equityPoints := make([]string, 0, 300)
 	for pointIndex := range 300 {
 		equityPoints = append(equityPoints, fmt.Sprintf(`{"equity":"%d"}`, pointIndex))

@@ -12,7 +12,7 @@ func serverInstructions(t *testing.T) string {
 	return assistantSessionOn(t, assembledConnector(t)).InitializeResult().Instructions
 }
 
-func TestTheConnectorInstructionsKeepBinanceTradingKeysAndAutoOrderOnTheWeb(t *testing.T) {
+func TestInstructions_KeepBinanceTradingKeysAndAutoOrderOnTheWeb(t *testing.T) {
 	assistantSession := assistantSessionOn(t, assembledConnector(t))
 
 	instructions := assistantSession.InitializeResult().Instructions
@@ -26,7 +26,7 @@ func TestTheConnectorInstructionsKeepBinanceTradingKeysAndAutoOrderOnTheWeb(t *t
 	assert.NotContains(t, instructions, "還不會下單")
 }
 
-func TestTheConnectorInstructionsSayItDrawsOnlyAssistantLines(t *testing.T) {
+func TestInstructions_SayTheConnectorDrawsOnlyAssistantLines(t *testing.T) {
 	assistantSession := assistantSessionOn(t, assembledConnector(t))
 
 	instructions := assistantSession.InitializeResult().Instructions
@@ -39,7 +39,7 @@ func TestTheConnectorInstructionsSayItDrawsOnlyAssistantLines(t *testing.T) {
 	}
 }
 
-func TestTheConnectorInstructionsNeverTellAnAssistantToBlindlyResendATimedOutAsk(t *testing.T) {
+func TestInstructions_NeverTellAnAssistantToBlindlyResendATimedOutRequest(t *testing.T) {
 	assistantSession := assistantSessionOn(t, assembledConnector(t))
 
 	instructions := assistantSession.InitializeResult().Instructions
@@ -57,12 +57,12 @@ func TestTheConnectorInstructionsNeverTellAnAssistantToBlindlyResendATimedOutAsk
 
 // The kind decides which calculation a script can be handed to, so what it means is said
 // before any script is read.
-func TestEveryStrategyScriptReadSaysItCarriesTheKind(t *testing.T) {
+func TestInstructions_SayWhatTheKindOfAStrategyScriptMeans(t *testing.T) {
 	// The answers carry marketDataKind on every script, so the word is explained once.
 	assert.Contains(t, serverInstructions(t), "marketDataKind：kCandle（現貨 K 線，建立時的預設）或 contractKCandle（永續合約）")
 }
 
-func TestEveryAbilityAboutAScriptsUsageSaysWhereEachUsageGoes(t *testing.T) {
+func TestInstructions_SayWhereEachUsageOfAScriptGoes(t *testing.T) {
 	instructions := serverInstructions(t)
 	for _, phrase := range []string{
 		"chart（圖表用，網頁指標選單只列這種）",
@@ -73,12 +73,12 @@ func TestEveryAbilityAboutAScriptsUsageSaysWhereEachUsageGoes(t *testing.T) {
 	}
 }
 
-func TestJournalAbilitiesThatNameASymbolAskWhichJournalFirst(t *testing.T) {
+func TestInstructions_SayToAskWhichJournalFirst(t *testing.T) {
 	assert.Contains(t, serverInstructions(t), "同一代號可能有現貨與合約，沒說是哪一本時先問，得到回答前不要送出")
 }
 
 // Each phrase is said once here instead of in the description of every tool that relies on it.
-func TestTheInstructionsSayOnceWhatSeveralToolsRelyOn(t *testing.T) {
+func TestInstructions_SayOnceWhatSeveralToolsRelyOn(t *testing.T) {
 	testCases := []struct {
 		reliedOnBy string
 		phrases    []string

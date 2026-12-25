@@ -50,7 +50,7 @@ func condensedOf(t *testing.T, content string) condensedBacktest {
 	return condensed
 }
 
-func TestALongEquityCurveIsSampledKeepingBothEnds(t *testing.T) {
+func TestBacktestResultDomain_ALongEquityCurveIsSampledKeepingBothEnds(t *testing.T) {
 	condensed := condensedOf(t, aBacktestResultWith(5000, 0, ""))
 
 	require.Len(t, condensed.EquityCurve, 200)
@@ -60,7 +60,7 @@ func TestALongEquityCurveIsSampledKeepingBothEnds(t *testing.T) {
 	assert.Equal(t, 5000, *condensed.EquityCurvePointTotalCount)
 }
 
-func TestAShortBacktestResultIsHandedOnExactlyAsItArrived(t *testing.T) {
+func TestBacktestResultDomain_AShortBacktestResultIsHandedOnExactlyAsItArrived(t *testing.T) {
 	for _, content := range []string{
 		aBacktestResultWith(200, 100, ""),
 		aBacktestResultWith(3, 1, ""),
@@ -69,7 +69,7 @@ func TestAShortBacktestResultIsHandedOnExactlyAsItArrived(t *testing.T) {
 	}
 }
 
-func TestOnlyTheMostRecentTradesAreKeptAndTheTotalIsSaid(t *testing.T) {
+func TestBacktestResultDomain_OnlyTheMostRecentTradesAreKeptAndTheTotalIsSaid(t *testing.T) {
 	condensed := condensedOf(t, aBacktestResultWith(10, 350, ""))
 
 	require.Len(t, condensed.ClosedTrades, 100)
@@ -91,7 +91,7 @@ func recordsNumbered(count int) []string {
 	return records
 }
 
-func TestOnlyTheMostRecentDepositsAndPurchasesAreKeptAndTheTotalIsSaid(t *testing.T) {
+func TestBacktestResultDomain_OnlyTheMostRecentDepositsAndPurchasesAreKeptAndTheTotalIsSaid(t *testing.T) {
 	testCases := []struct {
 		name             string
 		depositCount     int
@@ -131,7 +131,7 @@ func TestOnlyTheMostRecentDepositsAndPurchasesAreKeptAndTheTotalIsSaid(t *testin
 	}
 }
 
-func TestTheInSampleAndValidationPartsAreCondensedByTheSameRules(t *testing.T) {
+func TestBacktestResultDomain_TheInSampleAndValidationPartsAreCondensedByTheSameRules(t *testing.T) {
 	condensed := condensedOf(t, aBacktestResultWith(10, 1,
 		`,"inSample":`+aBacktestResultWith(50, 1, "")+`,"validation":`+aBacktestResultWith(1000, 120, "")))
 
@@ -143,19 +143,19 @@ func TestTheInSampleAndValidationPartsAreCondensedByTheSameRules(t *testing.T) {
 	assert.Nil(t, condensed.InSample.EquityCurvePointTotalCount)
 }
 
-func TestTheReportCardIsNeverTouched(t *testing.T) {
+func TestBacktestResultDomain_TheReportCardIsNeverTouched(t *testing.T) {
 	condensed := condensedOf(t, aBacktestResultWith(5000, 350, ""))
 
 	assert.Equal(t, `{"finalEquity":"10123.456789012345678901","profitFactor":2.5}`, string(condensed.Summary))
 }
 
-func TestWhatIsNotABacktestResultIsHandedOnUntouched(t *testing.T) {
+func TestBacktestResultDomain_WhatIsNotABacktestResultIsHandedOnUntouched(t *testing.T) {
 	for _, content := range []string{"已完成（交易服務沒有回傳內容）", "[1,2,3]", `{"message":"驗證起點必須落在期間之內"}`} {
 		assert.Equal(t, content, NewBacktestResultDomain(content).Condense())
 	}
 }
 
-func TestCondensingDoesNotEscapeWhatTheTradingServiceWrote(t *testing.T) {
+func TestBacktestResultDomain_CondensingDoesNotEscapeWhatTheTradingServiceWrote(t *testing.T) {
 	content := NewBacktestResultDomain(
 		aBacktestResultWith(300, 0, `,"note":"<短線> & 合約"`)).Condense()
 
@@ -178,7 +178,7 @@ func condensedDetailOf(t *testing.T, content string) condensedRunDetail {
 	return detail
 }
 
-func TestABacktestRunDetailIsCondensedInsideItsResult(t *testing.T) {
+func TestBacktestResultDomain_ABacktestRunDetailIsCondensedInsideItsResult(t *testing.T) {
 	detail := condensedDetailOf(t, `{"id":40,"status":"succeeded","result":`+aBacktestResultWith(300, 1, "")+`}`)
 
 	assert.Equal(t, 40, detail.ID)
@@ -189,7 +189,7 @@ func TestABacktestRunDetailIsCondensedInsideItsResult(t *testing.T) {
 	assert.Equal(t, 300, *detail.Result.EquityCurvePointTotalCount)
 }
 
-func TestABacktestRunDetailsPartsAreCondensedByTheSameRules(t *testing.T) {
+func TestBacktestResultDomain_ABacktestRunDetailsPartsAreCondensedByTheSameRules(t *testing.T) {
 	detail := condensedDetailOf(t, `{"id":40,"status":"succeeded","result":`+
 		aBacktestResultWith(10, 1, `,"validation":`+aBacktestResultWith(1000, 1, ""))+`}`)
 
@@ -198,7 +198,7 @@ func TestABacktestRunDetailsPartsAreCondensedByTheSameRules(t *testing.T) {
 	assert.Len(t, detail.Result.Validation.EquityCurve, 200)
 }
 
-func TestABacktestRunWithoutAResultIsHandedOnUntouched(t *testing.T) {
+func TestBacktestResultDomain_ABacktestRunWithoutAResultIsHandedOnUntouched(t *testing.T) {
 	for _, content := range []string{
 		`{"id":40,"status":"running","progressPercent":40,"result":null}`,
 		`{"id":41,"status":"queued"}`,
@@ -208,7 +208,7 @@ func TestABacktestRunWithoutAResultIsHandedOnUntouched(t *testing.T) {
 	}
 }
 
-func TestNestedBacktestResultCondensationPreservesExactDecimalsAndReturnsUntouchedWhenShort(t *testing.T) {
+func TestBacktestResultDomain_NestedBacktestResultCondensationPreservesExactDecimalsAndReturnsUntouchedWhenShort(t *testing.T) {
 	shortNestedResult := aBacktestResultWith(50, 20,
 		`,"inSample":`+aBacktestResultWith(30, 10, "")+`,"validation":`+aBacktestResultWith(40, 15, ""))
 	shortNested := `{"id":40,"status":"succeeded","result":` + shortNestedResult + `}`
@@ -232,7 +232,7 @@ func TestNestedBacktestResultCondensationPreservesExactDecimalsAndReturnsUntouch
 	assert.Equal(t, `{"finalEquity":"10123.456789012345678901","profitFactor":2.5}`, string(detail.Result.Validation.Summary))
 }
 
-func TestCondensingLeavesEveryPartsBuyAndHoldBenchmarkAlone(t *testing.T) {
+func TestBacktestResultDomain_CondensingLeavesEveryPartsBuyAndHoldBenchmarkAlone(t *testing.T) {
 	benchmarked := func(totalReturnRate string, excessReturn string) string {
 		return `{"symbol":"BTCUSDT","summary":{"totalReturnRate":0.15,"buyAndHoldTotalReturnRate":` + totalReturnRate +
 			`,"buyAndHoldMaximumDrawdown":0.125,"excessReturn":` + excessReturn + `},"equityCurve":[` +
@@ -282,7 +282,7 @@ func TestCondensingLeavesEveryPartsBuyAndHoldBenchmarkAlone(t *testing.T) {
 	}
 }
 
-func TestBacktestResultIsCondensedOnlyWhenSucceeded(t *testing.T) {
+func TestBacktestResultDomain_BacktestResultIsCondensedOnlyWhenSucceeded(t *testing.T) {
 	largePayload := aBacktestResultWith(300, 0, "")
 	tool := apitool.APIToolVo{
 		Name: "backtest", Description: "重演",

@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestToMCPToolTellsTheAssistantEverythingItHasToKnowToChoose(t *testing.T) {
+func TestAPIToolVo_ToMCPToolTellsTheAssistantEverythingItHasToKnowToChoose(t *testing.T) {
 	testCases := []struct {
 		name           string
 		parameters     []ToolParameterVo
@@ -46,7 +46,7 @@ func TestToMCPToolTellsTheAssistantEverythingItHasToKnowToChoose(t *testing.T) {
 	}
 }
 
-func TestEachParameterConstructorSaysWhereTheValueGoesAndWhetherItHasToBeGiven(t *testing.T) {
+func TestToolParameterVo_EachConstructorSaysWhereTheValueGoesAndWhetherItHasToBeGiven(t *testing.T) {
 	testCases := []struct {
 		name             string
 		parameter        ToolParameterVo
@@ -70,7 +70,7 @@ func TestEachParameterConstructorSaysWhereTheValueGoesAndWhetherItHasToBeGiven(t
 	}
 }
 
-func TestEachWaitTierWaitsAsLongAsTheConnectorWasSetUpTo(t *testing.T) {
+func TestWaitLimitsVo_EachTierWaitsAsLongAsTheConnectorWasSetUpTo(t *testing.T) {
 	waitLimits := WaitLimitsVo{Long: 210 * time.Second, Backtest: 300 * time.Second, LiveUpdate: 10 * time.Second}
 	testCases := []struct {
 		name                   string

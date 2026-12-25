@@ -23,7 +23,7 @@ func aBrushDrawingWith(id int, anchorCount int) string {
 		id, strings.Join(anchors, ","))
 }
 
-func TestChartDrawingBoardSamplesOversizedBrushAndLeavesOtherDrawingsUntouched(t *testing.T) {
+func TestChartDrawingBoardResponseDomain_SamplesOversizedBrushAndLeavesOtherDrawingsUntouched(t *testing.T) {
 	trendLine := `{"id":1,"kind":"trendLine","source":"assistant","color":"red","anchors":[{"openTime":"t0","price":"61234.567890123456"},{"openTime":"t9","price":"65000"}]}`
 	shortBrush := aBrushDrawingWith(2, 20)
 	longBrush := aBrushDrawingWith(3, 150)
@@ -78,7 +78,7 @@ func TestChartDrawingBoardSamplesOversizedBrushAndLeavesOtherDrawingsUntouched(t
 	assert.Equal(t, 150, *decoded.Drawings[2].AnchorTotalCount)
 }
 
-func TestChartDrawingBoardSamplesBrushAtLimitPlusOneKeepingBothEnds(t *testing.T) {
+func TestChartDrawingBoardResponseDomain_SamplesBrushAtLimitPlusOneKeepingBothEnds(t *testing.T) {
 	raw := `{"market":"spot","symbol":"BTCUSDT","revision":2,"drawings":[` + aBrushDrawingWith(9, 21) + `]}`
 
 	condensed := NewChartDrawingBoardResponseDomain(raw).Condense()
@@ -98,7 +98,7 @@ func TestChartDrawingBoardSamplesBrushAtLimitPlusOneKeepingBothEnds(t *testing.T
 	assert.Equal(t, 21, *decoded.Drawings[0].AnchorTotalCount)
 }
 
-func TestChartDrawingBoardHandsBackUntouchedWhenNoBrushExceedsLimitOrUnrecognized(t *testing.T) {
+func TestChartDrawingBoardResponseDomain_HandsBackUntouchedWhenNoBrushExceedsLimitOrUnrecognized(t *testing.T) {
 	testCases := []struct {
 		name    string
 		content string
@@ -121,7 +121,7 @@ func TestChartDrawingBoardHandsBackUntouchedWhenNoBrushExceedsLimitOrUnrecognize
 	}
 }
 
-func TestChartDrawingBoardIsCondensedOnlyWhenSucceeded(t *testing.T) {
+func TestChartDrawingBoardResponseDomain_IsCondensedOnlyWhenSucceeded(t *testing.T) {
 	largePayload := `{"market":"spot","symbol":"BTCUSDT","revision":1,"drawings":[` + aBrushDrawingWith(1, 30) + `]}`
 	tool := apitool.APIToolVo{
 		Name: "board", Description: "繪圖板",

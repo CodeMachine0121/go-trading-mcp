@@ -20,7 +20,7 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 	})
 }
 
-func TestTheTagAndFeeRateAbilitiesAskTheRightWayAtTheRightAddress(t *testing.T) {
+func TestTools_TheTagAndFeeRateToolsAskTheRightWayAtTheRightAddress(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName     string

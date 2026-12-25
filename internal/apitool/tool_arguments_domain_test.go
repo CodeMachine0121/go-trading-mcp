@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestAValueReadsInAnAddressTheWayAPersonWroteIt(t *testing.T) {
+func TestToolArgumentsDomain_AValueReadsInAnAddressTheWayAPersonWroteIt(t *testing.T) {
 	testCases := []struct {
 		name         string
 		rawValue     string
@@ -29,14 +29,14 @@ func TestAValueReadsInAnAddressTheWayAPersonWroteIt(t *testing.T) {
 	}
 }
 
-func TestABoxNobodyFilledInIsEmptyRatherThanAnything(t *testing.T) {
+func TestToolArgumentsDomain_AParameterThatWasNotGivenIsEmptyRatherThanAnything(t *testing.T) {
 	arguments := NewToolArgumentsDomain(nil)
 
 	assert.False(t, arguments.Has("symbol"))
 	assert.Equal(t, "", arguments.PlainTextAt("symbol"))
 }
 
-func TestGatheringContentsTakesOnlyWhatWasNamedAndOnlyWhatWasFilledIn(t *testing.T) {
+func TestToolArgumentsDomain_GatheringContentsTakesOnlyWhatWasNamedAndOnlyWhatWasFilledIn(t *testing.T) {
 	arguments := NewToolArgumentsDomain(map[string]json.RawMessage{
 		"symbol":       json.RawMessage(`"BTCUSDT"`),
 		"lookbackDays": json.RawMessage(`30`),
@@ -48,7 +48,7 @@ func TestGatheringContentsTakesOnlyWhatWasNamedAndOnlyWhatWasFilledIn(t *testing
 	assert.JSONEq(t, `{"symbol":"BTCUSDT","lookbackDays":30}`, string(contents))
 }
 
-func TestNothingToGatherIsNothingAtAllRatherThanAnEmptySet(t *testing.T) {
+func TestToolArgumentsDomain_NothingToGatherIsNothingAtAllRatherThanAnEmptySet(t *testing.T) {
 	arguments := NewToolArgumentsDomain(map[string]json.RawMessage{
 		"symbol": json.RawMessage(`"BTCUSDT"`),
 	})

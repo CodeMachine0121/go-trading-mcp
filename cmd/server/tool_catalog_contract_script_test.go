@@ -8,7 +8,7 @@ import (
 
 // Where a contract script can go — a contract bot included — said before the assistant
 // takes it there, and never rewritten into a spot one to fit a spot bot.
-func TestTheContractScriptNoteSaysWhereItCanGo(t *testing.T) {
+func TestToolCatalog_TheContractScriptNoteSaysWhereItCanGo(t *testing.T) {
 	assistant := newAssistant(t)
 	assert.Contains(t, assistant.Tool(t, "trading_calculate_contract_indicator").Description, "算式須收 []indicator.ContractKCandle")
 	assert.Contains(t, assistant.Tool(t, "trading_backtest_contract_strategy_script").Description, "一支吃合約行情的策略腳本")
@@ -29,7 +29,7 @@ func TestTheContractScriptNoteSaysWhereItCanGo(t *testing.T) {
 // The shape of a contract bar is taught in one place only, and every other tool that has
 // the assistant write or run a contract script points there: two wordings of one shape get
 // a script that fits only one of them.
-func TestTheContractScriptShapeIsTaughtOnceInBothPlaces(t *testing.T) {
+func TestToolCatalog_TheContractScriptShapeIsTaughtOnceInBothPlaces(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, definition := range assistant.Tools() {
 		if definition.Name != "trading_create_strategy_script" {

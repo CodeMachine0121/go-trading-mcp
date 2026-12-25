@@ -12,7 +12,7 @@ import (
 
 const aWalkForwardValidation = `{"tuningStretchDays":180,"validationStretchDays":30,"selectionMetric":"maximumDrawdown"}`
 
-func TestEveryBacktestCanSendAWalkForwardValidation(t *testing.T) {
+func TestTools_EveryBacktestCanSendAWalkForwardValidation(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range backtestToolNames {
 		t.Run(toolName, func(t *testing.T) {
@@ -38,7 +38,7 @@ func TestEveryBacktestCanSendAWalkForwardValidation(t *testing.T) {
 
 const aWalkForwardReply = `{"id":43,"status":"succeeded","result":{"axes":[{"label":"槓桿"}],"windows":[]}}`
 
-func TestLookingAtABacktestRunTeachesWalkForwardValidation(t *testing.T) {
+func TestTools_LookingAtABacktestRunTeachesWalkForwardValidation(t *testing.T) {
 	assistant := newAssistant(t)
 	description := assistant.Tool(t, "trading_get_backtest_run").Description
 	for _, taught := range []string{
@@ -57,7 +57,7 @@ func TestLookingAtABacktestRunTeachesWalkForwardValidation(t *testing.T) {
 	assert.Contains(t, listing, "walkForwardValidation")
 }
 
-func TestARefusedWalkForwardValidationReachesTheAssistantInTheTradingServicesOwnWords(t *testing.T) {
+func TestTools_ARefusedWalkForwardValidationReachesTheAssistantInTheTradingServicesOwnWords(t *testing.T) {
 	assistant := newAssistant(t)
 	refusal := `{"message":"walk-forward validation invalid: 滾動驗證最多 24 個窗格，這次是 25 個"}`
 
@@ -70,7 +70,7 @@ func TestARefusedWalkForwardValidationReachesTheAssistantInTheTradingServicesOwn
 	}
 }
 
-func TestAnAcceptedWalkForwardValidationRunReachesTheAssistantAsTheTradingServiceAnswered(t *testing.T) {
+func TestTools_AnAcceptedWalkForwardValidationRunReachesTheAssistantAsTheTradingServiceAnswered(t *testing.T) {
 	assistant := newAssistant(t)
 	accepted := `{"id":41,"kind":"spotScript","status":"queued","parameterSweep":{"axes":[{"label":"回測止損距離","values":["1","2"]}],"cellCount":2},` +
 		`"walkForwardValidation":{"tuningStretchDays":180,"validationStretchDays":30,"selectionMetric":"totalReturnRate","windowCount":6,` +

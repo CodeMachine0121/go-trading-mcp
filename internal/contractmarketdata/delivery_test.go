@@ -23,7 +23,7 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 
 // Each contract series is asked for one contract over one stretch, and a question
 // without the contract never leaves.
-func TestTheContractSeriesAreAskedForOneContractOverOneStretch(t *testing.T) {
+func TestTools_TheContractSeriesAreAskedForOneContractOverOneStretch(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName     string

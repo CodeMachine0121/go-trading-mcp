@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestWritingAStrategyBotForwardsTheCapitalAllocationsAsGiven(t *testing.T) {
+func TestTools_WritingAStrategyBotForwardsTheCapitalAllocationsAsGiven(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range bothStrategyBotWrites {
 		for _, givenPositionPlan := range []string{
@@ -32,7 +32,7 @@ func TestWritingAStrategyBotForwardsTheCapitalAllocationsAsGiven(t *testing.T) {
 	}
 }
 
-func TestWritingAStrategyBotWithoutCapitalAllocationsSendsNone(t *testing.T) {
+func TestTools_WritingAStrategyBotWithoutCapitalAllocationsSendsNone(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range bothStrategyBotWrites {
 		t.Run(toolName, func(t *testing.T) {
@@ -58,7 +58,7 @@ func positionPlanDescriptionOf(t *testing.T, toolName string) string {
 	return positionPlan.Description
 }
 
-func TestWritingAStrategyBotSaysHowToGiveCapitalAllocations(t *testing.T) {
+func TestTools_WritingAStrategyBotSaysHowToGiveCapitalAllocations(t *testing.T) {
 	for _, toolName := range bothStrategyBotWrites {
 		t.Run(toolName, func(t *testing.T) {
 			description := positionPlanDescriptionOf(t, toolName)
@@ -76,7 +76,7 @@ func TestWritingAStrategyBotSaysHowToGiveCapitalAllocations(t *testing.T) {
 	}
 }
 
-func TestWritingAStrategyBotSaysTheCapitalIsTheBotsTotalSplitAcrossItsSymbols(t *testing.T) {
+func TestTools_WritingAStrategyBotSaysTheCapitalIsTheBotsTotalSplitAcrossItsSymbols(t *testing.T) {
 	assistant := newAssistant(t)
 	create := assistant.Tool(t, "trading_create_strategy_bot").Description
 	assert.Contains(t, create, "分到的資金＝capital × 分配比例 ÷ 100，沒用到的不借給別的標的")
@@ -89,7 +89,7 @@ func TestWritingAStrategyBotSaysTheCapitalIsTheBotsTotalSplitAcrossItsSymbols(t 
 	}
 }
 
-func TestRewritingAStrategyBotSaysWhenTheAllocationIsKeptOrSplitAgain(t *testing.T) {
+func TestTools_RewritingAStrategyBotSaysWhenTheAllocationIsKeptOrSplitAgain(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_update_strategy_bot").Description
 
 	for _, phrase := range []string{
@@ -102,7 +102,7 @@ func TestRewritingAStrategyBotSaysWhenTheAllocationIsKeptOrSplitAgain(t *testing
 	}
 }
 
-func TestEveryAbilityAnsweringWithABotSaysHowToReadEachSymbolsAllocation(t *testing.T) {
+func TestTools_EveryToolAnsweringWithABotSaysHowToReadEachSymbolsAllocation(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range everyToolThatExplainsAStrategyBot {
 		t.Run(toolName, func(t *testing.T) {

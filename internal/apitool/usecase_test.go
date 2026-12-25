@@ -93,7 +93,7 @@ func (c *connector) call(toolName string, accessToken string) ToolResultDto {
 		ToolName: toolName, Arguments: noArguments(), AccessToken: accessToken})
 }
 
-func TestEveryAbilityTravelsUnderTheConnectorAuthorizationTheCallerBrought(t *testing.T) {
+func TestAPIToolUseCase_EveryToolTravelsUnderTheConnectorAuthorizationTheCallerBrought(t *testing.T) {
 	testCases := []struct {
 		name     string
 		apiTool  APIToolVo
@@ -118,7 +118,7 @@ func TestEveryAbilityTravelsUnderTheConnectorAuthorizationTheCallerBrought(t *te
 	}
 }
 
-func TestAConnectorAuthorizationTheTradingServiceDoesNotRecognizeAsksToReconnectWithoutRetrying(t *testing.T) {
+func TestAPIToolUseCase_AConnectorAuthorizationTheTradingServiceDoesNotRecognizeAsksToReconnectWithoutRetrying(t *testing.T) {
 	connector := newConnector(t, listStrategyScripts())
 	connector.tradingService.EXPECT().
 		Send(mock.Anything, mock.Anything, jamesAccessToken).
@@ -131,7 +131,7 @@ func TestAConnectorAuthorizationTheTradingServiceDoesNotRecognizeAsksToReconnect
 	assert.Contains(t, resultDto.Content, "重新連線")
 }
 
-func TestARefusalComesBackInTheTradingServicesOwnWords(t *testing.T) {
+func TestAPIToolUseCase_ARefusalComesBackInTheTradingServicesOwnWords(t *testing.T) {
 	connector := newConnector(t, listStrategyScripts())
 	connector.tradingService.EXPECT().
 		Send(mock.Anything, mock.Anything, mock.Anything).
@@ -143,7 +143,7 @@ func TestARefusalComesBackInTheTradingServicesOwnWords(t *testing.T) {
 	assert.Equal(t, "帳號尚未開通，請寄信至 admin@example.com", resultDto.Content)
 }
 
-func TestNotReachingTheTradingServiceIsNotToldAsTheCallersMistake(t *testing.T) {
+func TestAPIToolUseCase_NotReachingTheTradingServiceIsNotToldAsTheCallersMistake(t *testing.T) {
 	connector := newConnector(t, checkHealth())
 	connector.tradingService.EXPECT().
 		Send(mock.Anything, mock.Anything, mock.Anything).
@@ -156,7 +156,7 @@ func TestNotReachingTheTradingServiceIsNotToldAsTheCallersMistake(t *testing.T) 
 	assert.NotContains(t, resultDto.Content, "重新連線")
 }
 
-func TestAHalfFilledFormNamesTheMissingBoxAndIsNotSent(t *testing.T) {
+func TestAPIToolUseCase_ACallNamesTheMissingParameterAndIsNotSent(t *testing.T) {
 	connector := newConnector(t, APIToolVo{
 		Name: "trading_sync_k_candle_history", Description: "同步歷史",
 		Verb: RequestVerbSubmit, Path: "/k-candles/history",
@@ -177,7 +177,7 @@ func TestAHalfFilledFormNamesTheMissingBoxAndIsNotSent(t *testing.T) {
 }
 
 // The proxy expects no call: what was never declared has no address to send anything to.
-func TestAnAbilityNeverDeclaredIsRefusedAndNothingIsSent(t *testing.T) {
+func TestAPIToolUseCase_AToolNeverDeclaredIsRefusedAndNothingIsSent(t *testing.T) {
 	connector := newConnector(t, checkHealth())
 
 	resultDto := connector.call("trading_no_such_ability", jamesAccessToken)
@@ -186,7 +186,7 @@ func TestAnAbilityNeverDeclaredIsRefusedAndNothingIsSent(t *testing.T) {
 	assert.Equal(t, "外掛沒有這個能力", resultDto.Content)
 }
 
-func TestListingAbilitiesDescribesEveryOneOfThem(t *testing.T) {
+func TestAPIToolUseCase_ListingToolsDescribesEveryOneOfThem(t *testing.T) {
 	connector := newConnector(t, listStrategyScripts(), checkHealth())
 
 	definitionDtos := connector.offered(t)
@@ -204,13 +204,13 @@ func TestListingAbilitiesDescribesEveryOneOfThem(t *testing.T) {
 		describedNames)
 }
 
-func TestAnAbilityDeclaredTwiceStopsTheConnectorFromStarting(t *testing.T) {
+func TestAPIToolUseCase_AToolDeclaredTwiceStopsTheConnectorFromStarting(t *testing.T) {
 	assert.PanicsWithValue(t, `api tool "trading_health" is declared twice`, func() {
 		newConnector(t, checkHealth(), listStrategyScripts(), checkHealth())
 	})
 }
 
-func TestAnAbilityAnotherFeatureDeclaredStopsTheConnectorFromStarting(t *testing.T) {
+func TestAPIToolUseCase_AToolAnotherFeatureDeclaredStopsTheConnectorFromStarting(t *testing.T) {
 	connector := newConnector(t, checkHealth())
 
 	assert.PanicsWithValue(t, `api tool "trading_health" is declared twice`, func() {
@@ -218,7 +218,7 @@ func TestAnAbilityAnotherFeatureDeclaredStopsTheConnectorFromStarting(t *testing
 	})
 }
 
-func TestAbilitiesOfDifferentNamesAreAllOffered(t *testing.T) {
+func TestAPIToolUseCase_ToolsOfDifferentNamesAreAllOffered(t *testing.T) {
 	assert.NotPanics(t, func() {
 		assert.Len(t, newConnector(t, checkHealth(), listStrategyScripts()).offered(t), 2)
 	})

@@ -26,7 +26,7 @@ func aScriptWriteForm(extraParameters map[string]json.RawMessage) map[string]jso
 
 // Creating a script forwards the usage only when one is given; left out, the trading
 // service makes it a calculation script.
-func TestCreatingAStrategyScriptForwardsTheUsageOnlyWhenGiven(t *testing.T) {
+func TestTools_CreatingAStrategyScriptForwardsTheUsageOnlyWhenGiven(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		name        string
@@ -60,7 +60,7 @@ func TestCreatingAStrategyScriptForwardsTheUsageOnlyWhenGiven(t *testing.T) {
 	}
 }
 
-func TestCreatingAStrategyScriptSaysWhatTheUsageIs(t *testing.T) {
+func TestTools_CreatingAStrategyScriptSaysWhatTheUsageIs(t *testing.T) {
 	tool := newAssistant(t).Tool(t, "trading_create_strategy_script")
 
 	usage, isDeclared := tool.Parameter("usage")
@@ -72,7 +72,7 @@ func TestCreatingAStrategyScriptSaysWhatTheUsageIs(t *testing.T) {
 
 // A rewrite never carries a usage: the trading service refuses a rewrite that does, so
 // one the assistant sends anyway is dropped rather than forwarded to be refused.
-func TestRewritingAStrategyScriptNeverCarriesAUsage(t *testing.T) {
+func TestTools_RewritingAStrategyScriptNeverCarriesAUsage(t *testing.T) {
 	assistant := newAssistant(t)
 	tool := assistant.Tool(t, "trading_update_strategy_script")
 
@@ -87,7 +87,7 @@ func TestRewritingAStrategyScriptNeverCarriesAUsage(t *testing.T) {
 }
 
 // Switching goes to the script's own usage address with nothing but the usage.
-func TestSwitchingAStrategyScriptsUsageSendsOnlyTheUsage(t *testing.T) {
+func TestTools_SwitchingAStrategyScriptsUsageSendsOnlyTheUsage(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, givenUsage := range []string{"chart", "calculation"} {
 		t.Run(givenUsage, func(t *testing.T) {
@@ -105,14 +105,14 @@ func TestSwitchingAStrategyScriptsUsageSendsOnlyTheUsage(t *testing.T) {
 	}
 }
 
-func TestSwitchingAStrategyScriptsUsageHoldsBackAMissingUsage(t *testing.T) {
+func TestTools_SwitchingAStrategyScriptsUsageHoldsBackAMissingUsage(t *testing.T) {
 	_, err := newAssistant(t).RequestOf(t, "trading_switch_strategy_script_usage", map[string]json.RawMessage{"id": json.RawMessage(`"5"`)})
 
 	require.ErrorIs(t, err, apitool.ErrRequiredArgumentMissing)
 	assert.ErrorContains(t, err, "usage")
 }
 
-func TestSwitchingAStrategyScriptsUsageSaysWhenItIsRefusedAndWhatItKeeps(t *testing.T) {
+func TestTools_SwitchingAStrategyScriptsUsageSaysWhenItIsRefusedAndWhatItKeeps(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_switch_strategy_script_usage").Description
 
 	for _, phrase := range []string{
@@ -125,14 +125,14 @@ func TestSwitchingAStrategyScriptsUsageSaysWhenItIsRefusedAndWhatItKeeps(t *test
 	}
 }
 
-func TestTheMarketplaceSaysScriptsCarryTheirUsageIntoCopies(t *testing.T) {
+func TestTools_TheMarketplaceSaysScriptsCarryTheirUsageIntoCopies(t *testing.T) {
 	assistant := newAssistant(t)
 	assert.Contains(t, assistant.Tool(t, "trading_adopt_strategy_script").Description, "作者之後的改動不會影響它")
 	assert.Contains(t, assistant.Tool(t, "trading_switch_strategy_script_usage").Description, "含市集副本")
 }
 
 // Both parameters that take a usage spell the same two, and only the switch insists on one.
-func TestEveryUsageBoxSpellsTheSameTwoUsages(t *testing.T) {
+func TestTools_EveryUsageParameterSpellsTheSameTwoUsages(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, testCase := range []struct {
 		toolName   string

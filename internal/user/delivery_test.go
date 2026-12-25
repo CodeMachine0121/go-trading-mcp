@@ -19,14 +19,14 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 	})
 }
 
-func TestAskingWhoIAmSaysWhetherIAmAnAdministrator(t *testing.T) {
+func TestTools_AskingWhoIAmSaysWhetherIAmAnAdministrator(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_get_current_user").Description
 
 	assert.Contains(t, description, "isAdmin")
 	assert.Contains(t, description, "管理員")
 }
 
-func TestChangingThePasswordWarnsThatThisConnectorMustBeReconnected(t *testing.T) {
+func TestTools_ChangingThePasswordWarnsThatThisConnectorMustBeReconnected(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_change_password").Description
 
 	assert.Contains(t, description, "包含這個外掛的授權")

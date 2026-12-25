@@ -76,7 +76,7 @@ func holdBackTheBody(writer http.ResponseWriter) {
 	writer.(http.Flusher).Flush()
 }
 
-func TestEachVerbLeavesAsTheMethodThatMeansIt(t *testing.T) {
+func TestTradingServiceProxy_EachVerbLeavesAsTheMethodThatMeansIt(t *testing.T) {
 	testCases := []struct {
 		verb           apitool.RequestVerb
 		expectedMethod string
@@ -102,7 +102,7 @@ func TestEachVerbLeavesAsTheMethodThatMeansIt(t *testing.T) {
 	}
 }
 
-func TestAnAskArrivesWordedTheWayItWasBuilt(t *testing.T) {
+func TestTradingServiceProxy_ARequestArrivesAsItWasBuilt(t *testing.T) {
 	proxy, seen := standingInFor(t, func(writer http.ResponseWriter) {
 		_, _ = writer.Write([]byte(`{"ok":true}`))
 	})
@@ -121,7 +121,7 @@ func TestAnAskArrivesWordedTheWayItWasBuilt(t *testing.T) {
 	assert.Equal(t, "Bearer james-token", seen.authorization)
 }
 
-func TestAnAskWithNoProofCarriesNoAuthorizationAtAll(t *testing.T) {
+func TestTradingServiceProxy_ARequestWithoutATokenCarriesNoAuthorizationAtAll(t *testing.T) {
 	proxy, seen := standingInFor(t, func(writer http.ResponseWriter) {
 		_, _ = writer.Write([]byte(`{}`))
 	})
@@ -132,7 +132,7 @@ func TestAnAskWithNoProofCarriesNoAuthorizationAtAll(t *testing.T) {
 	assert.Empty(t, seen.authorization)
 }
 
-func TestTheVerdictFollowsWhatTheTradingServiceAnswered(t *testing.T) {
+func TestTradingServiceProxy_TheVerdictFollowsWhatTheTradingServiceAnswered(t *testing.T) {
 	testCases := []struct {
 		name            string
 		statusCode      int
@@ -167,7 +167,7 @@ func TestTheVerdictFollowsWhatTheTradingServiceAnswered(t *testing.T) {
 	}
 }
 
-func TestSomethingDoneWithNothingToShowStillSaysItWasDone(t *testing.T) {
+func TestTradingServiceProxy_SomethingDoneWithNothingToShowStillSaysItWasDone(t *testing.T) {
 	proxy, _ := standingInFor(t, func(writer http.ResponseWriter) {
 		writer.WriteHeader(http.StatusNoContent)
 	})
@@ -180,7 +180,7 @@ func TestSomethingDoneWithNothingToShowStillSaysItWasDone(t *testing.T) {
 	assert.NotEmpty(t, response.Content, "空白的成功讀起來像壞掉了")
 }
 
-func TestATradingServiceThatIsNotThereIsNotARefusal(t *testing.T) {
+func TestTradingServiceProxy_ATradingServiceThatIsNotThereIsNotARefusal(t *testing.T) {
 	proxy := NewTradingServiceProxy("http://127.0.0.1:1", time.Second)
 
 	_, err := proxy.Send(context.Background(),
@@ -189,7 +189,7 @@ func TestATradingServiceThatIsNotThereIsNotARefusal(t *testing.T) {
 	assert.ErrorIs(t, err, domainerror.ErrTradingServiceUnreachable)
 }
 
-func TestWatchingStopsAtTheFirstUpdate(t *testing.T) {
+func TestTradingServiceProxy_WatchingStopsAtTheFirstUpdate(t *testing.T) {
 	proxy, seen := standingInFor(t, func(writer http.ResponseWriter) {
 		writer.Header().Set("Content-Type", "text/event-stream")
 		_, _ = writer.Write([]byte("data: {\"symbol\":\"BTCUSDT\",\"status\":\"forming\"}\n\n" +
@@ -209,7 +209,7 @@ func TestWatchingStopsAtTheFirstUpdate(t *testing.T) {
 	assert.Equal(t, "text/event-stream", seen.accept)
 }
 
-func TestWatchingAQuietMarketIsNotAFailure(t *testing.T) {
+func TestTradingServiceProxy_WatchingAQuietMarketIsNotAFailure(t *testing.T) {
 	standIn := holdingAnswers(t, func(writer http.ResponseWriter) {
 		writer.Header().Set("Content-Type", "text/event-stream")
 		writer.(http.Flusher).Flush()
@@ -227,7 +227,7 @@ func TestWatchingAQuietMarketIsNotAFailure(t *testing.T) {
 	assert.Contains(t, response.Content, "沒有收到任何即時更新")
 }
 
-func TestWatchingSomethingTheTradingServiceRefusesIsStillARefusal(t *testing.T) {
+func TestTradingServiceProxy_WatchingSomethingTheTradingServiceRefusesIsStillARefusal(t *testing.T) {
 	proxy, _ := standingInFor(t, func(writer http.ResponseWriter) {
 		writer.WriteHeader(http.StatusBadRequest)
 		_, _ = writer.Write([]byte(`{"message":"symbol 不得為空"}`))
@@ -244,7 +244,7 @@ func TestWatchingSomethingTheTradingServiceRefusesIsStillARefusal(t *testing.T) 
 	assert.Contains(t, response.Content, "symbol 不得為空")
 }
 
-func TestWatchingSomethingThatIsNotThereIsNotARefusalEither(t *testing.T) {
+func TestTradingServiceProxy_WatchingSomethingThatIsNotThereIsNotARefusalEither(t *testing.T) {
 	proxy := NewTradingServiceProxy("http://127.0.0.1:1", time.Second)
 
 	_, err := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
@@ -256,7 +256,7 @@ func TestWatchingSomethingThatIsNotThereIsNotARefusalEither(t *testing.T) {
 	assert.ErrorIs(t, err, domainerror.ErrTradingServiceUnreachable)
 }
 
-func TestAnAddressThatCannotBeBuiltIsSaidRatherThanSent(t *testing.T) {
+func TestTradingServiceProxy_AnAddressThatCannotBeBuiltIsSaidRatherThanSent(t *testing.T) {
 	proxy := NewTradingServiceProxy("://not-an-address", time.Second)
 
 	_, err := proxy.Send(context.Background(),
@@ -265,7 +265,7 @@ func TestAnAddressThatCannotBeBuiltIsSaidRatherThanSent(t *testing.T) {
 	assert.ErrorIs(t, err, domainerror.ErrTradingServiceUnreachable)
 }
 
-func TestAStreamThatBreaksMidWayIsNotReportedAsAQuietMarket(t *testing.T) {
+func TestTradingServiceProxy_AStreamThatBreaksMidWayIsNotReportedAsAQuietMarket(t *testing.T) {
 	standIn := httptest.NewServer(http.HandlerFunc(
 		func(writer http.ResponseWriter, _ *http.Request) {
 			writer.Header().Set("Content-Type", "text/event-stream")
@@ -287,7 +287,7 @@ func TestAStreamThatBreaksMidWayIsNotReportedAsAQuietMarket(t *testing.T) {
 		"說成「這段時間沒有更新」會讓人去看市場，而該看的是線路")
 }
 
-func TestAnAnswerOverTheCeilingIsNeverHandedOnCutAsASuccess(t *testing.T) {
+func TestTradingServiceProxy_AnAnswerOverTheCeilingIsNeverHandedOnCutAsASuccess(t *testing.T) {
 	const ceiling = 16 << 20
 	tests := []struct {
 		name        string
@@ -354,7 +354,7 @@ func TestTradingServiceProxy_GivesUpOnceItsWaitIsOver(t *testing.T) {
 	}
 }
 
-func TestAnAskThatWaitsLongerOutlastsTheUsualWait(t *testing.T) {
+func TestTradingServiceProxy_ARequestThatWaitsLongerOutlastsTheUsualWait(t *testing.T) {
 	const patientPath, usualPath = "/backtests", "/k-candles"
 	patientArrived := make(chan struct{})
 	releasePatient := make(chan struct{})
@@ -396,7 +396,7 @@ func TestAnAskThatWaitsLongerOutlastsTheUsualWait(t *testing.T) {
 	assert.Equal(t, apitool.TradingServiceSucceeded, patient.response.Outcome)
 }
 
-func TestInspectingAConnectorAuthorizationPostsTheTokenAsAFormAndReadsTheJudgement(t *testing.T) {
+func TestTradingServiceProxy_InspectingAConnectorAuthorizationPostsTheTokenAsAFormAndReadsTheVerdict(t *testing.T) {
 	proxy, seen := standingInFor(t, func(writer http.ResponseWriter) {
 		_, _ = writer.Write([]byte(
 			`{"active":true,"sub":"42","aud":"https://trading-mcp.example.com/mcp","exp":1790000000}`))
@@ -415,7 +415,7 @@ func TestInspectingAConnectorAuthorizationPostsTheTokenAsAFormAndReadsTheJudgeme
 	assert.Equal(t, time.Unix(1790000000, 0), inspection.ExpiresAt)
 }
 
-func TestAnInactiveJudgementIsAJudgementRatherThanAFailure(t *testing.T) {
+func TestTradingServiceProxy_AnInactiveVerdictIsAVerdictRatherThanAFailure(t *testing.T) {
 	proxy, _ := standingInFor(t, func(writer http.ResponseWriter) {
 		_, _ = writer.Write([]byte(`{"active":false}`))
 	})
@@ -427,7 +427,7 @@ func TestAnInactiveJudgementIsAJudgementRatherThanAFailure(t *testing.T) {
 	assert.True(t, inspection.ExpiresAt.IsZero())
 }
 
-func TestNotGettingAJudgementIsBeingUnableToReachTheTradingService(t *testing.T) {
+func TestTradingServiceProxy_NotGettingAVerdictIsBeingUnableToReachTheTradingService(t *testing.T) {
 	testCases := []struct {
 		name   string
 		answer func(http.ResponseWriter)
@@ -453,7 +453,7 @@ func TestNotGettingAJudgementIsBeingUnableToReachTheTradingService(t *testing.T)
 	}
 }
 
-func TestInspectingWhenTheTradingServiceIsNotThereIsNotAJudgement(t *testing.T) {
+func TestTradingServiceProxy_InspectingWhenTheTradingServiceIsNotThereIsNotAVerdict(t *testing.T) {
 	testCases := []struct {
 		name    string
 		baseURL string
@@ -473,7 +473,7 @@ func TestInspectingWhenTheTradingServiceIsNotThereIsNotAJudgement(t *testing.T) 
 	}
 }
 
-func TestKeepAliveConnectionsAreReusedAcrossConcurrentRequests(t *testing.T) {
+func TestTradingServiceProxy_KeepAliveConnectionsAreReusedAcrossConcurrentRequests(t *testing.T) {
 	const concurrency = 8
 
 	var newConnections atomic.Int64
@@ -546,7 +546,7 @@ func TestKeepAliveConnectionsAreReusedAcrossConcurrentRequests(t *testing.T) {
 		"dedicated pool should keep all 8 idle connections open for reuse")
 }
 
-func TestNon200IntrospectionResponseDrainsBodyAndReusesConnection(t *testing.T) {
+func TestTradingServiceProxy_Non200IntrospectionResponseDrainsBodyAndReusesConnection(t *testing.T) {
 	var newConnections atomic.Int64
 	var callCount atomic.Int64
 
@@ -582,7 +582,7 @@ func TestNon200IntrospectionResponseDrainsBodyAndReusesConnection(t *testing.T) 
 		"draining non-200 bodies and trailing JSON newlines must preserve keep-alive reuse")
 }
 
-func TestAnOversizedAnswerStopsDrainingAtTheCeiling(t *testing.T) {
+func TestTradingServiceProxy_AnOversizedAnswerStopsDrainingAtTheCeiling(t *testing.T) {
 	serverReleased := make(chan struct{})
 
 	standIn := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -623,7 +623,7 @@ func TestAnOversizedAnswerStopsDrainingAtTheCeiling(t *testing.T) {
 	}
 }
 
-func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.T) {
+func TestTradingServiceProxy_TimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.T) {
 	testCases := []struct {
 		name        string
 		begin       func(writer http.ResponseWriter)

@@ -11,14 +11,14 @@ import (
 )
 
 // The comparison refuses nothing up front and offers no stretch to change, so it gets its own words.
-func TestTheTradeComparisonSaysWhereAnOrderFlowLimitShowsUp(t *testing.T) {
+func TestTools_TheTradeComparisonSaysWhereAnOrderFlowLimitShowsUp(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_compare_contract_trades_with_backtest").Description
 
 	assert.Contains(t, description, "期間由實單決定")
 	assert.Contains(t, description, "用了訂單流而超過 31 天時那一列會說出原因，只能改那份交易策略")
 }
 
-func TestRecordingATradeSendsTheFirstEntryFillNested(t *testing.T) {
+func TestTools_RecordingATradeSendsTheFirstEntryFillNested(t *testing.T) {
 	request := buildTradeJournalRequest(t, "trading_record_contract_trade", map[string]json.RawMessage{
 		"symbol":         json.RawMessage(`"BTCUSDT"`),
 		"direction":      json.RawMessage(`"long"`),
@@ -31,7 +31,7 @@ func TestRecordingATradeSendsTheFirstEntryFillNested(t *testing.T) {
 		string(request.Body))
 }
 
-func TestRecordingATradeRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
+func TestTools_RecordingATradeRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
 	tool := newAssistant(t).Tool(t, "trading_record_contract_trade")
 
 	for parameterName, isRequired := range map[string]bool{
@@ -46,7 +46,7 @@ func TestRecordingATradeRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) 
 	}
 }
 
-func TestEachAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
+func TestTools_EachToolRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName     string
@@ -84,7 +84,7 @@ func TestEachAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
 	}
 }
 
-func TestRecordingATradeTellsTheAssistantWhatToReportBack(t *testing.T) {
+func TestTools_RecordingATradeTellsTheAssistantWhatToReportBack(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_record_contract_trade").Description
 
 	for _, phrase := range []string{"回覆時說出編號、開倉均價、計畫風險與時間"} {
@@ -92,7 +92,7 @@ func TestRecordingATradeTellsTheAssistantWhatToReportBack(t *testing.T) {
 	}
 }
 
-func TestRecordingATradeForwardsTheTradingStrategyItFollowed(t *testing.T) {
+func TestTools_RecordingATradeForwardsTheTradingStrategyItFollowed(t *testing.T) {
 	assistant := newAssistant(t)
 	request := buildTradeJournalRequest(t, "trading_record_contract_trade", map[string]json.RawMessage{
 		"symbol":            json.RawMessage(`"BTCUSDT"`),
@@ -108,7 +108,7 @@ func TestRecordingATradeForwardsTheTradingStrategyItFollowed(t *testing.T) {
 	assistant.AssertRefusalReaches(t, "trading_record_contract_trade", "只能指名合約交易策略")
 }
 
-func TestLeavingOutTheFillTimeLeavesItToTheTradingService(t *testing.T) {
+func TestTools_LeavingOutTheFillTimeLeavesItToTheTradingService(t *testing.T) {
 	request := buildTradeJournalRequest(t, "trading_add_contract_trade_fill", map[string]json.RawMessage{
 		"id":       json.RawMessage(`"27"`),
 		"kind":     json.RawMessage(`"entry"`),
@@ -120,7 +120,7 @@ func TestLeavingOutTheFillTimeLeavesItToTheTradingService(t *testing.T) {
 	assert.NotContains(t, string(request.Body), "fee")
 }
 
-func TestGivenFillTimeIsForwarded(t *testing.T) {
+func TestTools_GivenFillTimeIsForwarded(t *testing.T) {
 	request := buildTradeJournalRequest(t, "trading_add_contract_trade_fill", map[string]json.RawMessage{
 		"id":       json.RawMessage(`"27"`),
 		"kind":     json.RawMessage(`"exit"`),
@@ -132,7 +132,7 @@ func TestGivenFillTimeIsForwarded(t *testing.T) {
 	assert.Contains(t, string(request.Body), `"filledAt":"2026-09-26T16:40:00+08:00"`)
 }
 
-func TestTheFillTimeSaysNowIsTheDefaultAndHowToReportIt(t *testing.T) {
+func TestTools_TheFillTimeSaysNowIsTheDefaultAndHowToReportIt(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_add_contract_trade_fill", "trading_update_contract_trade_fill"} {
 		filledAt, isDeclared := assistant.Tool(t, toolName).Parameter("filledAt")
@@ -146,7 +146,7 @@ func TestTheFillTimeSaysNowIsTheDefaultAndHowToReportIt(t *testing.T) {
 	assert.Contains(t, assistant.ParameterDescription(t, "trading_record_contract_trade", "firstEntryFill"), `"filledAt":"2026-09-27T14:03:00+08:00"`)
 }
 
-func TestEveryPriceBoxWarnsThatAReferencePriceIsNotTheRecordedPrice(t *testing.T) {
+func TestTools_EveryPriceParameterWarnsThatAReferencePriceIsNotTheRecordedPrice(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName        string
@@ -187,7 +187,7 @@ var everyTradeJournalTool = []string{
 	"trading_delete_trade_tag",
 }
 
-func TestEveryAbilitySaysWhatWillGetItRefused(t *testing.T) {
+func TestTools_EveryToolSaysWhatWillGetItRefused(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName        string
@@ -231,7 +231,7 @@ func TestEveryAbilitySaysWhatWillGetItRefused(t *testing.T) {
 	assistant.AssertRefusalReaches(t, "trading_delete_trade_tag", "還有 3 筆交易貼著它，請先從交易上移除或改名")
 }
 
-func TestTheDefaultsTheDescriptionsPromiseAreLeftToTheTradingService(t *testing.T) {
+func TestTools_TheDefaultsTheDescriptionsPromiseAreLeftToTheTradingService(t *testing.T) {
 	listRequest := buildTradeJournalRequest(t, "trading_list_contract_trades", map[string]json.RawMessage{})
 	assert.Empty(t, listRequest.Query)
 
@@ -246,7 +246,7 @@ func TestTheDefaultsTheDescriptionsPromiseAreLeftToTheTradingService(t *testing.
 	assert.Contains(t, newAssistant(t).ParameterDescription(t, "trading_get_contract_trade_statistics", "period"), "省略即最近 30 天")
 }
 
-func TestNoTradeJournalAbilityLetsTheAssistantNameAnOwner(t *testing.T) {
+func TestTools_NoTradeJournalToolLetsTheAssistantNameAnOwner(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range everyTradeJournalTool {
 		for _, parameter := range assistant.Tool(t, toolName).Parameters {
@@ -256,7 +256,7 @@ func TestNoTradeJournalAbilityLetsTheAssistantNameAnOwner(t *testing.T) {
 	}
 }
 
-func TestOnlyTheBacktestComparisonWaitsLikeABacktest(t *testing.T) {
+func TestTools_OnlyTheBacktestComparisonWaitsLikeABacktest(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range everyTradeJournalTool {
 		filledIn := assistant.EveryArgument()
@@ -272,14 +272,14 @@ func TestOnlyTheBacktestComparisonWaitsLikeABacktest(t *testing.T) {
 	}
 }
 
-func TestRecordingATradeShowsAnEntryRecordAndItsRequiredFields(t *testing.T) {
+func TestTools_RecordingATradeShowsAnEntryRecordAndItsRequiredFields(t *testing.T) {
 	description := newAssistant(t).ParameterDescription(t, "trading_record_contract_trade", "firstEntryFill")
 
 	assert.Contains(t, description, `"kind":"entry"`)
 	assert.Contains(t, description, "price（使用者說的實際開倉價）與 quantity 必填")
 }
 
-func TestNoContractJournalAbilitySpeaksOfFills(t *testing.T) {
+func TestTools_NoContractJournalToolSpeaksOfFills(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range everyTradeJournalTool {
 		definition := assistant.Tool(t, toolName)
@@ -290,7 +290,7 @@ func TestNoContractJournalAbilitySpeaksOfFills(t *testing.T) {
 	}
 }
 
-func TestContractRecordsAreCalledByTheirPositionNames(t *testing.T) {
+func TestTools_ContractRecordsAreCalledByTheirPositionNames(t *testing.T) {
 	assistant := newAssistant(t)
 	kind := assistant.ParameterDescription(t, "trading_add_contract_trade_fill", "kind")
 	for _, phrase := range []string{"開倉", "加倉", "減倉", "平倉"} {
@@ -299,7 +299,7 @@ func TestContractRecordsAreCalledByTheirPositionNames(t *testing.T) {
 	assert.Contains(t, assistant.ParameterDescription(t, "trading_add_contract_trade_fill", "price"), "開倉價或平倉價")
 }
 
-func TestLeavingLiquidityOutIsSaidToMeanTaker(t *testing.T) {
+func TestTools_LeavingLiquidityOutIsSaidToMeanTaker(t *testing.T) {
 	assistant := newAssistant(t)
 	assert.Contains(t, assistant.ParameterDescription(t, "trading_add_contract_trade_fill", "liquidity"), "taker（吃單，預設）")
 	assert.Contains(t, assistant.ParameterDescription(t, "trading_record_contract_trade", "firstEntryFill"), "liquidity 省略即吃單")

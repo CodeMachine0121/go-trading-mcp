@@ -12,7 +12,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
-func TestEachWayOfFailingAsksTheReaderForSomethingDifferent(t *testing.T) {
+func TestFailureReasonDomain_EachWayOfFailingAsksTheReaderForSomethingDifferent(t *testing.T) {
 	testCases := []struct {
 		name            string
 		cause           error
@@ -37,7 +37,7 @@ func TestEachWayOfFailingAsksTheReaderForSomethingDifferent(t *testing.T) {
 	}
 }
 
-func TestAFailureWrappedInContextIsStillRecognisedForWhatItIs(t *testing.T) {
+func TestFailureReasonDomain_AFailureWrappedInContextIsStillRecognizedForWhatItIs(t *testing.T) {
 	wrapped := fmt.Errorf("代辦時：%w", ErrReconnectRequired)
 
 	resultDto := NewFailureReasonDomain(wrapped).ToToolResultDto()
@@ -45,14 +45,14 @@ func TestAFailureWrappedInContextIsStillRecognisedForWhatItIs(t *testing.T) {
 	assert.Equal(t, ToolOutcomeReconnectRequired, resultDto.Outcome)
 }
 
-func TestNotBeingAbleToReachTheTradingServiceNeverReadsAsReconnecting(t *testing.T) {
+func TestFailureReasonDomain_NotBeingAbleToReachTheTradingServiceNeverReadsAsReconnecting(t *testing.T) {
 	resultDto := NewFailureReasonDomain(errors.New("dial tcp: i/o timeout")).ToToolResultDto()
 
 	assert.NotContains(t, resultDto.Content, "重新連線")
 	assert.Contains(t, resultDto.Content, "連不到交易服務")
 }
 
-func TestTheReasonIsSaidOnceRatherThanOnceForEveryLayerItPassedThrough(t *testing.T) {
+func TestFailureReasonDomain_TheReasonIsSaidOnceRatherThanOnceForEveryLayerItPassedThrough(t *testing.T) {
 	alreadySaid := fmt.Errorf("%w：dial tcp: connection refused", domainerror.ErrTradingServiceUnreachable)
 
 	resultDto := NewFailureReasonDomain(alreadySaid).ToToolResultDto()
@@ -63,7 +63,7 @@ func TestTheReasonIsSaidOnceRatherThanOnceForEveryLayerItPassedThrough(t *testin
 		"每經過一層就再說一次，讀起來像壞了兩次")
 }
 
-func TestATimeoutNeverReadsAsUnreachableAndSaysTheReasonOnce(t *testing.T) {
+func TestFailureReasonDomain_ATimeoutNeverReadsAsUnreachableAndSaysTheReasonOnce(t *testing.T) {
 	testCases := []struct {
 		name  string
 		cause error

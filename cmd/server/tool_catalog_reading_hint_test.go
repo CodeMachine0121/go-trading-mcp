@@ -18,7 +18,7 @@ const (
 	aFinishedScreeningReply = `{"id":9,"status":"succeeded","candidates":[{"symbol":"BTCUSDT","status":"passed"}]}`
 )
 
-func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
+func TestToolCatalog_EveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName   string
@@ -58,7 +58,7 @@ func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
 	}
 }
 
-func TestAnswersWithNothingToExplainAreHandedOnUntouched(t *testing.T) {
+func TestToolCatalog_AnswersWithNothingToExplainAreHandedOnUntouched(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		name     string

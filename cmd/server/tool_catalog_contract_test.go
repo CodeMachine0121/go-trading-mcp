@@ -51,7 +51,7 @@ var everyContractTool = []string{
 // contract address — and the names say which is which. The same symbol names two
 // instruments; asking the wrong side answers with plausible numbers for the wrong
 // thing and no refusal.
-func TestContractAbilitiesOnlyEverReachTheContractLine(t *testing.T) {
+func TestToolCatalog_ContractToolsOnlyEverReachTheContractLine(t *testing.T) {
 	assistant := newAssistant(t)
 	isContractTool := map[string]bool{}
 	for _, toolName := range everyContractTool {
@@ -81,7 +81,7 @@ func TestContractAbilitiesOnlyEverReachTheContractLine(t *testing.T) {
 // the right kind of request, at the right address, with the named contract, candle and
 // sync filled into it. A wrong kind of request or a mistyped address is refused as
 // "nothing here", which an assistant cannot tell apart from "nothing held".
-func TestEveryContractAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
+func TestToolCatalog_EveryContractToolAsksTheRightWayAtTheRightAddress(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName     string
@@ -140,7 +140,7 @@ func TestEveryContractAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 }
 
 // What an assistant cannot find out by sending, said where it reads before sending.
-func TestTheContractAbilitiesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
+func TestToolCatalog_TheContractToolsSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName   string
@@ -201,7 +201,7 @@ func TestTheContractAbilitiesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 
 // Asking for the candles of one stretch, on each side, reaches that side's own
 // address with the contract and the stretch — not merely "not the other side".
-func TestReadingCandlesAsksTheRightLineForTheRightStretch(t *testing.T) {
+func TestToolCatalog_ReadingCandlesAsksTheRightLineForTheRightStretch(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName     string

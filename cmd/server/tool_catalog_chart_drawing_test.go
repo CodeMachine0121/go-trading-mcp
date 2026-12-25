@@ -11,7 +11,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool/apitooltest"
 )
 
-func TestNoAbilityCanRewriteAWholeChartDrawingBoard(t *testing.T) {
+func TestToolCatalog_NoToolCanRewriteAWholeChartDrawingBoard(t *testing.T) {
 	for _, apiTool := range newAssistant(t).Tools() {
 		arguments := map[string]string{}
 		for _, parameter := range apiTool.Parameters {

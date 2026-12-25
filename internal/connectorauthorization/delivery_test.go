@@ -69,7 +69,7 @@ func callConnector(t *testing.T, connectorURL string, authorization string) (int
 	return response.StatusCode, response.Header, string(body)
 }
 
-func TestACallWithoutAValidConnectorAuthorizationIsTurnedAwayAndPointedAtTheMetadata(t *testing.T) {
+func TestHandler_ACallWithoutAValidConnectorAuthorizationIsTurnedAwayAndPointedAtTheMetadata(t *testing.T) {
 	inAQuarterOfAnHour := time.Now().Add(15 * time.Minute)
 	testCases := []struct {
 		name          string
@@ -103,7 +103,7 @@ func TestACallWithoutAValidConnectorAuthorizationIsTurnedAwayAndPointedAtTheMeta
 	}
 }
 
-func TestAValidConnectorAuthorizationReachesTheConnectorAsItsUser(t *testing.T) {
+func TestHandler_AValidConnectorAuthorizationReachesTheConnectorAsItsUser(t *testing.T) {
 	testCases := []struct {
 		name     string
 		audience string
@@ -127,7 +127,7 @@ func TestAValidConnectorAuthorizationReachesTheConnectorAsItsUser(t *testing.T) 
 	}
 }
 
-func TestATradingServiceThatCannotBeReachedIsNotAnsweredAsARejectedAuthorization(t *testing.T) {
+func TestHandler_ATradingServiceThatCannotBeReachedIsNotAnsweredAsARejectedAuthorization(t *testing.T) {
 	const tradingServiceHost = "trading-service.internal:8080"
 	testCases := []struct {
 		name            string
@@ -154,7 +154,7 @@ func TestATradingServiceThatCannotBeReachedIsNotAnsweredAsARejectedAuthorization
 	}
 }
 
-func TestTheMetadataSaysWhichResourceThisIsAndWhereToGetAnAuthorization(t *testing.T) {
+func TestHandler_TheMetadataSaysWhichResourceThisIsAndWhereToGetAnAuthorization(t *testing.T) {
 	connectorStandIn, _, _ := guardedConnector(t)
 
 	response, err := http.Get(connectorStandIn.URL + "/.well-known/oauth-protected-resource")
@@ -169,7 +169,7 @@ func TestTheMetadataSaysWhichResourceThisIsAndWhereToGetAnAuthorization(t *testi
 		"bearer_methods_supported": ["header"]}`, string(body))
 }
 
-func TestATimedOutIntrospectionIsNotAnsweredAsARejectedAuthorizationOrUnreachable(t *testing.T) {
+func TestHandler_ATimedOutIntrospectionIsNotAnsweredAsARejectedAuthorizationOrUnreachable(t *testing.T) {
 	const tradingServiceHost = "trading-service.internal:8080"
 	connectorStandIn, reachedUserID, tradingService := guardedConnector(t)
 	tradingService.EXPECT().

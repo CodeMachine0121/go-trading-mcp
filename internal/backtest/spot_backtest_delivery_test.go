@@ -18,7 +18,7 @@ import (
 // it will fill in: it would pick a mode, watch the whole call be refused, and try
 // another spelling. The refusal is the trading service's; the wasted round trip is
 // this catalogue's.
-func TestNoAbilityOffersATradingModeToChoose(t *testing.T) {
+func TestTools_NoToolOffersATradingModeToChoose(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
@@ -52,7 +52,7 @@ func TestNoAbilityOffersATradingModeToChoose(t *testing.T) {
 
 // Everything the two backtests want is shared, so there is one list and not two copies
 // of the backtest conditions.
-func TestBothBacktestsReadTheSameConditionsOutOfOneList(t *testing.T) {
+func TestTools_BothBacktestsReadTheSameConditionsOutOfOneList(t *testing.T) {
 	assistant := newAssistant(t)
 	scriptBacktest := assistant.Tool(t, "trading_backtest_strategy_script")
 	strategyBacktest := assistant.Tool(t, "trading_backtest_trading_strategy")
@@ -78,7 +78,7 @@ func TestBothBacktestsReadTheSameConditionsOutOfOneList(t *testing.T) {
 // Both backtests take the two exit distances, so they live in the shared list rather
 // than being added twice. The test for belonging there is one question: does that
 // endpoint actually use it.
-func TestBothBacktestsTakeTheSameTwoExitDistances(t *testing.T) {
+func TestTools_BothBacktestsTakeTheSameTwoExitDistances(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
@@ -109,7 +109,7 @@ func TestBothBacktestsTakeTheSameTwoExitDistances(t *testing.T) {
 // different question. And a candle reaching both levels counts as the stop, which is
 // the only one of the three that moves the numbers the *worse* way: a surprise in the
 // good direction gets read as good news, one in the bad direction gets read as a bug.
-func TestTheExitDistancesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
+func TestTools_TheExitDistancesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 	assistant := newAssistant(t)
 	backtest := assistant.Tool(t, "trading_backtest_strategy_script")
 
@@ -130,7 +130,7 @@ func TestTheExitDistancesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 
 // A report card with the exits simulated needs one more number read off it, and the
 // guide that arrives with it is the only place an assistant learns that.
-func TestBacktestingAScriptSaysWhyTheStopCountMatters(t *testing.T) {
+func TestTools_BacktestingAScriptSaysWhyTheStopCountMatters(t *testing.T) {
 	hint := newAssistant(t).ReadingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
 	assert.Contains(t, hint, "stopLossExitCount")
@@ -142,7 +142,7 @@ func TestBacktestingAScriptSaysWhyTheStopCountMatters(t *testing.T) {
 // both backtests take them, because a set of rules has no opinion about what its
 // owner's broker charges. Sharing the list is what makes "the same on both" a fact
 // rather than a rule somebody has to remember.
-func TestBothBacktestsTakeTheSameTwoCostRates(t *testing.T) {
+func TestTools_BothBacktestsTakeTheSameTwoCostRates(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
@@ -171,7 +171,7 @@ func TestBothBacktestsTakeTheSameTwoCostRates(t *testing.T) {
 // Worse, the bias grows with how often the strategy trades — which ruins the one job
 // the assistant is asked to do most, putting two strategies side by side. So the
 // description has to name that job, not merely describe the field.
-func TestTheCostRatesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
+func TestTools_TheCostRatesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 	assistant := newAssistant(t)
 	backtest := assistant.Tool(t, "trading_backtest_strategy_script")
 
@@ -201,7 +201,7 @@ func TestTheCostRatesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 // it already had. The last of those is the expensive one: an assistant still reading
 // profit as the price move will call a round trip that earned less than its fees a
 // winning trade — exactly the misreading this whole change exists to remove.
-func TestBothBacktestsSayHowToReadACostedReportCard(t *testing.T) {
+func TestTools_BothBacktestsSayHowToReadACostedReportCard(t *testing.T) {
 	assistant := newAssistant(t)
 	hint := assistant.ReadingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 	assert.Contains(t, hint, "totalTransactionCost 是總成本")
@@ -216,7 +216,7 @@ func TestBothBacktestsSayHowToReadACostedReportCard(t *testing.T) {
 // it declares, so taking the two parameters off the list is what actually stops a borrowed
 // backtest leaving here — a description that merely stopped mentioning them would leave
 // an assistant able to send one and watch it work.
-func TestNeitherBacktestTakesALeverage(t *testing.T) {
+func TestTools_NeitherBacktestTakesALeverage(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
@@ -236,7 +236,7 @@ func TestNeitherBacktestTakesALeverage(t *testing.T) {
 // A multiplier the assistant sends anyway never leaves here. The connector forwards
 // only what it declares, so an undeclared parameter is dropped — and the trading service
 // would have refused it in any case.
-func TestAFilledInLeverageNeverLeavesTheConnector(t *testing.T) {
+func TestTools_AFilledInLeverageNeverLeavesTheConnector(t *testing.T) {
 	request, err := newAssistant(t).RequestOf(t, "trading_backtest_strategy_script", map[string]json.RawMessage{
 		"symbol":                json.RawMessage(`"BTCUSDT"`),
 		"startTime":             json.RawMessage(`"2026-09-01T00:00:00Z"`),
@@ -257,7 +257,7 @@ func TestAFilledInLeverageNeverLeavesTheConnector(t *testing.T) {
 // The entry charge is taken of what was put down, because that is the whole of what a
 // spot position has in the market. It used to say "exposure", which was the stake
 // multiplied by a loan — and the loan is gone.
-func TestTheEntryCostIsTakenOfWhatWasPutDown(t *testing.T) {
+func TestTools_TheEntryCostIsTakenOfWhatWasPutDown(t *testing.T) {
 	entryCost, isDeclared := newAssistant(t).Tool(t, "trading_backtest_strategy_script").Parameter("entryCostPercentage")
 	require.True(t, isDeclared)
 
@@ -273,7 +273,7 @@ func TestTheEntryCostIsTakenOfWhatWasPutDown(t *testing.T) {
 // parameter reads as "not supported yet, try another way", and the way it tries is bending
 // somebody's spot strategy into a shape that produces a report card for trades they
 // did not mean. So each one names the contract backtest to use instead.
-func TestBothBacktestsSayTheyOnlyEverTradeSpot(t *testing.T) {
+func TestTools_BothBacktestsSayTheyOnlyEverTradeSpot(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName string
@@ -309,7 +309,7 @@ func TestBothBacktestsSayTheyOnlyEverTradeSpot(t *testing.T) {
 //
 // Asserted as an absence, because this is how it would come back: a sentence about a
 // figure the assistant then goes looking for, does not find, and answers around.
-func TestNoBacktestPromisesAWipeOutCount(t *testing.T) {
+func TestTools_NoBacktestPromisesAWipeOutCount(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
@@ -326,7 +326,7 @@ func TestNoBacktestPromisesAWipeOutCount(t *testing.T) {
 }
 
 // Both spot backtests offer slippage, optional, as a string — the same parameter a contract backtest has.
-func TestBothSpotBacktestsOfferSlippageWithoutDemandingIt(t *testing.T) {
+func TestTools_BothSpotBacktestsOfferSlippageWithoutDemandingIt(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
@@ -344,7 +344,7 @@ func TestBothSpotBacktestsOfferSlippageWithoutDemandingIt(t *testing.T) {
 
 // Like a missing cost rate, a missing slippage comes back as a better report card, so the
 // description has to say so, and say which fills move.
-func TestTheSlippageBoxSaysWhatCannotBeDiscoveredBySending(t *testing.T) {
+func TestTools_TheSlippageParameterSaysWhatCannotBeDiscoveredBySending(t *testing.T) {
 	assistant := newAssistant(t)
 	parameter, isDeclared := assistant.Tool(t, "trading_backtest_strategy_script").Parameter("slippagePercentage")
 	require.True(t, isDeclared)
@@ -357,7 +357,7 @@ func TestTheSlippageBoxSaysWhatCannotBeDiscoveredBySending(t *testing.T) {
 }
 
 // What the assistant gives is sent as it is; what it leaves blank is not sent at all.
-func TestTheSpotBacktestsForwardSlippageOnlyWhenGiven(t *testing.T) {
+func TestTools_TheSpotBacktestsForwardSlippageOnlyWhenGiven(t *testing.T) {
 	assistant := newAssistant(t)
 	for toolName, path := range map[string]string{
 		"trading_backtest_strategy_script":  "/backtests",

@@ -12,7 +12,7 @@ import (
 
 // A contract script backtest goes to the contract backtest with the contract conditions
 // the assistant filled in, and only those.
-func TestTheContractScriptBacktestForwardsTheContractConditions(t *testing.T) {
+func TestTools_TheContractScriptBacktestForwardsTheContractConditions(t *testing.T) {
 	request, err := newAssistant(t).RequestOf(t, "trading_backtest_contract_strategy_script", map[string]json.RawMessage{
 		"strategyScriptId":    json.RawMessage(`21`),
 		"symbol":              json.RawMessage(`"BTCUSDT"`),
@@ -39,7 +39,7 @@ func TestTheContractScriptBacktestForwardsTheContractConditions(t *testing.T) {
 
 // What the assistant left blank never leaves as a value: the trading service's own
 // defaults decide — one times, long and short, no slippage.
-func TestTheContractScriptBacktestSendsNothingForWhatWasLeftBlank(t *testing.T) {
+func TestTools_TheContractScriptBacktestSendsNothingForWhatWasLeftBlank(t *testing.T) {
 	request, err := newAssistant(t).RequestOf(t, "trading_backtest_contract_strategy_script", map[string]json.RawMessage{
 		"script":         json.RawMessage(`"package main"`),
 		"symbol":         json.RawMessage(`"BTCUSDT"`),
@@ -55,7 +55,7 @@ func TestTheContractScriptBacktestSendsNothingForWhatWasLeftBlank(t *testing.T) 
 }
 
 // A backtest without its symbol is held back before it is sent, naming the parameter.
-func TestTheContractBacktestsHoldBackAMissingSymbol(t *testing.T) {
+func TestTools_TheContractBacktestsHoldBackAMissingSymbol(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_backtest_contract_strategy_script",
@@ -76,7 +76,7 @@ func TestTheContractBacktestsHoldBackAMissingSymbol(t *testing.T) {
 }
 
 // Both contract backtests' trading mode names exactly the three spellings there are.
-func TestBothContractBacktestsOfferTheThreeTradingModes(t *testing.T) {
+func TestTools_BothContractBacktestsOfferTheThreeTradingModes(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_backtest_contract_strategy_script",
@@ -101,7 +101,7 @@ var spotOnlyBacktestParameters = []string{"executionMode", "recurringDeposit", "
 // Both contract backtests read the account rules out of one list, and that list is the
 // spot one — word for word — without what only spot can do, and with the leverage and the
 // trading mode. The symbol and the starting capital are its own, because it demands them.
-func TestBothContractBacktestsShareOneListExtendingTheSpotOne(t *testing.T) {
+func TestTools_BothContractBacktestsShareOneListExtendingTheSpotOne(t *testing.T) {
 	assistant := newAssistant(t)
 	scriptBacktest := assistant.Tool(t, "trading_backtest_contract_strategy_script")
 	strategyBacktest := assistant.Tool(t, "trading_backtest_contract_trading_strategy")
@@ -142,7 +142,7 @@ const aContractReportReply = `{"id":41,"status":"succeeded","result":{"summary":
 
 // The contract script backtest says how a contract account is backtested, the other one points
 // to it, and the figures an assistant would otherwise misread are explained on the result.
-func TestBothContractBacktestsSayHowTheContractAccountIsBacktested(t *testing.T) {
+func TestTools_BothContractBacktestsSayHowTheContractAccountIsBacktested(t *testing.T) {
 	assistant := newAssistant(t)
 	scriptBacktest := assistant.Tool(t, "trading_backtest_contract_strategy_script").Description
 	for _, phrase := range []string{
@@ -165,7 +165,7 @@ func TestBothContractBacktestsSayHowTheContractAccountIsBacktested(t *testing.T)
 }
 
 // The spot backtests still take no leverage; slippage is shared with them, so it is no longer a contract parameter.
-func TestTheSpotBacktestsTakeNoneOfTheContractBoxes(t *testing.T) {
+func TestTools_TheSpotBacktestsTakeNoneOfTheContractParameters(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
@@ -179,7 +179,7 @@ func TestTheSpotBacktestsTakeNoneOfTheContractBoxes(t *testing.T) {
 }
 
 // Slippage is one parameter, declared once and shared word for word by every backtest, spot and contract.
-func TestEveryBacktestDeclaresTheSameSingleSlippageBox(t *testing.T) {
+func TestTools_EveryBacktestDeclaresTheSameSingleSlippageParameter(t *testing.T) {
 	assistant := newAssistant(t)
 	spotParameter, isDeclared := assistant.Tool(t, "trading_backtest_strategy_script").Parameter("slippagePercentage")
 	require.True(t, isDeclared)
@@ -204,7 +204,7 @@ func TestEveryBacktestDeclaresTheSameSingleSlippageBox(t *testing.T) {
 
 // Each contract backtest says which kind of script or trading strategy gets it refused,
 // and where that one goes instead.
-func TestTheContractBacktestsSayWhatTheyRefuseAndWhereItGoes(t *testing.T) {
+func TestTools_TheContractBacktestsSayWhatTheyRefuseAndWhereItGoes(t *testing.T) {
 	assistant := newAssistant(t)
 	assert.Contains(t, assistant.Tool(t, "trading_backtest_contract_strategy_script").Description,
 		"吃 K 線的用 trading_backtest_strategy_script")
@@ -212,7 +212,7 @@ func TestTheContractBacktestsSayWhatTheyRefuseAndWhereItGoes(t *testing.T) {
 		"吃 K 線的用 trading_backtest_trading_strategy")
 }
 
-func TestBacktestToolsSayEachRunSeesOnlyItsLookback(t *testing.T) {
+func TestTools_BacktestToolsSayEachRunSeesOnlyItsLookback(t *testing.T) {
 	assert.Contains(t, newAssistant(t).Tool(t, "trading_backtest_strategy_script").Description,
 		"每一格只看得到腳本宣告的最大回看根數，指標需要幾根就宣告多大")
 }

@@ -50,7 +50,7 @@ func TestRegister_NeedsTheRuleForALongSeries(t *testing.T) {
 }
 
 // A contract peek names the contract it looks at; without one there is nothing to ask.
-func TestPeekingAtAContractNeedsTheContractNamed(t *testing.T) {
+func TestTools_PeekingAtAContractNeedsTheContractNamed(t *testing.T) {
 	symbol, isDeclared := newAssistant(t).Tool(t, "trading_peek_live_contract_k_candle").Parameter("symbol")
 
 	require.True(t, isDeclared)
@@ -59,7 +59,7 @@ func TestPeekingAtAContractNeedsTheContractNamed(t *testing.T) {
 
 // What the assistant reads before it peeks: which market this is, what the figures
 // are, what each status asks of it, and what gets it refused.
-func TestPeekingAtAContractSaysWhatItShowsAndWhatGetsItRefused(t *testing.T) {
+func TestTools_PeekingAtAContractSaysWhatItShowsAndWhatGetsItRefused(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_peek_live_contract_k_candle").Description
 
 	for _, phrase := range []string{
@@ -91,7 +91,7 @@ var contractCandleFigureNames = []string{
 // Writing a contract candle asks for every figure, the three price lines included: a
 // contract candle missing any of them is refused, and an optional parameter is one an
 // assistant leaves out.
-func TestWritingAContractCandleAsksForEveryFigure(t *testing.T) {
+func TestTools_WritingAContractCandleAsksForEveryFigure(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_create_contract_k_candle", "trading_update_contract_k_candle"} {
 		t.Run(toolName, func(t *testing.T) {
@@ -122,7 +122,7 @@ func filledInContractCandle() map[string]json.RawMessage {
 
 // A filled-in contract candle leaves the connector whole: the negative premium and a
 // trade count of zero go out as they were given.
-func TestAWrittenContractCandleCarriesItsPriceLines(t *testing.T) {
+func TestTools_AWrittenContractCandleCarriesItsPriceLines(t *testing.T) {
 	request, err := newAssistant(t).RequestOf(t, "trading_create_contract_k_candle", filledInContractCandle())
 
 	require.NoError(t, err)
@@ -136,7 +136,7 @@ func TestAWrittenContractCandleCarriesItsPriceLines(t *testing.T) {
 
 // A line left out never reaches the trading service: the connector stops it and says
 // which parameter is missing.
-func TestAContractCandleMissingALineNeverLeavesTheConnector(t *testing.T) {
+func TestTools_AContractCandleMissingALineNeverLeavesTheConnector(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName string
@@ -160,7 +160,7 @@ func TestAContractCandleMissingALineNeverLeavesTheConnector(t *testing.T) {
 
 // The series takes the spot series' two ways of asking for an interval, and hands
 // on whichever one was given.
-func TestTheContractSeriesAsksForAnIntervalTheWayTheSpotOneDoes(t *testing.T) {
+func TestTools_TheContractSeriesAsksForAnIntervalTheWayTheSpotOneDoes(t *testing.T) {
 	assistant := newAssistant(t)
 	request, err := assistant.RequestOf(t, "trading_get_contract_k_candle_series", map[string]json.RawMessage{
 		"symbol":                 json.RawMessage(`"BTCUSDT"`),
@@ -180,7 +180,7 @@ func TestTheContractSeriesAsksForAnIntervalTheWayTheSpotOneDoes(t *testing.T) {
 
 // Every contract tool that reads data says what will get it refused, so an
 // assistant learns it before sending rather than by being refused.
-func TestEveryContractReadSaysWhatWillGetItRefused(t *testing.T) {
+func TestTools_EveryContractReadSaysWhatWillGetItRefused(t *testing.T) {
 	assistant := newAssistant(t)
 	// A refusal names its own limit, so the general rule is said once; what the refusal
 	// cannot say is which other tool takes the longer range.
@@ -192,7 +192,7 @@ func TestEveryContractReadSaysWhatWillGetItRefused(t *testing.T) {
 
 // A contract history sync now fills in position statistics too, and asks for nothing
 // more to do it: the same two parameters, the same lookback for both.
-func TestSyncingAContractHistoryStillAsksForOnlyTheSymbolAndTheLookback(t *testing.T) {
+func TestTools_SyncingAContractHistoryStillAsksForOnlyTheSymbolAndTheLookback(t *testing.T) {
 	assistant := newAssistant(t)
 	tool := assistant.Tool(t, "trading_sync_contract_k_candle_history")
 

@@ -8,7 +8,7 @@ import (
 )
 
 // Each kind is pinned next to what it is, so swapping two definitions fails rather than passes.
-func TestEveryParameterBoxNamesTheFourKindsTheSameWay(t *testing.T) {
+func TestToolCatalog_EveryParameterParameterNamesTheFourKindsTheSameWay(t *testing.T) {
 	assistant := newAssistant(t)
 	instructions := serverInstructions(t)
 	for _, phrase := range []string{
@@ -34,7 +34,7 @@ func TestEveryParameterBoxNamesTheFourKindsTheSameWay(t *testing.T) {
 }
 
 // Only a run takes this time's values, so only a run has a parameter for them.
-func TestOnlyARunsParameterBoxTalksAboutThisTimesValues(t *testing.T) {
+func TestToolCatalog_OnlyARunsParameterParameterTalksAboutThisTimesValues(t *testing.T) {
 	assistant := newAssistant(t)
 	for toolName, takesValues := range map[string]bool{
 		"trading_create_strategy_script": false, "trading_update_strategy_script": false,
@@ -50,7 +50,7 @@ func TestOnlyARunsParameterBoxTalksAboutThisTimesValues(t *testing.T) {
 	assert.Contains(t, serverInstructions(t), `parameterValues：[{"name":…,"value":…}]`)
 }
 
-func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
+func TestToolCatalog_TheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
 	assistant := newAssistant(t)
 	canonical := assistant.Tool(t, "trading_backtest_contract_strategy_script").Description
 	for _, phrase := range []string{

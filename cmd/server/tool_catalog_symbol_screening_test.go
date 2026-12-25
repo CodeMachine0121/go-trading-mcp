@@ -19,7 +19,7 @@ var symbolScreeningToolNames = []string{
 	"trading_cancel_symbol_screening_run",
 }
 
-func TestEveryScreeningAbilitySaysOnlyAdministratorsMayUseItAndNotToRetry(t *testing.T) {
+func TestToolCatalog_EveryScreeningToolSaysOnlyAdministratorsMayUseItAndNotToRetry(t *testing.T) {
 	assert.Contains(t, serverInstructions(t),
 		"**標【管理員】的能力**：被拒絕時照原話轉達、不要重試，也不要教使用者怎麼變成管理員")
 

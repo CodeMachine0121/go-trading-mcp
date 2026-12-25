@@ -10,7 +10,7 @@ import (
 
 // A contract trading strategy backtest goes under the trading strategy it backtests, and is
 // told its trading mode by the run: a trading strategy no longer says its own direction.
-func TestTheContractTradingStrategyBacktestIsToldItsTradingModeByTheRun(t *testing.T) {
+func TestToolCatalog_TheContractTradingStrategyBacktestIsToldItsTradingModeByTheRun(t *testing.T) {
 	assistant := newAssistant(t)
 	tool := assistant.Tool(t, "trading_backtest_contract_trading_strategy")
 	tradingMode, isDeclared := tool.Parameter("tradingMode")
@@ -43,7 +43,7 @@ func TestTheContractTradingStrategyBacktestIsToldItsTradingModeByTheRun(t *testi
 
 // Sources may read different intervals, and an assistant reading the backtest's interval or warm-up
 // must know it is the finest one and that coarser sources only hear finished bars.
-func TestTradingStrategyToolsExplainSourcesOnDifferentIntervals(t *testing.T) {
+func TestToolCatalog_TradingStrategyToolsExplainSourcesOnDifferentIntervals(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_backtest_trading_strategy", "trading_backtest_contract_trading_strategy"} {
 		description := assistant.Tool(t, toolName).Description

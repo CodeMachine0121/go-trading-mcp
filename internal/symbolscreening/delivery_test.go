@@ -25,7 +25,7 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 }
 
 // Screening profiles say their own trading mode, unchanged by trading strategies losing theirs.
-func TestAScreeningProfileStillSaysItsOwnTradingMode(t *testing.T) {
+func TestTools_AScreeningProfileStillSaysItsOwnTradingMode(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_create_symbol_screening_profile", "trading_update_symbol_screening_profile",
@@ -39,7 +39,7 @@ func TestAScreeningProfileStillSaysItsOwnTradingMode(t *testing.T) {
 	}
 }
 
-func TestBothScreeningProfileWritesSayTheScriptMustBeACalculationOne(t *testing.T) {
+func TestTools_BothScreeningProfileWritesSayTheScriptMustBeACalculationOne(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_create_symbol_screening_profile", "trading_update_symbol_screening_profile"} {
 		t.Run(toolName, func(t *testing.T) {
@@ -50,7 +50,7 @@ func TestBothScreeningProfileWritesSayTheScriptMustBeACalculationOne(t *testing.
 	}
 }
 
-func TestEveryScreeningAbilityAsksTheRightPlace(t *testing.T) {
+func TestTools_EveryScreeningToolAsksTheRightPlace(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName     string
@@ -89,7 +89,7 @@ func TestEveryScreeningAbilityAsksTheRightPlace(t *testing.T) {
 	}
 }
 
-func TestSubmittingAScreeningSendsThePastedListUntouched(t *testing.T) {
+func TestTools_SubmittingAScreeningSendsThePastedListUntouched(t *testing.T) {
 	assistant := newAssistant(t)
 	twentySymbols := make([]string, 0, 20)
 	for index := range 20 {
@@ -121,7 +121,7 @@ func TestSubmittingAScreeningSendsThePastedListUntouched(t *testing.T) {
 	}
 }
 
-func TestSubmittingAScreeningNeedsAProfileAndSymbols(t *testing.T) {
+func TestTools_SubmittingAScreeningNeedsAProfileAndSymbols(t *testing.T) {
 	assistant := newAssistant(t)
 	tool := assistant.Tool(t, "trading_submit_symbol_screening_run")
 
@@ -136,7 +136,7 @@ func TestSubmittingAScreeningNeedsAProfileAndSymbols(t *testing.T) {
 	assert.Contains(t, assistant.ParameterDescription(t, "trading_submit_symbol_screening_run", "symbols"), "照使用者貼的原樣")
 }
 
-func TestLookingAtAScreeningCanWaitAWhile(t *testing.T) {
+func TestTools_LookingAtAScreeningCanWaitAWhile(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		name          string
@@ -164,7 +164,7 @@ func TestLookingAtAScreeningCanWaitAWhile(t *testing.T) {
 	}
 }
 
-func TestCreatingAProfileSendsOnlyWhatTheUserSaid(t *testing.T) {
+func TestTools_CreatingAProfileSendsOnlyWhatTheUserSaid(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		name                string
@@ -204,7 +204,7 @@ func TestCreatingAProfileSendsOnlyWhatTheUserSaid(t *testing.T) {
 	}
 }
 
-func TestBothProfileWritesTakeTheSameBoxes(t *testing.T) {
+func TestTools_BothProfileWritesTakeTheSameParameters(t *testing.T) {
 	assistant := newAssistant(t)
 	createParameters := assistant.Tool(t, "trading_create_symbol_screening_profile").Parameters
 	updateTool := assistant.Tool(t, "trading_update_symbol_screening_profile")
@@ -220,7 +220,7 @@ func TestBothProfileWritesTakeTheSameBoxes(t *testing.T) {
 
 const aFinishedScreeningReply = `{"id":9,"status":"succeeded","candidates":[{"symbol":"BTCUSDT","status":"passed"}]}`
 
-func TestLookingAtAScreeningTeachesHowToReadTheVerdicts(t *testing.T) {
+func TestTools_LookingAtAScreeningTeachesHowToReadTheVerdicts(t *testing.T) {
 	hint := newAssistant(t).ReadingHintOf(t, "trading_get_symbol_screening_run", aFinishedScreeningReply)
 
 	for _, taught := range []string{
@@ -243,7 +243,7 @@ var symbolScreeningToolNames = []string{
 	"trading_cancel_symbol_screening_run",
 }
 
-func TestEveryScreeningAbilityHandsBackWhatTheTradingServiceSaidWordForWord(t *testing.T) {
+func TestTools_EveryScreeningToolHandsBackWhatTheTradingServiceSaidWordForWord(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		name     string

@@ -53,7 +53,7 @@ func condensedWalkForwardOf(t *testing.T, result string) (condensedWalkForward, 
 	return condensed, content
 }
 
-func TestAFinishedWalkForwardValidationBecomesOneRowPerWindowThenItsTwoFigures(t *testing.T) {
+func TestWalkForwardValidationResultDomain_AFinishedWalkForwardValidationBecomesOneRowPerWindowThenItsTwoFigures(t *testing.T) {
 	windows := []string{}
 	for windowIndex := range 6 {
 		windows = append(windows, aWalkForwardWindow(fmt.Sprintf("0.01%d", windowIndex)))
@@ -87,7 +87,7 @@ func TestAFinishedWalkForwardValidationBecomesOneRowPerWindowThenItsTwoFigures(t
 	assert.NotContains(t, content, "winRate")
 }
 
-func TestAWalkForwardFigureThatCannotBeWorkedOutSaysSo(t *testing.T) {
+func TestWalkForwardValidationResultDomain_AWalkForwardFigureThatCannotBeWorkedOutSaysSo(t *testing.T) {
 	testCases := []struct {
 		name               string
 		result             string
@@ -112,7 +112,7 @@ func TestAWalkForwardFigureThatCannotBeWorkedOutSaysSo(t *testing.T) {
 	}
 }
 
-func TestAWindowWithoutAValidationResultSaysWhy(t *testing.T) {
+func TestWalkForwardValidationResultDomain_AWindowWithoutAValidationResultSaysWhy(t *testing.T) {
 	condensed, content := condensedWalkForwardOf(t, aWalkForwardResult(
 		[]string{aWalkForwardWindow("0.1"), aWalkForwardWindow("0.2"), aWindowWithNothingChosen, aWindowWhoseValidationFailed},
 		"0.5", "0.32"))
@@ -131,7 +131,7 @@ func TestAWindowWithoutAValidationResultSaysWhy(t *testing.T) {
 	assert.Contains(t, content, "<x>")
 }
 
-func TestWhatIsNotAWalkForwardValidationResultIsLeftAlone(t *testing.T) {
+func TestWalkForwardValidationResultDomain_WhatIsNotAWalkForwardValidationResultIsLeftAlone(t *testing.T) {
 	for _, content := range []string{
 		`{"axes":[{"label":"槓桿","values":["2"]}],"cells":[]}`,
 		`{"summary":{"totalReturnRate":0.1},"closedTrades":[]}`,
@@ -144,7 +144,7 @@ func TestWhatIsNotAWalkForwardValidationResultIsLeftAlone(t *testing.T) {
 	}
 }
 
-func TestABacktestRunDetailLaysOutAWalkForwardValidationAndLeavesASweepToItsTables(t *testing.T) {
+func TestWalkForwardValidationResultDomain_ABacktestRunDetailLaysOutAWalkForwardValidationAndLeavesASweepToItsTables(t *testing.T) {
 	walkingDetail := `{"id":41,"status":"succeeded","walkForwardValidation":{"windowCount":1},"result":` +
 		aWalkForwardResult([]string{aWalkForwardWindow("0.1")}, "null", "0.1") + `}`
 	sweptDetail := `{"id":40,"status":"succeeded","result":{"axes":[{"label":"槓桿","values":["2","3"]}],"cells":[` +
@@ -169,7 +169,7 @@ func TestABacktestRunDetailLaysOutAWalkForwardValidationAndLeavesASweepToItsTabl
 	assert.NotContains(t, sweptHint, "walkForwardEfficiency")
 }
 
-func TestTwoAxesKeepOnlyTheirNamesInOrder(t *testing.T) {
+func TestWalkForwardValidationResultDomain_TwoAxesKeepOnlyTheirNamesInOrder(t *testing.T) {
 	result := `{"selectionMetric":"winRate","axes":[{"label":"均線週期","values":["10"]},{"label":"回測止損距離","values":["1"]}],` +
 		`"windows":[` + aWalkForwardWindow("0.1") + `],"walkForwardEfficiency":0.5,"combinedValidationReturnRate":0.1}`
 

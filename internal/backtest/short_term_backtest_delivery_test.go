@@ -12,7 +12,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-func TestEveryBacktestForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
+func TestTools_EveryBacktestForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range backtestToolNames {
 		t.Run(toolName, func(t *testing.T) {
@@ -28,7 +28,7 @@ func TestEveryBacktestForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
 	}
 }
 
-func TestABacktestWithNeitherSendsWhatItSentBefore(t *testing.T) {
+func TestTools_ABacktestWithNeitherSendsWhatItSentBefore(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range backtestToolNames {
 		request, err := assistant.RequestOf(t, toolName, backtestArgumentsWith(nil))
@@ -39,7 +39,7 @@ func TestABacktestWithNeitherSendsWhatItSentBefore(t *testing.T) {
 	}
 }
 
-func TestEveryBacktestTeachesShortTermBacktesting(t *testing.T) {
+func TestTools_EveryBacktestTeachesShortTermBacktesting(t *testing.T) {
 	assistant := newAssistant(t)
 	assert.Contains(t, assistant.Tool(t, "trading_backtest_strategy_script").Description,
 		"研發策略時給 validationStartTime：只拿調參段調參數，只拿驗證段判斷好壞")
@@ -60,13 +60,13 @@ func TestEveryBacktestTeachesShortTermBacktesting(t *testing.T) {
 	}
 }
 
-func TestTheSpotScriptBacktestNoLongerSaysItHasNoEquityCurve(t *testing.T) {
+func TestTools_TheSpotScriptBacktestNoLongerSaysItHasNoEquityCurve(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_backtest_strategy_script").Description
 
 	assert.NotContains(t, description, "沒有資金曲線")
 }
 
-func TestTheSpotScriptBacktestTeachesRiskAdjustedReturns(t *testing.T) {
+func TestTools_TheSpotScriptBacktestTeachesRiskAdjustedReturns(t *testing.T) {
 	hint := newAssistant(t).ReadingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
 	for _, taught := range []string{
@@ -79,7 +79,7 @@ func TestTheSpotScriptBacktestTeachesRiskAdjustedReturns(t *testing.T) {
 	}
 }
 
-func TestTheOtherBacktestsPointBackToTheRiskAdjustedReturnRules(t *testing.T) {
+func TestTools_TheOtherBacktestsPointBackToTheRiskAdjustedReturnRules(t *testing.T) {
 	assistant := newAssistant(t)
 	// Every kind of backtest is read at the same place, so the contract one gets the same rules.
 	assert.Contains(t, assistant.ReadingHintOf(t, "trading_get_backtest_run", aContractReportReply),
@@ -87,14 +87,14 @@ func TestTheOtherBacktestsPointBackToTheRiskAdjustedReturnRules(t *testing.T) {
 	assert.Contains(t, assistant.Tool(t, "trading_get_backtest_run").Description, "怎麼讀成績單寫在 result.readingHint")
 }
 
-func TestLookingAtABacktestRunSaysTheRatiosCameFromTheFullCurve(t *testing.T) {
+func TestTools_LookingAtABacktestRunSaysTheRatiosCameFromTheFullCurve(t *testing.T) {
 	hint := newAssistant(t).ReadingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
 	assert.Contains(t, hint, "以完整資金曲線")
 	assert.Contains(t, hint, "不要用精簡後的 equityCurve 自己估")
 }
 
-func TestCondensingABacktestRunLeavesTheRiskAdjustedReturnsAlone(t *testing.T) {
+func TestTools_CondensingABacktestRunLeavesTheRiskAdjustedReturnsAlone(t *testing.T) {
 	assistant := newAssistant(t)
 	equityPoints := make([]string, 0, 50000)
 	for pointIndex := range 50000 {
@@ -135,7 +135,7 @@ func TestCondensingABacktestRunLeavesTheRiskAdjustedReturnsAlone(t *testing.T) {
 	}
 }
 
-func TestTheSpotScriptBacktestTeachesTheBuyAndHoldBenchmark(t *testing.T) {
+func TestTools_TheSpotScriptBacktestTeachesTheBuyAndHoldBenchmark(t *testing.T) {
 	hint := newAssistant(t).ReadingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
 	for _, taught := range []string{
@@ -149,7 +149,7 @@ func TestTheSpotScriptBacktestTeachesTheBuyAndHoldBenchmark(t *testing.T) {
 	}
 }
 
-func TestLookingAtABacktestRunSaysAMissingBenchmarkWasNeverComputed(t *testing.T) {
+func TestTools_LookingAtABacktestRunSaysAMissingBenchmarkWasNeverComputed(t *testing.T) {
 	assistant := newAssistant(t)
 	assert.Contains(t, assistant.ReadingHintOf(t, "trading_get_backtest_run", aSpotReportReply),
 		"整個欄位不存在表示當時還沒算，要比較就重跑")

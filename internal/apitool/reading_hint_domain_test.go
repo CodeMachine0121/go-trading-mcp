@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestAReadingHintIsTheLastKeyAndNothingElseMoves(t *testing.T) {
+func TestReadingHintDomain_AReadingHintIsTheLastKeyAndNothingElseMoves(t *testing.T) {
 	testCases := []struct {
 		name     string
 		content  string
@@ -28,7 +28,7 @@ func TestAReadingHintIsTheLastKeyAndNothingElseMoves(t *testing.T) {
 	}
 }
 
-func TestAReplyThatIsNotARunIsExplainedInAnyState(t *testing.T) {
+func TestReadingHintDomain_AReplyThatIsNotARunIsExplainedInAnyState(t *testing.T) {
 	testCases := []struct {
 		name     string
 		content  string
@@ -51,7 +51,7 @@ func TestAReplyThatIsNotARunIsExplainedInAnyState(t *testing.T) {
 	}
 }
 
-func TestOnlyAFinishedReplyOfTheRightKindIsExplained(t *testing.T) {
+func TestReadingHintDomain_OnlyAFinishedReplyOfTheRightKindIsExplained(t *testing.T) {
 	testCases := []struct {
 		name     string
 		content  string

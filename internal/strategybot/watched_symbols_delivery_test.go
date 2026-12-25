@@ -10,7 +10,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-func TestWritingAStrategyBotAsksForARequiredListOfSymbols(t *testing.T) {
+func TestTools_WritingAStrategyBotAsksForARequiredListOfSymbols(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range bothStrategyBotWrites {
 		t.Run(toolName, func(t *testing.T) {
@@ -35,7 +35,7 @@ func TestWritingAStrategyBotAsksForARequiredListOfSymbols(t *testing.T) {
 	}
 }
 
-func TestWritingAStrategyBotForwardsTheSymbolListAsGiven(t *testing.T) {
+func TestTools_WritingAStrategyBotForwardsTheSymbolListAsGiven(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range bothStrategyBotWrites {
 		for _, givenSymbols := range []string{
@@ -57,7 +57,7 @@ func TestWritingAStrategyBotForwardsTheSymbolListAsGiven(t *testing.T) {
 
 // The single-symbol parameter is gone, so an assistant still filling it in sends nothing the trading service would
 // refuse.
-func TestWritingAStrategyBotNeverForwardsASingleSymbol(t *testing.T) {
+func TestTools_WritingAStrategyBotNeverForwardsASingleSymbol(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range bothStrategyBotWrites {
 		t.Run(toolName, func(t *testing.T) {
@@ -70,7 +70,7 @@ func TestWritingAStrategyBotNeverForwardsASingleSymbol(t *testing.T) {
 	}
 }
 
-func TestWritingAStrategyBotWithoutSymbolsIsNotSent(t *testing.T) {
+func TestTools_WritingAStrategyBotWithoutSymbolsIsNotSent(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range bothStrategyBotWrites {
 		t.Run(toolName, func(t *testing.T) {
@@ -86,14 +86,14 @@ func TestWritingAStrategyBotWithoutSymbolsIsNotSent(t *testing.T) {
 	}
 }
 
-func TestCreatingAStrategyBotSaysItWatchesUpToTenSymbols(t *testing.T) {
+func TestTools_CreatingAStrategyBotSaysItWatchesUpToTenSymbols(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_create_strategy_bot").Description
 
 	assert.Contains(t, description, "在 1 到 10 個監聽標的上定時自己跑")
 	assert.NotContains(t, description, "在一個交易標的上")
 }
 
-func TestRewritingAStrategyBotSaysTheListIsCompleteAndWhyARemovalIsRefused(t *testing.T) {
+func TestTools_RewritingAStrategyBotSaysTheListIsCompleteAndWhyARemovalIsRefused(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_update_strategy_bot").Description
 
 	for _, phrase := range []string{
@@ -107,7 +107,7 @@ func TestRewritingAStrategyBotSaysTheListIsCompleteAndWhyARemovalIsRefused(t *te
 	}
 }
 
-func TestEveryAbilityAnsweringWithABotSaysHowToReadEachWatchedSymbol(t *testing.T) {
+func TestTools_EveryToolAnsweringWithABotSaysHowToReadEachWatchedSymbol(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range everyToolThatExplainsAStrategyBot {
 		t.Run(toolName, func(t *testing.T) {
@@ -125,7 +125,7 @@ func TestEveryAbilityAnsweringWithABotSaysHowToReadEachWatchedSymbol(t *testing.
 	assert.Contains(t, assistant.Tool(t, "trading_run_strategy_bot_now").Description, "停擺的標的也會跑")
 }
 
-func TestReadingABotsRoundsCanAskForOneSymbol(t *testing.T) {
+func TestTools_ReadingABotsRoundsCanAskForOneSymbol(t *testing.T) {
 	assistant := newAssistant(t)
 	tool := assistant.Tool(t, "trading_list_strategy_bot_runs")
 
@@ -148,7 +148,7 @@ func TestReadingABotsRoundsCanAskForOneSymbol(t *testing.T) {
 	assert.Empty(t, everyRequest.Query)
 }
 
-func TestReadingABotsRoundsSaysTheirOrderAndHowManyAreKept(t *testing.T) {
+func TestTools_ReadingABotsRoundsSaysTheirOrderAndHowManyAreKept(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_list_strategy_bot_runs").Description
 
 	for _, phrase := range []string{
@@ -159,7 +159,7 @@ func TestReadingABotsRoundsSaysTheirOrderAndHowManyAreKept(t *testing.T) {
 	}
 }
 
-func TestASkippedContractRoundIsOnlyThatSymbols(t *testing.T) {
+func TestTools_ASkippedContractRoundIsOnlyThatSymbols(t *testing.T) {
 	assistant := newAssistant(t)
 	assert.Contains(t, assistant.Tool(t, "trading_list_strategy_bot_runs").Description,
 		"最新合約 K 線早超過 5 分鐘時那個標的會跳過")

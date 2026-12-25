@@ -80,7 +80,7 @@ func aLongBacktestResult() string {
 	return `{"summary":{"finalEquity":"1"},"equityCurve":[` + strings.Join(equityPoints, ",") + `]}`
 }
 
-func TestABacktestWaitsLongerAndReachesTheAssistantCondensed(t *testing.T) {
+func TestTools_ABacktestWaitsLongerAndReachesTheAssistantCondensed(t *testing.T) {
 	connector := newConnector(t, backtestStrategyScript())
 	connector.tradingService.EXPECT().
 		Send(mock.Anything, mock.Anything, "james-token").
@@ -97,7 +97,7 @@ func TestABacktestWaitsLongerAndReachesTheAssistantCondensed(t *testing.T) {
 	assert.Contains(t, resultDto.Content, `"summary":{"finalEquity":"1"}`)
 }
 
-func TestARefusedBacktestReachesTheAssistantInTheTradingServicesWords(t *testing.T) {
+func TestTools_ARefusedBacktestReachesTheAssistantInTheTradingServicesWords(t *testing.T) {
 	connector := newConnector(t, backtestStrategyScript())
 	connector.tradingService.EXPECT().
 		Send(mock.Anything, mock.Anything, "james-token").
@@ -111,7 +111,7 @@ func TestARefusedBacktestReachesTheAssistantInTheTradingServicesWords(t *testing
 
 // A slippage the trading service refuses reaches the assistant in its own words: the
 // connector forwards the number untouched and never judges it on its own.
-func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing.T) {
+func TestTools_ARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing.T) {
 	const refusal = `{"message":"backtest validation failed: 滑點不得為負——負的滑點等於每一筆都成交得比市價好","field":"slippage"}`
 
 	for _, spotBacktest := range []apitool.APIToolVo{
@@ -156,7 +156,7 @@ func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing
 	}
 }
 
-func TestABacktestAbilityWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) {
+func TestTools_ABacktestToolWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) {
 	longContent := aBacktestResultWith(500, 0, "")
 	backtest := apitool.APIToolVo{
 		Name: "trading_backtest_strategy_script", Description: "重演",
@@ -179,7 +179,7 @@ func TestABacktestAbilityWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) 
 	assert.Equal(t, longContent, refused.Content)
 }
 
-func TestAnOrdinaryAbilityNeitherWaitsLongerNorCondenses(t *testing.T) {
+func TestTools_AnOrdinaryToolNeitherWaitsLongerNorCondenses(t *testing.T) {
 	longContent := aBacktestResultWith(500, 0, "")
 	ordinary := apitool.APIToolVo{
 		Name: "trading_list_k_candles", Description: "查 K 線",

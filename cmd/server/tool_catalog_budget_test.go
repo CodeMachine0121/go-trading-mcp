@@ -35,7 +35,7 @@ func approximateTokensOf(text string) int {
 	return wideCharacters + (utf8.RuneCountInString(text)-wideCharacters)/4
 }
 
-func TestNoLongSentenceIsRepeatedAcrossAbilities(t *testing.T) {
+func TestToolCatalog_NoLongSentenceIsRepeatedAcrossTools(t *testing.T) {
 	toolNamesBySentence := map[string][]string{}
 	for _, definition := range newAssistant(t).Tools() {
 		sentences := map[string]bool{}

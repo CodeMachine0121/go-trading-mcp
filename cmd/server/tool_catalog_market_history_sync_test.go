@@ -8,7 +8,7 @@ import (
 
 // A history sync that finished with little stored must not read as broken, and the
 // closed days it skipped must not be mistaken for skipped candles.
-func TestTheSpotHistorySyncAbilitiesSayWhatAPresumedClosedDayIs(t *testing.T) {
+func TestToolCatalog_TheSpotHistorySyncToolsSayWhatAPresumedClosedDayIs(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName   string

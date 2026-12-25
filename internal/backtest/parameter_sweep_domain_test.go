@@ -76,7 +76,7 @@ func twoAxisCells(summaryOf func(cellName string) string) []string {
 	return cells
 }
 
-func TestAParameterSweepIsLaidOutAsOneTablePerFigure(t *testing.T) {
+func TestParameterSweepResultDomain_AParameterSweepIsLaidOutAsOneTablePerFigure(t *testing.T) {
 	t.Run("two axes make three rows of two", func(t *testing.T) {
 		condensed := condensedMatrixOf(t, aSweepMatrix([]string{emaPeriodAxis, stopLossAxis}, twoAxisCells(aSweepSummary)))
 
@@ -168,7 +168,7 @@ func TestAParameterSweepIsLaidOutAsOneTablePerFigure(t *testing.T) {
 	})
 }
 
-func TestAnythingButAReadableMatrixIsNotLaidOut(t *testing.T) {
+func TestParameterSweepResultDomain_AnythingButAReadableMatrixIsNotLaidOut(t *testing.T) {
 	testCases := []struct {
 		name    string
 		content string
@@ -195,7 +195,7 @@ func TestAnythingButAReadableMatrixIsNotLaidOut(t *testing.T) {
 	}
 }
 
-func TestABacktestRunDetailCarryingAMatrixIsLaidOut(t *testing.T) {
+func TestParameterSweepResultDomain_ABacktestRunDetailCarryingAMatrixIsLaidOut(t *testing.T) {
 	matrix := aSweepMatrix([]string{emaPeriodAxis, stopLossAxis}, twoAxisCells(aSweepSummary))
 	detail := `{"id":40,"status":"succeeded","parameterSweep":{"axes":[],"cellCount":6},"result":` + matrix + `}`
 
@@ -213,7 +213,7 @@ func TestABacktestRunDetailCarryingAMatrixIsLaidOut(t *testing.T) {
 	assert.Contains(t, hint, "不挑最佳一組")
 }
 
-func TestABacktestRunDetailWithoutAMatrixIsPassedOnAsBefore(t *testing.T) {
+func TestParameterSweepResultDomain_ABacktestRunDetailWithoutAMatrixIsPassedOnAsBefore(t *testing.T) {
 	stillRunning := `{"id":40,"status":"running","progressPercent":50,"parameterSweep":{"axes":[],"cellCount":6},"result":null}`
 	assert.Equal(t, stillRunning, NewBacktestResultDomain(stillRunning).Condense())
 
@@ -225,7 +225,7 @@ func TestABacktestRunDetailWithoutAMatrixIsPassedOnAsBefore(t *testing.T) {
 	assert.Equal(t, shortReport, content.result)
 }
 
-func TestAHundredCellSplitContractSweepComesBackAsOneSmallerAnswer(t *testing.T) {
+func TestParameterSweepResultDomain_AHundredCellSplitContractSweepComesBackAsOneSmallerAnswer(t *testing.T) {
 	values := []string{}
 	for value := range 10 {
 		values = append(values, fmt.Sprintf(`"%d"`, value+1))

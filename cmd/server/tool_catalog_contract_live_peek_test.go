@@ -14,7 +14,7 @@ import (
 // Peeking at a contract asks the contract line's live address for that contract, needs
 // nobody signed in, and stays on the line for the first update exactly as long as the
 // spot peek does.
-func TestPeekingAtAContractAsksItsOwnLiveLineForTheFirstUpdate(t *testing.T) {
+func TestToolCatalog_PeekingAtAContractAsksItsOwnLiveLineForTheFirstUpdate(t *testing.T) {
 	assistant := newAssistant(t)
 	request, err := assistant.RequestOf(t, "trading_peek_live_contract_k_candle", map[string]json.RawMessage{"symbol": json.RawMessage(`"BTCUSDT"`)})
 

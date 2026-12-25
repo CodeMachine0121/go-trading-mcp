@@ -7,7 +7,7 @@ import (
 )
 
 // Reconciling a contract bot's stops points to the backtest that takes contract rules.
-func TestCreatingABotNamesTheBacktestEachKindReconcilesWith(t *testing.T) {
+func TestToolCatalog_CreatingABotNamesTheBacktestEachKindReconcilesWith(t *testing.T) {
 	assistant := newAssistant(t)
 	description := assistant.Tool(t, "trading_create_strategy_bot").Description
 

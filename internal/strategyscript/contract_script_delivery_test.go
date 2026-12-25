@@ -23,7 +23,7 @@ func aStrategyScriptWrite() map[string]json.RawMessage {
 // The kind goes out exactly as it was said, and only when it was said. A blank that
 // left here as a kind would be the connector deciding the trading service's default
 // for it — and on a rewrite that default is "keep", which no spelling can say.
-func TestWritingAStrategyScriptForwardsTheMarketKindOnlyWhenGiven(t *testing.T) {
+func TestTools_WritingAStrategyScriptForwardsTheMarketKindOnlyWhenGiven(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		name          string
@@ -68,7 +68,7 @@ func TestWritingAStrategyScriptForwardsTheMarketKindOnlyWhenGiven(t *testing.T) 
 
 // Both writing tools take the kind, and both meanings of leaving it out are said, as
 // are the only two kinds there are.
-func TestTheMarketKindBoxSaysWhatLeavingItOutMeans(t *testing.T) {
+func TestTools_TheMarketKindParameterSaysWhatLeavingItOutMeans(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_create_strategy_script", "trading_update_strategy_script"} {
 		t.Run(toolName, func(t *testing.T) {
@@ -87,14 +87,14 @@ func TestTheMarketKindBoxSaysWhatLeavingItOutMeans(t *testing.T) {
 
 // Every other parameter on a rewrite empties when left out; this one does not, and an
 // assistant reading only the tool's own sentence would believe it does.
-func TestRewritingAStrategyScriptSaysTheKindIsKept(t *testing.T) {
+func TestTools_RewritingAStrategyScriptSaysTheKindIsKept(t *testing.T) {
 	assert.Contains(t, newAssistant(t).Tool(t, "trading_update_strategy_script").Description,
 		"整份改寫；只有 marketDataKind 不給時保留原本的，且不能更換")
 }
 
 // The script parameter tells the two entry points apart, because the one written for the
 // other kind does not run.
-func TestTheScriptBoxTeachesBothEntryPoints(t *testing.T) {
+func TestTools_TheScriptParameterTeachesBothEntryPoints(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_create_strategy_script", "trading_update_strategy_script"} {
 		t.Run(toolName, func(t *testing.T) {
@@ -108,7 +108,7 @@ func TestTheScriptBoxTeachesBothEntryPoints(t *testing.T) {
 }
 
 // Every figure a contract bar carries, by the name a script reads it under.
-func TestTheContractScriptNoteNamesEveryFigure(t *testing.T) {
+func TestTools_TheContractScriptNoteNamesEveryFigure(t *testing.T) {
 	assistant := newAssistant(t)
 	tool := assistant.Tool(t, "trading_create_strategy_script")
 	for _, phrase := range []string{
@@ -130,7 +130,7 @@ func TestTheContractScriptNoteNamesEveryFigure(t *testing.T) {
 	assert.Contains(t, assistant.ParameterDescription(t, "trading_create_strategy_script", "script"), "吃合約行情的收 []indicator.ContractKCandle")
 }
 
-func TestTheContractScriptNoteNamesTheFootprint(t *testing.T) {
+func TestTools_TheContractScriptNoteNamesTheFootprint(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_create_strategy_script").Description
 	for _, phrase := range []string{
 		"Footprint（PriceStep、由低到高的 Levels〔Price、BuyVolume、SellVolume、TradeCount〕、Delta、PointOfControl）",
@@ -141,7 +141,7 @@ func TestTheContractScriptNoteNamesTheFootprint(t *testing.T) {
 	assert.NotContains(t, description, "每次現拿")
 }
 
-func TestAnOrderFlowPriceStepIsForwardedUntouched(t *testing.T) {
+func TestTools_AnOrderFlowPriceStepIsForwardedUntouched(t *testing.T) {
 	declared := `[{"name":"寬","kind":"orderFlowPriceStep","defaultValue":0.5}]`
 
 	request, err := newAssistant(t).RequestOf(t, "trading_create_strategy_script", map[string]json.RawMessage{

@@ -35,7 +35,7 @@ func aContractCalculation() map[string]json.RawMessage {
 
 // Naming a contract strategy script for one day of BTCUSDT asks the contract line's
 // calculation, as whoever is signed in, with everything that was said.
-func TestTheContractIndicatorCalculationAsksTheContractLine(t *testing.T) {
+func TestTools_TheContractIndicatorCalculationAsksTheContractLine(t *testing.T) {
 	request, err := newAssistant(t).RequestOf(t, "trading_calculate_contract_indicator", aContractCalculation())
 
 	require.NoError(t, err)
@@ -52,7 +52,7 @@ func TestTheContractIndicatorCalculationAsksTheContractLine(t *testing.T) {
 
 // A script brought along goes out with its result type, its knobs and this time's
 // settings of them, untouched.
-func TestTheContractIndicatorCalculationCarriesABroughtAlongScript(t *testing.T) {
+func TestTools_TheContractIndicatorCalculationCarriesABroughtAlongScript(t *testing.T) {
 	filledIn := aContractCalculation()
 	delete(filledIn, "strategyScriptId")
 	filledIn["script"] = json.RawMessage(`"package main"`)
@@ -74,7 +74,7 @@ func TestTheContractIndicatorCalculationCarriesABroughtAlongScript(t *testing.T)
 // The trading service asks both calculations for the same body, so both declare the
 // same parameters, required alike, and every one of them goes into the body. Apart from
 // the symbol, word for word too — they are read out of one list.
-func TestBothIndicatorCalculationsTakeTheSameBoxes(t *testing.T) {
+func TestTools_BothIndicatorCalculationsTakeTheSameParameters(t *testing.T) {
 	assistant := newAssistant(t)
 	spot := assistant.Tool(t, "trading_calculate_indicator")
 	contract := assistant.Tool(t, "trading_calculate_contract_indicator")
@@ -107,7 +107,7 @@ func TestBothIndicatorCalculationsTakeTheSameBoxes(t *testing.T) {
 
 // Without a contract, or without the start of the stretch, nothing leaves — and the
 // answer names the parameter.
-func TestTheContractIndicatorCalculationStopsAMissingBox(t *testing.T) {
+func TestTools_TheContractIndicatorCalculationStopsAMissingParameter(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, leftOut := range []string{"symbol", "startTime"} {
 		t.Run(leftOut, func(t *testing.T) {
@@ -123,7 +123,7 @@ func TestTheContractIndicatorCalculationStopsAMissingBox(t *testing.T) {
 }
 
 // What will get a contract calculation refused, said before it is sent.
-func TestTheContractIndicatorCalculationSaysWhatWillGetItRefused(t *testing.T) {
+func TestTools_TheContractIndicatorCalculationSaysWhatWillGetItRefused(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_calculate_contract_indicator").Description
 
 	assert.Contains(t, description, "現貨的用 trading_calculate_indicator")
@@ -133,7 +133,7 @@ func TestTheContractIndicatorCalculationSaysWhatWillGetItRefused(t *testing.T) {
 }
 
 // The spot calculation refuses a contract strategy script, and says where it goes.
-func TestTheSpotCalculationSaysAContractScriptIsRefused(t *testing.T) {
+func TestTools_TheSpotCalculationSaysAContractScriptIsRefused(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_calculate_indicator").Description
 
 	assert.Contains(t, description, "用算式算一次**現貨**指標")
@@ -142,7 +142,7 @@ func TestTheSpotCalculationSaysAContractScriptIsRefused(t *testing.T) {
 
 // Everything else about the spot calculation is as it was: the same address, the same
 // parameters, the same ones required.
-func TestTheSpotCalculationStillAsksWhereItAlwaysDid(t *testing.T) {
+func TestTools_TheSpotCalculationStillAsksWhereItAlwaysDid(t *testing.T) {
 	assistant := newAssistant(t)
 	spot := assistant.Tool(t, "trading_calculate_indicator")
 
@@ -177,7 +177,7 @@ func TestTheSpotCalculationStillAsksWhereItAlwaysDid(t *testing.T) {
 	assert.Equal(t, "/indicator-calculations", request.Path)
 }
 
-func TestBothIndicatorCalculationsSayEitherUsageCalculates(t *testing.T) {
+func TestTools_BothIndicatorCalculationsSayEitherUsageCalculates(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_calculate_indicator", "trading_calculate_contract_indicator"} {
 		t.Run(toolName, func(t *testing.T) {

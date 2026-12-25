@@ -20,7 +20,7 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 }
 
 // The spot peek keeps its own two statuses and what each asks of the assistant.
-func TestPeekingAtSpotIsUnchangedByTheContractTwin(t *testing.T) {
+func TestTools_PeekingAtSpotIsUnchangedByTheContractTwin(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_peek_live_k_candle").Description
 
 	assert.Contains(t, description, "unavailable（分不到即時名額，**不會自己好**，要改觀察清單）")

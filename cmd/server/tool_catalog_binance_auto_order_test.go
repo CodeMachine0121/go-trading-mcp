@@ -11,7 +11,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-func TestNoAbilitySaysAutoOrderDoesNotPlaceOrdersYet(t *testing.T) {
+func TestToolCatalog_NoToolSaysAutoOrderDoesNotPlaceOrdersYet(t *testing.T) {
 	for _, apiTool := range newAssistant(t).Tools() {
 		assert.NotContains(t, apiTool.Description, "還不會下單", apiTool.Name)
 		for _, parameter := range apiTool.Parameters {
@@ -20,7 +20,7 @@ func TestNoAbilitySaysAutoOrderDoesNotPlaceOrdersYet(t *testing.T) {
 	}
 }
 
-func TestNoAbilityWritesABinanceTradingKeyOrSwitchesAutoOrder(t *testing.T) {
+func TestToolCatalog_NoToolWritesABinanceTradingKeyOrSwitchesAutoOrder(t *testing.T) {
 	for _, apiTool := range newAssistant(t).Tools() {
 		everyParameterFilledIn := map[string]json.RawMessage{}
 		for _, parameter := range apiTool.Parameters {

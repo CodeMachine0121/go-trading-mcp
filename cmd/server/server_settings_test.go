@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestTheConnectorRunsWithNoSettingsAtAll(t *testing.T) {
+func TestServerSettings_TheConnectorRunsWithNoSettingsAtAll(t *testing.T) {
 	settings := newServerSettings()
 
 	assert.Equal(t, "8090", settings.ServerPort)
@@ -23,7 +23,7 @@ func TestTheConnectorRunsWithNoSettingsAtAll(t *testing.T) {
 	assert.Equal(t, 10*time.Second, settings.LiveUpdateWaitLimit)
 }
 
-func TestASettingThatWasActuallySaidIsUsed(t *testing.T) {
+func TestServerSettings_ASettingThatWasActuallySaidIsUsed(t *testing.T) {
 	t.Setenv("TRADING_SERVICE_BASE_URL", "http://trading.internal:9000")
 	t.Setenv("SERVER_PORT", "9999")
 	t.Setenv("LIVE_UPDATE_WAIT_LIMIT_SECONDS", "3")
@@ -39,7 +39,7 @@ func TestASettingThatWasActuallySaidIsUsed(t *testing.T) {
 	assert.Equal(t, 250*time.Second, settings.TradingServiceLongRequestTimeout)
 }
 
-func TestATimingThatMakesNoSenseFallsBackRatherThanStoppingTheConnector(t *testing.T) {
+func TestServerSettings_ATimingThatMakesNoSenseFallsBackRatherThanStoppingTheConnector(t *testing.T) {
 	testCases := []struct {
 		name     string
 		declared string
@@ -59,11 +59,11 @@ func TestATimingThatMakesNoSenseFallsBackRatherThanStoppingTheConnector(t *testi
 	}
 }
 
-func TestTheConnectorOnlyListensOnLoopbackUnlessTheOperatorSaysOtherwise(t *testing.T) {
+func TestServerSettings_TheConnectorOnlyListensOnLoopbackUnlessTheOperatorSaysOtherwise(t *testing.T) {
 	assert.Equal(t, "127.0.0.1", newServerSettings().ServerBindAddress)
 }
 
-func TestThePublicAddressesComeFromConfigurationWithoutATrailingSlash(t *testing.T) {
+func TestServerSettings_ThePublicAddressesComeFromConfigurationWithoutATrailingSlash(t *testing.T) {
 	t.Setenv("PUBLIC_BASE_URL", "https://trading-mcp.example.com/")
 	t.Setenv("TRADING_SERVICE_PUBLIC_URL", "https://trading-api.example.com/")
 	t.Setenv("MCP_PATH", "/connector")
@@ -76,7 +76,7 @@ func TestThePublicAddressesComeFromConfigurationWithoutATrailingSlash(t *testing
 	assert.Equal(t, "https://trading-api.example.com", settings.TradingServicePublicURL)
 }
 
-func TestOpeningItUpIsPossibleButHasToBeSaidOutLoud(t *testing.T) {
+func TestServerSettings_OpeningItUpIsPossibleButHasToBeSaidOutLoud(t *testing.T) {
 	t.Setenv("SERVER_BIND_ADDRESS", "0.0.0.0")
 
 	assert.Equal(t, "0.0.0.0", newServerSettings().ServerBindAddress)

@@ -27,7 +27,7 @@ var everyToolThatWritesOrReadsATradingStrategy = []string{
 
 // A trading strategy only says buy, sell or hold; every tool touching one says where
 // the direction went, so an assistant asked for "only long" sets it on a bot or a backtest.
-func TestEveryTradingStrategyAbilitySaysTheDirectionMovedToBotsAndBacktests(t *testing.T) {
+func TestTools_EveryTradingStrategyToolSaysTheDirectionMovedToBotsAndBacktests(t *testing.T) {
 	assistant := newAssistant(t)
 	canonical := assistant.Tool(t, "trading_create_trading_strategy").Description
 	for _, phrase := range []string{
@@ -55,7 +55,7 @@ func TestEveryTradingStrategyAbilitySaysTheDirectionMovedToBotsAndBacktests(t *t
 // Writing a trading strategy says which market it eats and offers no trading mode: the
 // trading service refuses a whole write that carries one, so a mode the assistant sends
 // anyway is dropped rather than forwarded to be refused.
-func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) {
+func TestTools_WritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_create_trading_strategy",
@@ -92,7 +92,7 @@ func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) 
 
 // A rewrite keeps only the market kind when it is left out; the trading mode is no longer
 // one of the exceptions, because it is no longer there at all.
-func TestRewritingATradingStrategySaysOnlyTheKindIsKept(t *testing.T) {
+func TestTools_RewritingATradingStrategySaysOnlyTheKindIsKept(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_update_trading_strategy").Description
 
 	assert.Contains(t, description, "只有 marketDataKind 不給時保留原本的")
@@ -101,14 +101,14 @@ func TestRewritingATradingStrategySaysOnlyTheKindIsKept(t *testing.T) {
 }
 
 // A contract trading strategy is no longer described as something no bot can follow.
-func TestCreatingATradingStrategySaysAContractOneFitsAContractBot(t *testing.T) {
+func TestTools_CreatingATradingStrategySaysAContractOneFitsAContractBot(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_create_trading_strategy").Description
 
 	assert.Contains(t, description, "吃合約行情的掛合約機器人")
 	assert.NotContains(t, description, "策略機器人目前掛不上它")
 }
 
-func TestBothTradingStrategyWritesSayOnlyCalculationScriptsMayBeSignalSources(t *testing.T) {
+func TestTools_BothTradingStrategyWritesSayOnlyCalculationScriptsMayBeSignalSources(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
 		t.Run(toolName, func(t *testing.T) {
@@ -125,7 +125,7 @@ func TestBothTradingStrategyWritesSayOnlyCalculationScriptsMayBeSignalSources(t 
 // It is the counterweight to the absence assertion above: that one alone stays green
 // on a tool whose parameter list has been emptied altogether, and an assistant
 // handed a tool with no parameters cannot build anything at all.
-func TestWritingATradingStrategyStillAsksForEverythingItAlwaysDid(t *testing.T) {
+func TestTools_WritingATradingStrategyStillAsksForEverythingItAlwaysDid(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_create_trading_strategy",

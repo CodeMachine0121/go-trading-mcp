@@ -36,7 +36,7 @@ var waitLimitsOfTheSlowTools = map[string]waitLimits{
 
 // No golden file shows how long a tool waits, so every one of them is compared here. The required parameters are filled
 // in from the declaration: a tool that could not be asked would otherwise be skipped without a word.
-func TestEveryToolWaitsAsLongAsWrittenHere(t *testing.T) {
+func TestToolCatalog_EveryToolWaitsAsLongAsWrittenHere(t *testing.T) {
 	expected := map[string]waitLimits{}
 	for toolName := range everyToolTheTradingServiceOffers {
 		expected[toolName] = waitLimitsOfTheSlowTools[toolName]

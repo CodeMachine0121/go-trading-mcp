@@ -25,7 +25,7 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 const horizontalLineSnappedToLow = `{"kind":"horizontalLine","anchors":[{"openTime":"2026-10-19T08:00:00Z","snapTo":"low"}],` +
 	`"color":"red","lineWidth":2,"lineStyle":"dashed"}`
 
-func TestEveryChartDrawingAbilityAsksTheRightBoard(t *testing.T) {
+func TestTools_EveryChartDrawingToolAsksTheRightBoard(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName      string
@@ -69,7 +69,7 @@ func TestEveryChartDrawingAbilityAsksTheRightBoard(t *testing.T) {
 	}
 }
 
-func TestReadingOrRemovingSendsNothingInTheContents(t *testing.T) {
+func TestTools_ReadingOrRemovingSendsNothingInTheContents(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName  string
@@ -89,7 +89,7 @@ func TestReadingOrRemovingSendsNothingInTheContents(t *testing.T) {
 	}
 }
 
-func TestAddingDrawingsHandsTheIntervalAndEveryDrawingOverUntouched(t *testing.T) {
+func TestTools_AddingDrawingsHandsTheIntervalAndEveryDrawingOverUntouched(t *testing.T) {
 	assistant := newAssistant(t)
 	twentyDrawings := make([]string, 0, 20)
 	for index := range 20 {
@@ -125,7 +125,7 @@ func TestAddingDrawingsHandsTheIntervalAndEveryDrawingOverUntouched(t *testing.T
 	}
 }
 
-func TestEveryChartDrawingAbilityNeedsItsBoxesFilledIn(t *testing.T) {
+func TestTools_EveryChartDrawingToolNeedsItsRequiredParameters(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName    string
@@ -152,7 +152,7 @@ func TestEveryChartDrawingAbilityNeedsItsBoxesFilledIn(t *testing.T) {
 	}
 }
 
-func TestRemovingNamesWhichDrawingsAsOptionalText(t *testing.T) {
+func TestTools_RemovingNamesWhichDrawingsAsOptionalText(t *testing.T) {
 	parameter, isDeclared := newAssistant(t).Tool(t, "trading_remove_chart_drawings").Parameter("ids")
 
 	require.True(t, isDeclared)
@@ -161,7 +161,7 @@ func TestRemovingNamesWhichDrawingsAsOptionalText(t *testing.T) {
 	assert.Contains(t, parameter.Description, "逗號分隔")
 }
 
-func TestChartDrawingAbilitiesTeachTheAssistantToDrawOnlyItsOwnLines(t *testing.T) {
+func TestTools_ChartDrawingToolsTeachTheAssistantToDrawOnlyItsOwnLines(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName string
@@ -193,7 +193,7 @@ func TestChartDrawingAbilitiesTeachTheAssistantToDrawOnlyItsOwnLines(t *testing.
 	}
 }
 
-func TestAddingDrawingsPointsOnlyAtSeriesThatHonourTheInterval(t *testing.T) {
+func TestTools_AddingDrawingsPointsOnlyAtSeriesThatHonourTheInterval(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_add_chart_drawings").Description
 
 	for _, oneMinuteOnly := range []string{"trading_list_k_candles", "trading_list_contract_k_candles"} {
@@ -201,7 +201,7 @@ func TestAddingDrawingsPointsOnlyAtSeriesThatHonourTheInterval(t *testing.T) {
 	}
 }
 
-func TestAddingDrawingsSpellsOutEveryAllowedValue(t *testing.T) {
+func TestTools_AddingDrawingsSpellsOutEveryAllowedValue(t *testing.T) {
 	tool := newAssistant(t).Tool(t, "trading_add_chart_drawings")
 	intervalParameter, _ := tool.Parameter("interval")
 	drawingsParameter, _ := tool.Parameter("drawings")
@@ -227,7 +227,7 @@ var chartDrawingToolNames = []string{
 	"trading_remove_chart_drawings",
 }
 
-func TestEveryChartDrawingAbilityNamesTheBoardByMarketAndSymbol(t *testing.T) {
+func TestTools_EveryChartDrawingToolNamesTheBoardByMarketAndSymbol(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range chartDrawingToolNames {
 		t.Run(toolName, func(t *testing.T) {
@@ -244,7 +244,7 @@ func TestEveryChartDrawingAbilityNamesTheBoardByMarketAndSymbol(t *testing.T) {
 	}
 }
 
-func TestChartDrawingAbilitiesWaitOnlyTheUsualTime(t *testing.T) {
+func TestTools_ChartDrawingToolsWaitOnlyTheUsualTime(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName  string

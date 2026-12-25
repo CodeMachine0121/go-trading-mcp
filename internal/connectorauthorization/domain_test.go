@@ -11,7 +11,7 @@ const thisConnector = "https://trading-mcp.example.com/mcp"
 
 var judgedAt = time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
 
-func TestAConnectorAuthorizationCountsOnlyWhenLiveAndIssuedForThisConnector(t *testing.T) {
+func TestConnectorAuthorizationDomain_AConnectorAuthorizationCountsOnlyWhenLiveAndIssuedForThisConnector(t *testing.T) {
 	testCases := []struct {
 		name          string
 		inspection    ConnectorAuthorizationInspectionVo
@@ -33,14 +33,14 @@ func TestAConnectorAuthorizationCountsOnlyWhenLiveAndIssuedForThisConnector(t *t
 	}
 }
 
-func TestThisConnectorsAddressWithATrailingSlashIsStillTheSameConnector(t *testing.T) {
+func TestConnectorAuthorizationDomain_ThisConnectorsAddressWithATrailingSlashIsStillTheSameConnector(t *testing.T) {
 	authorization := NewConnectorAuthorizationDomain(
 		ConnectorAuthorizationInspectionVo{IsActive: true, Audience: thisConnector})
 
 	assert.True(t, authorization.IsGrantedTo(thisConnector+"/"))
 }
 
-func TestAJudgementIsRememberedForAMinuteAtMostAndNeverPastTheExpiry(t *testing.T) {
+func TestConnectorAuthorizationDomain_AVerdictIsRememberedForAMinuteAtMostAndNeverPastTheExpiry(t *testing.T) {
 	testCases := []struct {
 		name                    string
 		inspection              ConnectorAuthorizationInspectionVo
@@ -64,7 +64,7 @@ func TestAJudgementIsRememberedForAMinuteAtMostAndNeverPastTheExpiry(t *testing.
 	}
 }
 
-func TestACountingAuthorizationSaysWhoseItIsAndUntilWhen(t *testing.T) {
+func TestConnectorAuthorizationDomain_ACountingAuthorizationSaysWhoseItIsAndUntilWhen(t *testing.T) {
 	authorizationDto := NewConnectorAuthorizationDomain(ConnectorAuthorizationInspectionVo{
 		IsActive: true, Subject: "42", Audience: thisConnector, ExpiresAt: judgedAt,
 	}).ToDto()

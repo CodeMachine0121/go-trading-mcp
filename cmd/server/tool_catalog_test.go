@@ -163,7 +163,7 @@ var everyToolTheTradingServiceOffers = map[string]bool{
 	"trading_remove_chart_drawings": true,
 }
 
-func TestTheCatalogueCoversEveryThingTheTradingServiceOffersAndNothingElse(t *testing.T) {
+func TestToolCatalog_TheCatalogueCoversEveryThingTheTradingServiceOffersAndNothingElse(t *testing.T) {
 	offeredNames := map[string]bool{}
 	for _, apiTool := range newAssistant(t).Tools() {
 		offeredNames[apiTool.Name] = true
@@ -172,7 +172,7 @@ func TestTheCatalogueCoversEveryThingTheTradingServiceOffersAndNothingElse(t *te
 	assert.Equal(t, everyToolTheTradingServiceOffers, offeredNames)
 }
 
-func TestNoTwoAbilitiesShareAName(t *testing.T) {
+func TestToolCatalog_NoTwoToolsShareAName(t *testing.T) {
 	catalog := newAssistant(t).Tools()
 
 	seenNames := map[string]bool{}
@@ -183,7 +183,7 @@ func TestNoTwoAbilitiesShareAName(t *testing.T) {
 	}
 }
 
-func TestEveryAbilityTellsTheAssistantWhatItIsForAndWhatEachBoxMeans(t *testing.T) {
+func TestToolCatalog_EveryToolTellsTheAssistantWhatItIsForAndWhatEachParameterMeans(t *testing.T) {
 	for _, apiTool := range newAssistant(t).Tools() {
 		assert.NotEmpty(t, apiTool.Description,
 			"沒有說明的能力，助理只能靠名字猜：%s", apiTool.Name)
@@ -197,7 +197,7 @@ func TestEveryAbilityTellsTheAssistantWhatItIsForAndWhatEachBoxMeans(t *testing.
 	}
 }
 
-func TestEveryAbilityRefusesAValueThatWouldNameSomethingElseInItsAddress(t *testing.T) {
+func TestToolCatalog_EveryToolRefusesAValueThatWouldNameSomethingElseInItsAddress(t *testing.T) {
 	const marker = "in-the-address"
 	const missing = "必填欄位沒有填："
 	const unfit = "放進網址的欄位不能是「.」或「..」，也不能含有「/」："
@@ -232,7 +232,7 @@ func TestEveryAbilityRefusesAValueThatWouldNameSomethingElseInItsAddress(t *test
 	assert.NotZero(t, checkedParameterCount)
 }
 
-func TestOnlyWatchingAnAbilityStaysOnTheLine(t *testing.T) {
+func TestToolCatalog_OnlyWatchingAToolStaysOnTheLine(t *testing.T) {
 	for _, apiTool := range newAssistant(t).Tools() {
 		request, err := apiTool.RequestFrom(t, nil)
 		if err != nil {
@@ -249,7 +249,7 @@ func TestOnlyWatchingAnAbilityStaysOnTheLine(t *testing.T) {
 	}
 }
 
-// TestNoAbilityLetsOneAssistantSpendAnothersBudget is a guard on a boundary, not a
+// TestToolCatalog_NoToolLetsOneAssistantSpendAnothersBudget is a guard on a boundary, not a
 // spelling check.
 //
 // The trading service has its own chat assistant, and relaying it would be trivial —
@@ -260,7 +260,7 @@ func TestOnlyWatchingAnAbilityStaysOnTheLine(t *testing.T) {
 // The person can still use that assistant directly. What must not exist is a model's
 // tool to reach for it unprompted, so this checks that no such entry has quietly
 // come back.
-func TestNoAbilityLetsOneAssistantSpendAnothersBudget(t *testing.T) {
+func TestToolCatalog_NoToolLetsOneAssistantSpendAnothersBudget(t *testing.T) {
 	for _, apiTool := range newAssistant(t).Tools() {
 		assert.NotContains(t, apiTool.Name, "assistant",
 			"外掛不代 AI 去問另一個 AI：%s", apiTool.Name)
@@ -269,7 +269,7 @@ func TestNoAbilityLetsOneAssistantSpendAnothersBudget(t *testing.T) {
 	}
 }
 
-func TestBothTradingStrategyWritesSayOnlyOnesOwnScriptsMayBeNamed(t *testing.T) {
+func TestToolCatalog_BothTradingStrategyWritesSayOnlyOnesOwnScriptsMayBeNamed(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
 		assert.Contains(t, assistant.ParameterDescription(t, toolName, "signalSources"), "只能指名你自己的（含市集副本）", toolName)
@@ -278,7 +278,7 @@ func TestBothTradingStrategyWritesSayOnlyOnesOwnScriptsMayBeNamed(t *testing.T) 
 	assert.Contains(t, assistant.Tool(t, "trading_adopt_strategy_script").Description, "複製一份給你")
 }
 
-func TestTheCatalogStaysWithinPayloadSizeBudgets(t *testing.T) {
+func TestToolCatalog_TheCatalogStaysWithinPayloadSizeBudgets(t *testing.T) {
 	listed := newAssistant(t).List(t)
 
 	encodedList, err := json.Marshal(listed)
@@ -320,7 +320,7 @@ func TestTheCatalogStaysWithinPayloadSizeBudgets(t *testing.T) {
 		"系統說明超過上限：%d 字，上限 %d", instructionCharacters, maximumInstructionCharacters)
 }
 
-func TestOnlyTheSixDesignatedAbilitiesCondenseTheirOwnShapesAndNeverRefusals(t *testing.T) {
+func TestToolCatalog_OnlyTheSixDesignatedToolsCondenseTheirOwnShapesAndNeverRefusals(t *testing.T) {
 	equityPoints := make([]string, 0, 250)
 	for index := range 250 {
 		equityPoints = append(equityPoints, fmt.Sprintf(`{"equity":"%d"}`, index))

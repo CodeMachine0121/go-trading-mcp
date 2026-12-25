@@ -23,7 +23,7 @@ func aBotRunsArrayWith(count int) string {
 	return "[" + strings.Join(items, ",") + "]"
 }
 
-func TestStrategyBotRunsCondensesArraysLongerThanFifty(t *testing.T) {
+func TestStrategyBotRunsResponseDomain_CondensesArraysLongerThanFifty(t *testing.T) {
 	for _, totalCount := range []int{51, 75} {
 		t.Run(fmt.Sprintf("%d runs", totalCount), func(t *testing.T) {
 			raw := aBotRunsArrayWith(totalCount)
@@ -53,7 +53,7 @@ func TestStrategyBotRunsCondensesArraysLongerThanFifty(t *testing.T) {
 	}
 }
 
-func TestStrategyBotRunsHandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *testing.T) {
+func TestStrategyBotRunsResponseDomain_HandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *testing.T) {
 	testCases := []struct {
 		name    string
 		content string
@@ -74,7 +74,7 @@ func TestStrategyBotRunsHandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *te
 	}
 }
 
-func TestStrategyBotRunsAreCondensedOnlyWhenSucceeded(t *testing.T) {
+func TestStrategyBotRunsResponseDomain_AreCondensedOnlyWhenSucceeded(t *testing.T) {
 	largePayload := aBotRunsArrayWith(55)
 	tool := apitool.APIToolVo{
 		Name: "runs", Description: "紀錄",

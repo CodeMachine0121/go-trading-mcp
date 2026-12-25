@@ -30,7 +30,7 @@ func smartDCASettings() map[string]json.RawMessage {
 	}
 }
 
-func TestTheSpotBacktestsSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
+func TestTools_TheSpotBacktestsSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 	assistant := newAssistant(t)
 	stretch := map[string]json.RawMessage{
 		"startTime": json.RawMessage(`"2025-01-01T00:00:00Z"`),
@@ -72,7 +72,7 @@ func TestTheSpotBacktestsSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 	}
 }
 
-func TestOnlyTheSpotBacktestsOfferSmartDCAAndPortfolios(t *testing.T) {
+func TestTools_OnlyTheSpotBacktestsOfferSmartDCAAndPortfolios(t *testing.T) {
 	assistant := newAssistant(t)
 	expectedKinds := map[string]apitool.ToolParameterKind{
 		"executionMode":    apitool.ToolParameterKindString,
@@ -98,7 +98,7 @@ func TestOnlyTheSpotBacktestsOfferSmartDCAAndPortfolios(t *testing.T) {
 	}
 }
 
-func TestAContractBacktestWithoutStartingCapitalIsHeldBack(t *testing.T) {
+func TestTools_AContractBacktestWithoutStartingCapitalIsHeldBack(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{
 		"trading_backtest_contract_strategy_script", "trading_backtest_contract_trading_strategy",
@@ -116,7 +116,7 @@ func TestAContractBacktestWithoutStartingCapitalIsHeldBack(t *testing.T) {
 	}
 }
 
-func TestLookingAtABacktestRunTeachesSubmittingASmartDCAAndAPortfolio(t *testing.T) {
+func TestTools_LookingAtABacktestRunTeachesSubmittingASmartDCAAndAPortfolio(t *testing.T) {
 	assistant := newAssistant(t)
 	guide := assistant.Tool(t, "trading_get_backtest_run").Description
 	for _, taught := range []string{
@@ -140,7 +140,7 @@ func TestLookingAtABacktestRunTeachesSubmittingASmartDCAAndAPortfolio(t *testing
 	}
 }
 
-func TestListingBacktestRunsTellsASmartDCAAndAPortfolioApart(t *testing.T) {
+func TestTools_ListingBacktestRunsTellsASmartDCAAndAPortfolioApart(t *testing.T) {
 	assistant := newAssistant(t)
 	description := assistant.Tool(t, "trading_list_backtest_runs").Description
 	assert.Contains(t, description, "executionMode 為 dcaAccumulation 的是定期定額累積")
@@ -179,7 +179,7 @@ func finishedRunFields(t *testing.T, reply string) map[string]json.RawMessage {
 	return detail.Result
 }
 
-func TestAFinishedSmartDCAOrPortfolioKeepsEveryFigureAndGainsItsGuide(t *testing.T) {
+func TestTools_AFinishedSmartDCAOrPortfolioKeepsEveryFigureAndGainsItsGuide(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		name   string
@@ -208,7 +208,7 @@ func TestAFinishedSmartDCAOrPortfolioKeepsEveryFigureAndGainsItsGuide(t *testing
 	}
 }
 
-func TestASmartDCAThatIsNotFinishedOrOnlySubmittedIsHandedOnUntouched(t *testing.T) {
+func TestTools_ASmartDCAThatIsNotFinishedOrOnlySubmittedIsHandedOnUntouched(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, status := range []string{"queued", "running"} {
 		reply := `{"id":44,"status":"` + status + `","progressPercent":40,"executionMode":"dcaAccumulation","result":null}`
@@ -222,7 +222,7 @@ func TestASmartDCAThatIsNotFinishedOrOnlySubmittedIsHandedOnUntouched(t *testing
 	}
 }
 
-func TestARefusedSmartDCAOrPortfolioReachesTheAssistantWordForWord(t *testing.T) {
+func TestTools_ARefusedSmartDCAOrPortfolioReachesTheAssistantWordForWord(t *testing.T) {
 	assistant := newAssistant(t)
 	refusals := []string{
 		`{"message":"權重加起來要等於 1，這次是 0.9","field":"portfolio.weights"}`,

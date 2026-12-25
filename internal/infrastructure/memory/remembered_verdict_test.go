@@ -11,7 +11,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 )
 
-func TestTheSameAuthorizationIsAskedAboutAgainOnlyOnceItsJudgementRunsOut(t *testing.T) {
+func TestConnectorAuthorizationVerdictRepository_TheSameAuthorizationIsAskedAboutAgainOnlyOnceItsVerdictRunsOut(t *testing.T) {
 	const (
 		accessToken          = "james-token"
 		protectedResourceURL = "https://trading-mcp.example.com/mcp"

@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCompressGzipCompressesJSONWhenClientAcceptsGzip(t *testing.T) {
+func TestCompressGzip_CompressesJSONWhenClientAcceptsGzip(t *testing.T) {
 	payload := `{"result":"` + strings.Repeat("trading_payload_", 100) + `"}`
 	testCases := []struct {
 		name           string
@@ -58,7 +58,7 @@ func TestCompressGzipCompressesJSONWhenClientAcceptsGzip(t *testing.T) {
 	}
 }
 
-func TestCompressGzipPassesThroughUncompressedWhenClientRejectsOrOmitsGzip(t *testing.T) {
+func TestCompressGzip_PassesThroughUncompressedWhenClientRejectsOrOmitsGzip(t *testing.T) {
 	payload := `{"status":"ok"}`
 	testCases := []struct {
 		name           string
@@ -100,7 +100,7 @@ func TestCompressGzipPassesThroughUncompressedWhenClientRejectsOrOmitsGzip(t *te
 	}
 }
 
-func TestCompressGzipSkipsEventStreamsPreEncodedHeadAndBodylessStatuses(t *testing.T) {
+func TestCompressGzip_SkipsEventStreamsPreEncodedHeadAndBodylessStatuses(t *testing.T) {
 	testCases := []struct {
 		name           string
 		method         string
@@ -181,7 +181,7 @@ func TestCompressGzipSkipsEventStreamsPreEncodedHeadAndBodylessStatuses(t *testi
 	}
 }
 
-func TestCompressGzipSupportsFlusherAndUnwrap(t *testing.T) {
+func TestCompressGzip_SupportsFlusherAndUnwrap(t *testing.T) {
 	unwrappedMatched := false
 	flushed := false
 
@@ -212,7 +212,7 @@ func TestCompressGzipSupportsFlusherAndUnwrap(t *testing.T) {
 	assert.Equal(t, "gzip", recorder.Header().Get("Content-Encoding"))
 }
 
-func TestCompressGzipCommitsTheFirstStatusAndNamesTheContentType(t *testing.T) {
+func TestCompressGzip_CommitsTheFirstStatusAndNamesTheContentType(t *testing.T) {
 	handler := CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Link", "</style.css>; rel=preload")
 		writer.WriteHeader(http.StatusEarlyHints)
@@ -234,7 +234,7 @@ func TestCompressGzipCommitsTheFirstStatusAndNamesTheContentType(t *testing.T) {
 	assert.Equal(t, "plain words", string(body))
 }
 
-func TestCompressGzipDoesNotDuplicateVaryAcceptEncoding(t *testing.T) {
+func TestCompressGzip_DoesNotDuplicateVaryAcceptEncoding(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	recorder.Header().Set("Vary", "Origin, Accept-Encoding")
 
@@ -248,7 +248,7 @@ func TestCompressGzipDoesNotDuplicateVaryAcceptEncoding(t *testing.T) {
 	assert.Equal(t, []string{"Origin, Accept-Encoding"}, recorder.Header().Values("Vary"))
 }
 
-func TestCompressGzipFlushBeforeWriteCommitsHeadersAndCompressesCleanly(t *testing.T) {
+func TestCompressGzip_FlushBeforeWriteCommitsHeadersAndCompressesCleanly(t *testing.T) {
 	payload := `{"status":"flushed-first"}`
 	recorder := httptest.NewRecorder()
 	handler := CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
@@ -280,7 +280,7 @@ func TestCompressGzipFlushBeforeWriteCommitsHeadersAndCompressesCleanly(t *testi
 	assert.Equal(t, payload, string(decompressed))
 }
 
-func TestCompressGzipFlushBeforeWriteSkipsEventStream(t *testing.T) {
+func TestCompressGzip_FlushBeforeWriteSkipsEventStream(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	handler := CompressGzip(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "text/event-stream")

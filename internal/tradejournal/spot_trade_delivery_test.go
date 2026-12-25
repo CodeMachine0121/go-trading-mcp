@@ -41,7 +41,7 @@ func buildTradeJournalRequest(
 	return request
 }
 
-func TestEverySpotAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
+func TestTools_EverySpotToolAsksTheRightWayAtTheRightAddress(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName     string
@@ -78,7 +78,7 @@ func TestEverySpotAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 	}
 }
 
-func TestRecordingASpotTradeSendsTheFirstBuyNested(t *testing.T) {
+func TestTools_RecordingASpotTradeSendsTheFirstBuyNested(t *testing.T) {
 	request := buildTradeJournalRequest(t, "trading_record_spot_trade", map[string]json.RawMessage{
 		"symbol":       json.RawMessage(`"2330"`),
 		"firstBuyFill": json.RawMessage(`{"price":"1050","quantity":"1000"}`),
@@ -90,7 +90,7 @@ func TestRecordingASpotTradeSendsTheFirstBuyNested(t *testing.T) {
 		string(request.Body))
 }
 
-func TestASpotTradeOffersNoDirectionAndNoLeverage(t *testing.T) {
+func TestTools_ASpotTradeOffersNoDirectionAndNoLeverage(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range everySpotTradeJournalTool {
 		for _, forbiddenParameter := range []string{"direction", "leverage", "liquidity"} {
@@ -100,7 +100,7 @@ func TestASpotTradeOffersNoDirectionAndNoLeverage(t *testing.T) {
 	}
 }
 
-func TestEachSpotAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
+func TestTools_EachSpotToolRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName     string
@@ -148,7 +148,7 @@ func TestEachSpotAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) 
 	}
 }
 
-func TestEverySpotAbilitySaysWhatWillGetItRefusedAndWhatToDo(t *testing.T) {
+func TestTools_EverySpotToolSaysWhatWillGetItRefusedAndWhatToDo(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName        string
@@ -183,7 +183,7 @@ func TestEverySpotAbilitySaysWhatWillGetItRefusedAndWhatToDo(t *testing.T) {
 	}
 }
 
-func TestSpotQuantitiesPricesAndFeesSayWhatTheAssistantMustKnow(t *testing.T) {
+func TestTools_SpotQuantitiesPricesAndFeesSayWhatTheAssistantMustKnow(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range []string{"trading_add_spot_trade_fill", "trading_update_spot_trade_fill"} {
 		for _, phrase := range []string{"台股以股計、須為整數", "1,000 股", "請他確認"} {
@@ -202,7 +202,7 @@ func TestSpotQuantitiesPricesAndFeesSayWhatTheAssistantMustKnow(t *testing.T) {
 	}
 }
 
-func TestASpotPlanSaysWhichSideTheStopBelongsOn(t *testing.T) {
+func TestTools_ASpotPlanSaysWhichSideTheStopBelongsOn(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
 		toolName      string
@@ -217,7 +217,7 @@ func TestASpotPlanSaysWhichSideTheStopBelongsOn(t *testing.T) {
 	}
 }
 
-func TestASpotTradeFollowsOnlyASpotStrategy(t *testing.T) {
+func TestTools_ASpotTradeFollowsOnlyASpotStrategy(t *testing.T) {
 	request := buildTradeJournalRequest(t, "trading_record_spot_trade", map[string]json.RawMessage{
 		"symbol":            json.RawMessage(`"2330"`),
 		"firstBuyFill":      json.RawMessage(`{"price":"1050","quantity":"1000"}`),
@@ -227,7 +227,7 @@ func TestASpotTradeFollowsOnlyASpotStrategy(t *testing.T) {
 	assert.Contains(t, string(request.Body), `"tradingStrategyId":5`)
 }
 
-func TestASpotStrategyBoxSaysOnlyASpotStrategyFits(t *testing.T) {
+func TestTools_ASpotStrategyParameterSaysOnlyASpotStrategyFits(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, phrase := range []string{"須為使用者自己的、同一種行情", "不給即自行判斷"} {
 		assert.Contains(t, assistant.ParameterDescription(t, "trading_record_spot_trade", "tradingStrategyId"), phrase)
@@ -235,7 +235,7 @@ func TestASpotStrategyBoxSaysOnlyASpotStrategyFits(t *testing.T) {
 	assistant.AssertRefusalReaches(t, "trading_record_spot_trade", "只能指名 K 線（現貨）交易策略")
 }
 
-func TestSpotDefaultsAreLeftToTheTradingService(t *testing.T) {
+func TestTools_SpotDefaultsAreLeftToTheTradingService(t *testing.T) {
 	testCases := []struct {
 		name            string
 		toolName        string
@@ -274,7 +274,7 @@ func TestSpotDefaultsAreLeftToTheTradingService(t *testing.T) {
 	assert.Contains(t, newAssistant(t).ParameterDescription(t, "trading_get_spot_trade_statistics", "period"), "省略即最近 30 天")
 }
 
-func TestNoSpotAbilityLetsTheAssistantNameAnOwner(t *testing.T) {
+func TestTools_NoSpotToolLetsTheAssistantNameAnOwner(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range everySpotTradeJournalTool {
 		for _, parameter := range assistant.Tool(t, toolName).Parameters {
@@ -284,7 +284,7 @@ func TestNoSpotAbilityLetsTheAssistantNameAnOwner(t *testing.T) {
 	}
 }
 
-func TestOnlyTheSpotBacktestComparisonWaitsLikeABacktest(t *testing.T) {
+func TestTools_OnlyTheSpotBacktestComparisonWaitsLikeABacktest(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, toolName := range everySpotTradeJournalTool {
 		filledIn := assistant.EveryArgument()
@@ -301,7 +301,7 @@ func TestOnlyTheSpotBacktestComparisonWaitsLikeABacktest(t *testing.T) {
 	}
 }
 
-func TestAFeeTheUserGaveIsForwardedAsGiven(t *testing.T) {
+func TestTools_AFeeTheUserGaveIsForwardedAsGiven(t *testing.T) {
 	request := buildTradeJournalRequest(t, "trading_add_spot_trade_fill", map[string]json.RawMessage{
 		"id":       json.RawMessage(`"41"`),
 		"kind":     json.RawMessage(`"sell"`),

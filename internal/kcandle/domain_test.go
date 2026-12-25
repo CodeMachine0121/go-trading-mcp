@@ -23,7 +23,7 @@ func aKCandleSeriesWith(count int) string {
 	return `{"symbol":"BTCUSDT","interval":"1h","note":"<K線> & 合約","kCandles":[` + strings.Join(candles, ",") + `]}`
 }
 
-func TestKCandleSeriesKeepsLatestTwoHundredContiguousCandles(t *testing.T) {
+func TestKCandleSeriesResponseDomain_KeepsLatestTwoHundredContiguousCandles(t *testing.T) {
 	for _, totalCount := range []int{201, 320} {
 		t.Run(fmt.Sprintf("%d candles", totalCount), func(t *testing.T) {
 			raw := aKCandleSeriesWith(totalCount)
@@ -66,7 +66,7 @@ func TestKCandleSeriesKeepsLatestTwoHundredContiguousCandles(t *testing.T) {
 	}
 }
 
-func TestKCandleSeriesHandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *testing.T) {
+func TestKCandleSeriesResponseDomain_HandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *testing.T) {
 	testCases := []struct {
 		name    string
 		content string
@@ -88,7 +88,7 @@ func TestKCandleSeriesHandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *test
 	}
 }
 
-func TestKCandleSeriesIsCondensedOnlyWhenSucceeded(t *testing.T) {
+func TestKCandleSeriesResponseDomain_IsCondensedOnlyWhenSucceeded(t *testing.T) {
 	largePayload := aKCandleSeriesWith(250)
 	tool := apitool.APIToolVo{
 		Name: "series", Description: "序列",

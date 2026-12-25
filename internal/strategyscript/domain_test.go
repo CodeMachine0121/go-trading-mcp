@@ -10,7 +10,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-func TestStrategyScriptListOmitsNonEmptyScriptsAndAddsMetadata(t *testing.T) {
+func TestStrategyScriptListResponseDomain_OmitsNonEmptyScriptsAndAddsMetadata(t *testing.T) {
 	scriptSource := "package main\n// <均線> & 訊號\nfunc Calculate() {}"
 	raw := `{"mine":[` +
 		`{"id":1,"name":"<均線> & 訊號","usage":"calculation","script":` + mustJSONQuote(t, scriptSource) + `,"parameters":[{"name":"期數","defaultValue":20.5}]},` +
@@ -52,7 +52,7 @@ func TestStrategyScriptListOmitsNonEmptyScriptsAndAddsMetadata(t *testing.T) {
 	assert.Equal(t, len("package main"), mustInt(t, decoded.Adopted[1]["scriptByteLength"]))
 }
 
-func TestStrategyScriptListHandsBackUntouchedWhenNothingToOmitOrUnrecognized(t *testing.T) {
+func TestStrategyScriptListResponseDomain_HandsBackUntouchedWhenNothingToOmitOrUnrecognized(t *testing.T) {
 	testCases := []struct {
 		name    string
 		content string
@@ -92,7 +92,7 @@ func mustInt(t *testing.T, raw json.RawMessage) int {
 	return value
 }
 
-func TestStrategyScriptListIsCondensedOnlyWhenSucceeded(t *testing.T) {
+func TestStrategyScriptListResponseDomain_IsCondensedOnlyWhenSucceeded(t *testing.T) {
 	largePayload := `{"mine":[{"id":1,"script":"package main"}],"adopted":[]}`
 	tool := apitool.APIToolVo{
 		Name: "scripts", Description: "清單",

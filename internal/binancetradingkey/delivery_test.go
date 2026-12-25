@@ -20,7 +20,7 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 	})
 }
 
-func TestReadingTheBinanceTradingKeyStatusAsksTheStatusViewOnly(t *testing.T) {
+func TestTools_ReadingTheBinanceTradingKeyStatusAsksTheStatusViewOnly(t *testing.T) {
 	tool := newAssistant(t).Tool(t, "trading_get_binance_trading_key_status")
 
 	request, err := tool.RequestFrom(t, nil)
@@ -31,7 +31,7 @@ func TestReadingTheBinanceTradingKeyStatusAsksTheStatusViewOnly(t *testing.T) {
 	assert.Empty(t, tool.Parameters)
 }
 
-func TestReadingTheBinanceTradingKeyStatusSaysHowToReportEachAnswer(t *testing.T) {
+func TestTools_ReadingTheBinanceTradingKeyStatusSaysHowToReportEachAnswer(t *testing.T) {
 	description := newAssistant(t).Tool(t, "trading_get_binance_trading_key_status").Description
 
 	for _, phrase := range []string{

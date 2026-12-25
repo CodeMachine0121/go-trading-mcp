@@ -78,7 +78,7 @@ func assistantSessionOn(t *testing.T, connectorStandIn *httptest.Server) *mcp.Cl
 	return assistantSession
 }
 
-func TestTheAssembledConnectorOffersEveryAbilityOverTheWire(t *testing.T) {
+func TestConnector_TheAssembledConnectorOffersEveryToolOverTheWire(t *testing.T) {
 	assistantSession := assistantSessionOn(t, assembledConnector(t))
 
 	listed, err := assistantSession.ListTools(context.Background(), nil)
@@ -95,7 +95,7 @@ func TestTheAssembledConnectorOffersEveryAbilityOverTheWire(t *testing.T) {
 	assert.Contains(t, assistantSession.InitializeResult().Instructions, "絕不要向使用者要電子郵件或密碼")
 }
 
-func TestTheAssembledConnectorTurnsAwayACallWithoutAConnectorAuthorization(t *testing.T) {
+func TestConnector_TheAssembledConnectorTurnsAwayACallWithoutAConnectorAuthorization(t *testing.T) {
 	connectorStandIn := assembledConnector(t)
 
 	answer, err := http.Post(connectorStandIn.URL+"/mcp", "application/json", nil)
@@ -108,7 +108,7 @@ func TestTheAssembledConnectorTurnsAwayACallWithoutAConnectorAuthorization(t *te
 		answer.Header.Get("WWW-Authenticate"))
 }
 
-func TestTheAssembledConnectorServesTheSameMetadataAtBothAddresses(t *testing.T) {
+func TestConnector_TheAssembledConnectorServesTheSameMetadataAtBothAddresses(t *testing.T) {
 	connectorStandIn := assembledConnector(t)
 
 	for _, path := range []string{
@@ -128,7 +128,7 @@ func TestTheAssembledConnectorServesTheSameMetadataAtBothAddresses(t *testing.T)
 	}
 }
 
-func TestTheConnectorSaysItIsAliveWithoutAnAuthorizationOrTheTradingService(t *testing.T) {
+func TestConnector_TheConnectorSaysItIsAliveWithoutAnAuthorizationOrTheTradingService(t *testing.T) {
 	connectorStandIn := assembledConnector(t)
 
 	answer, err := http.Get(connectorStandIn.URL + "/health")
@@ -138,7 +138,7 @@ func TestTheConnectorSaysItIsAliveWithoutAnAuthorizationOrTheTradingService(t *t
 	assert.Equal(t, http.StatusOK, answer.StatusCode)
 }
 
-func TestTheAssembledConnectorAnswersACallThatCarriesNoSession(t *testing.T) {
+func TestConnector_TheAssembledConnectorAnswersACallThatCarriesNoSession(t *testing.T) {
 	connectorStandIn := assembledConnector(t)
 	callWithoutSession := func(body string) (int, http.Header, []byte) {
 		request, err := http.NewRequest(http.MethodPost, connectorStandIn.URL+"/mcp", strings.NewReader(body))
@@ -165,7 +165,7 @@ func TestTheAssembledConnectorAnswersACallThatCarriesNoSession(t *testing.T) {
 	assert.Contains(t, string(listedBody), "trading_get_backtest_run")
 }
 
-func TestTheHTTPServerGuardsAgainstSlowHeadersWithoutCuttingLongAnswersShort(t *testing.T) {
+func TestConnector_TheHTTPServerGuardsAgainstSlowHeadersWithoutCuttingLongAnswersShort(t *testing.T) {
 	httpServer := newConnector(serverSettings{
 		ServerBindAddress: "127.0.0.1",
 		ServerPort:        "8090",
@@ -181,7 +181,7 @@ func TestTheHTTPServerGuardsAgainstSlowHeadersWithoutCuttingLongAnswersShort(t *
 		"a write timeout would cut off SSE replies and the 210-300 second tools mid-answer")
 }
 
-func TestTheAssembledConnectorServesJSONAndGzipOverTheWireWithinBudget(t *testing.T) {
+func TestConnector_TheAssembledConnectorServesJSONAndGzipOverTheWireWithinBudget(t *testing.T) {
 	connectorStandIn := assembledConnector(t)
 	rawClient := &http.Client{Transport: &http.Transport{DisableCompression: true}}
 	toolsListRequestBody := `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`
