@@ -1,10 +1,12 @@
-package main
+package telegramdelivery
 
 import (
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-var telegramDeliveryApiTools = []apitool.ApiToolVo{
+var tools = []apitool.ApiToolVo{
 	{
 		Name:        "trading_get_telegram_delivery",
 		Description: "讀目前的電報通知設定。",
@@ -36,4 +38,14 @@ var telegramDeliveryApiTools = []apitool.ApiToolVo{
 			apitool.NewRequiredBodyParameterVo("message", apitool.ToolParameterKindString, "測試內容"),
 		},
 	},
+}
+
+// Deps is what the composition root hands over.
+type Deps struct {
+	ToolHandler *apitool.Handler
+}
+
+// Register offers the tools of the Telegram notifications on the server.
+func Register(server *mcp.Server, deps Deps) {
+	deps.ToolHandler.Register(server, tools...)
 }
