@@ -19,6 +19,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/kcandle"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/strategybot"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/strategyscript"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/symbolscreening"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/tradingstrategy"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/tradingsymbol"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/user"
@@ -131,6 +132,7 @@ func buildMcpServer(
 	tradingstrategy.Register(server, tradingstrategy.Deps{ToolHandler: toolHandler})
 	backtest.Register(server, backtest.Deps{ToolHandler: toolHandler})
 	strategybot.Register(server, strategybot.Deps{ToolHandler: toolHandler})
+	symbolscreening.Register(server, symbolscreening.Deps{ToolHandler: toolHandler})
 
 	return server
 }

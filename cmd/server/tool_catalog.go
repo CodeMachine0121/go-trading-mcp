@@ -36,6 +36,5 @@ func apiToolCatalog() []apitool.ApiToolVo {
 		binanceTradingKeyApiTools,
 		tradeJournalApiTools,
 		spotTradeJournalApiTools,
-		symbolScreeningApiTools,
 	)
 }
