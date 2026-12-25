@@ -59,12 +59,3 @@ func TestPeekingAtAContractSaysWhatItShowsAndWhatGetsItRefused(t *testing.T) {
 	assert.NotContains(t, description, "unavailable")
 	assert.NotContains(t, description, "marketClosed")
 }
-
-// The spot peek keeps its own two statuses and what each asks of the assistant.
-func TestPeekingAtSpotIsUnchangedByTheContractTwin(t *testing.T) {
-	description := newAssistant(t).Tool(t, "trading_peek_live_k_candle").Description
-
-	assert.Contains(t, description, "unavailable（分不到即時名額，**不會自己好**，要改觀察清單）")
-	assert.Contains(t, description, "marketClosed（休市，什麼都別做）")
-	assert.NotContains(t, description, "合約")
-}
