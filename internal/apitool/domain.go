@@ -3,8 +3,6 @@ package apitool
 import (
 	"errors"
 	"fmt"
-	"net/url"
-	"strings"
 	"time"
 )
 
@@ -68,45 +66,37 @@ func (apiToolDomain ApiToolDomain) Relayed(
 func (apiToolDomain ApiToolDomain) BuildRequest(
 	arguments ToolArgumentsDomain,
 ) (TradingServiceRequestVo, error) {
-	// Only the first missing one is named: they are filled in one at a time. A null or an empty text in the address counts
-	// as missing too, because it would name something else: DELETE /strategy-scripts/ instead of one script. Anywhere else,
-	// what an empty value means is for the trading service to say.
+	// Only the first missing one is named: they are filled in one at a time.
 	for _, parameter := range apiToolDomain.tool.Parameters {
-		isEmptyInPath := parameter.Location == ToolParameterInPath && arguments.PlainTextAt(parameter.Name) == ""
-		if parameter.IsRequired && (!arguments.Has(parameter.Name) || isEmptyInPath) {
+		if parameter.IsRequired && parameter.IsMissingIn(arguments) {
 			return TradingServiceRequestVo{}, fmt.Errorf("%w：%s", ErrRequiredArgumentMissing, parameter.Name)
 		}
 	}
 
-	path := apiToolDomain.tool.Path
-	query := map[string]string{}
-	bodyNames := make([]string, 0, len(apiToolDomain.tool.Parameters))
-
+	draft := requestDraft{path: apiToolDomain.tool.Path, query: map[string]string{}}
 	for _, parameter := range apiToolDomain.tool.Parameters {
 		if !arguments.Has(parameter.Name) {
 			continue
 		}
-
-		switch parameter.Location {
-		case ToolParameterInPath:
-			pathValue := arguments.PlainTextAt(parameter.Name)
-			if pathValue == "." || pathValue == ".." || strings.Contains(pathValue, "/") {
-				return TradingServiceRequestVo{}, fmt.Errorf("%w：%s", ErrPathValueNotAllowed, parameter.Name)
-			}
-			path = strings.ReplaceAll(path, "{"+parameter.Name+"}", url.PathEscape(pathValue))
-		case ToolParameterInQuery:
-			query[parameter.Name] = arguments.PlainTextAt(parameter.Name)
-		case ToolParameterInBody:
-			bodyNames = append(bodyNames, parameter.Name)
+		if placeError := parameter.PlaceValue(arguments.PlainTextAt(parameter.Name), &draft); placeError != nil {
+			return TradingServiceRequestVo{}, placeError
 		}
 	}
 
 	return TradingServiceRequestVo{
 		Verb:                apiToolDomain.tool.Verb,
-		Path:                path,
-		Query:               query,
-		Body:                arguments.EncodedSubset(bodyNames),
+		Path:                draft.path,
+		Query:               draft.query,
+		Body:                arguments.EncodedSubset(draft.bodyNames),
 		LiveUpdateWaitLimit: apiToolDomain.liveUpdateWaitLimit,
 		ResponseWaitLimit:   apiToolDomain.responseWaitLimit,
 	}, nil
+}
+
+// requestDraft is a request while the values are still being placed in it.
+type requestDraft struct {
+	path  string
+	query map[string]string
+	// bodyNames are the parameters that go into the body, which is encoded once all of them are known.
+	bodyNames []string
 }

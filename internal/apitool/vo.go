@@ -1,6 +1,11 @@
 package apitool
 
-import "time"
+import (
+	"fmt"
+	"net/url"
+	"strings"
+	"time"
+)
 
 // ToolParameterLocation says where one filled-in box travels once the ask leaves
 // this connector: into the address itself, onto the end of it, or inside it.
@@ -79,6 +84,31 @@ func NewOptionalBodyParameterVo(name string, kind ToolParameterKind, description
 	return ToolParameterVo{
 		Name: name, Kind: kind, Description: description, IsRequired: false, Location: ToolParameterInBody,
 	}
+}
+
+// IsMissingIn is whether the arguments leave this parameter open. A null or an empty text in the address counts as missing
+// too, because it would name something else: DELETE /strategy-scripts/ instead of one script. Anywhere else, what an empty
+// value means is for the trading service to say.
+func (p ToolParameterVo) IsMissingIn(arguments ToolArgumentsDomain) bool {
+	return !arguments.Has(p.Name) || p.Location == ToolParameterInPath && arguments.PlainTextAt(p.Name) == ""
+}
+
+// PlaceValue puts the value where this parameter was declared to go. It refuses one that would make the address name
+// something else.
+func (p ToolParameterVo) PlaceValue(value string, draft *requestDraft) error {
+	switch p.Location {
+	case ToolParameterInPath:
+		if value == "." || value == ".." || strings.Contains(value, "/") {
+			return fmt.Errorf("%w：%s", ErrPathValueNotAllowed, p.Name)
+		}
+		draft.path = strings.ReplaceAll(draft.path, "{"+p.Name+"}", url.PathEscape(value))
+	case ToolParameterInQuery:
+		draft.query[p.Name] = value
+	case ToolParameterInBody:
+		draft.bodyNames = append(draft.bodyNames, p.Name)
+	}
+
+	return nil
 }
 
 // WaitTier says how long a tool may keep its caller waiting. WaitLimitsVo turns it into a duration.
