@@ -80,7 +80,7 @@ func (t *TradingServiceProxy) Send(
 	request apitool.TradingServiceRequestVo,
 	accessToken string,
 ) (apitool.TradingServiceResponseVo, error) {
-	question := questionVo{
+	wireRequest := wireRequestVo{
 		method: methodsByVerb[request.Verb], path: request.Path, query: request.Query,
 		body: request.Body, contentType: "application/json", accepting: "application/json", accessToken: accessToken,
 	}
@@ -89,8 +89,8 @@ func (t *TradingServiceProxy) Send(
 		ctx, stopWatching := context.WithTimeout(ctx, request.LiveUpdateWaitLimit)
 		defer stopWatching()
 
-		question.accepting = "text/event-stream"
-		httpResponse, err := t.ask(ctx, question) //nolint:bodyclose // closed by FirstUpdate
+		wireRequest.accepting = "text/event-stream"
+		httpResponse, err := t.send(ctx, wireRequest) //nolint:bodyclose // closed by FirstUpdate
 		if err != nil {
 			return apitool.TradingServiceResponseVo{}, err
 		}
@@ -107,7 +107,7 @@ func (t *TradingServiceProxy) Send(
 	ctx, stopWaiting := context.WithTimeout(ctx, responseWaitLimit)
 	defer stopWaiting()
 
-	httpResponse, err := t.ask(ctx, question) //nolint:bodyclose // closed by Response
+	httpResponse, err := t.send(ctx, wireRequest) //nolint:bodyclose // closed by Response
 	if err != nil {
 		return apitool.TradingServiceResponseVo{}, err
 	}
@@ -122,7 +122,7 @@ func (t *TradingServiceProxy) Inspect(
 	ctx, stopWaiting := context.WithTimeout(ctx, t.requestTimeout)
 	defer stopWaiting()
 
-	httpResponse, err := t.ask(ctx, questionVo{ //nolint:bodyclose // closed by drainAndClose
+	httpResponse, err := t.send(ctx, wireRequestVo{ //nolint:bodyclose // closed by drainAndClose
 		method: http.MethodPost, path: "/oauth/introspection",
 		body:        []byte(url.Values{"token": {accessToken}}.Encode()),
 		contentType: "application/x-www-form-urlencoded", accepting: "application/json",
@@ -150,8 +150,8 @@ func (t *TradingServiceProxy) Inspect(
 	}
 }
 
-// questionVo is one request as it goes over the wire.
-type questionVo struct {
+// wireRequestVo is one request as it goes over the wire.
+type wireRequestVo struct {
 	method string
 	path   string
 	query  map[string]string
@@ -163,27 +163,27 @@ type questionVo struct {
 	accessToken string
 }
 
-// ask is the one place a request actually leaves this process. The caller closes the body of the answer.
-func (t *TradingServiceProxy) ask(ctx context.Context, question questionVo) (*http.Response, error) {
+// send is the one place a request actually leaves this process. The caller closes the body of the answer.
+func (t *TradingServiceProxy) send(ctx context.Context, wireRequest wireRequestVo) (*http.Response, error) {
 	query := url.Values{}
-	for name, value := range question.query {
+	for name, value := range wireRequest.query {
 		query.Set(name, value)
 	}
-	address := t.baseURL + question.path
+	address := t.baseURL + wireRequest.path
 	if len(query) > 0 {
 		address += "?" + query.Encode()
 	}
 
-	httpRequest, err := http.NewRequestWithContext(ctx, question.method, address, bytes.NewReader(question.body))
+	httpRequest, err := http.NewRequestWithContext(ctx, wireRequest.method, address, bytes.NewReader(wireRequest.body))
 	if err != nil {
 		return nil, fmt.Errorf("%w：%s", domainerror.ErrTradingServiceUnreachable, err.Error())
 	}
-	httpRequest.Header.Set("Accept", question.accepting)
-	if len(question.body) > 0 {
-		httpRequest.Header.Set("Content-Type", question.contentType)
+	httpRequest.Header.Set("Accept", wireRequest.accepting)
+	if len(wireRequest.body) > 0 {
+		httpRequest.Header.Set("Content-Type", wireRequest.contentType)
 	}
-	if question.accessToken != "" {
-		httpRequest.Header.Set("Authorization", "Bearer "+question.accessToken)
+	if wireRequest.accessToken != "" {
+		httpRequest.Header.Set("Authorization", "Bearer "+wireRequest.accessToken)
 	}
 
 	httpResponse, err := t.httpClient.Do(httpRequest)
