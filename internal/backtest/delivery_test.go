@@ -10,8 +10,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/mock/gomock"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool/apitooltest"
@@ -36,7 +36,7 @@ type connector struct {
 func newConnector(t *testing.T, apiTools ...apitool.APIToolVo) *connector {
 	t.Helper()
 
-	toolRequestProxy := apitool.NewMockToolRequestProxy(gomock.NewController(t))
+	toolRequestProxy := apitool.NewMockToolRequestProxy(t)
 
 	apiToolUseCase := apitool.NewAPIToolUseCase(toolRequestProxy, apitool.WaitLimitsVo{Backtest: 120 * time.Second})
 	for _, apiTool := range apiTools {
@@ -83,12 +83,12 @@ func aLongBacktestResult() string {
 func TestABacktestWaitsLongerAndReachesTheAssistantCondensed(t *testing.T) {
 	connector := newConnector(t, backtestStrategyScript())
 	connector.tradingService.EXPECT().
-		Send(gomock.Any(), gomock.Any(), "james-token").
-		DoAndReturn(func(_ context.Context, request apitool.TradingServiceRequestVo, _ string) (apitool.TradingServiceResponseVo, error) {
+		Send(mock.Anything, mock.Anything, "james-token").
+		RunAndReturn(func(_ context.Context, request apitool.TradingServiceRequestVo, _ string) (apitool.TradingServiceResponseVo, error) {
 			assert.Equal(t, 120*time.Second, request.ResponseWaitLimit)
 
 			return succeededWith(aLongBacktestResult()), nil
-		})
+		}).Once()
 
 	resultDto := connector.call("trading_backtest_strategy_script", jamesAccessToken)
 
@@ -100,8 +100,8 @@ func TestABacktestWaitsLongerAndReachesTheAssistantCondensed(t *testing.T) {
 func TestARefusedBacktestReachesTheAssistantInTheTradingServicesWords(t *testing.T) {
 	connector := newConnector(t, backtestStrategyScript())
 	connector.tradingService.EXPECT().
-		Send(gomock.Any(), gomock.Any(), "james-token").
-		Return(refusedWith(`{"message":"驗證起點必須落在期間之內","field":"validationStartTime"}`), nil)
+		Send(mock.Anything, mock.Anything, "james-token").
+		Return(refusedWith(`{"message":"驗證起點必須落在期間之內","field":"validationStartTime"}`), nil).Once()
 
 	resultDto := connector.call("trading_backtest_strategy_script", jamesAccessToken)
 
@@ -134,12 +134,12 @@ func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing
 		t.Run(spotBacktest.Name, func(t *testing.T) {
 			connector := newConnector(t, spotBacktest)
 			connector.tradingService.EXPECT().
-				Send(gomock.Any(), gomock.Any(), "james-token").
-				DoAndReturn(func(_ context.Context, request apitool.TradingServiceRequestVo, _ string) (apitool.TradingServiceResponseVo, error) {
+				Send(mock.Anything, mock.Anything, "james-token").
+				RunAndReturn(func(_ context.Context, request apitool.TradingServiceRequestVo, _ string) (apitool.TradingServiceResponseVo, error) {
 					assert.Contains(t, string(request.Body), `"slippagePercentage":"-1"`)
 
 					return refusedWith(refusal), nil
-				})
+				}).Once()
 
 			resultDto := connector.apiTools.Call(context.Background(), apitool.ToolCallDto{
 				ToolName: spotBacktest.Name,

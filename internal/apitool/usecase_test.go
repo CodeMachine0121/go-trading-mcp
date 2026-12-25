@@ -8,8 +8,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/mock/gomock"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
@@ -26,7 +26,7 @@ type connector struct {
 func newConnector(t *testing.T, apiTools ...APIToolVo) *connector {
 	t.Helper()
 
-	toolRequestProxy := NewMockToolRequestProxy(gomock.NewController(t))
+	toolRequestProxy := NewMockToolRequestProxy(t)
 
 	apiToolUseCase := NewAPIToolUseCase(toolRequestProxy, WaitLimitsVo{})
 	connector := &connector{
@@ -107,8 +107,8 @@ func TestEveryAbilityTravelsUnderTheConnectorAuthorizationTheCallerBrought(t *te
 		t.Run(testCase.name, func(t *testing.T) {
 			connector := newConnector(t, testCase.apiTool)
 			connector.tradingService.EXPECT().
-				Send(gomock.Any(), gomock.Any(), jamesAccessToken).
-				Return(succeededWith(`[{"id":1}]`), nil)
+				Send(mock.Anything, mock.Anything, jamesAccessToken).
+				Return(succeededWith(`[{"id":1}]`), nil).Once()
 
 			resultDto := connector.call(testCase.toolName, jamesAccessToken)
 
@@ -121,9 +121,8 @@ func TestEveryAbilityTravelsUnderTheConnectorAuthorizationTheCallerBrought(t *te
 func TestAConnectorAuthorizationTheTradingServiceDoesNotRecognizeAsksToReconnectWithoutRetrying(t *testing.T) {
 	connector := newConnector(t, listStrategyScripts())
 	connector.tradingService.EXPECT().
-		Send(gomock.Any(), gomock.Any(), jamesAccessToken).
-		Return(notRecognized(), nil).
-		Times(1)
+		Send(mock.Anything, mock.Anything, jamesAccessToken).
+		Return(notRecognized(), nil).Once()
 
 	resultDto := connector.call("trading_list_strategy_scripts", jamesAccessToken)
 
@@ -135,8 +134,8 @@ func TestAConnectorAuthorizationTheTradingServiceDoesNotRecognizeAsksToReconnect
 func TestARefusalComesBackInTheTradingServicesOwnWords(t *testing.T) {
 	connector := newConnector(t, listStrategyScripts())
 	connector.tradingService.EXPECT().
-		Send(gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(refusedWith("帳號尚未開通，請寄信至 admin@example.com"), nil)
+		Send(mock.Anything, mock.Anything, mock.Anything).
+		Return(refusedWith("帳號尚未開通，請寄信至 admin@example.com"), nil).Once()
 
 	resultDto := connector.call("trading_list_strategy_scripts", jamesAccessToken)
 
@@ -147,8 +146,8 @@ func TestARefusalComesBackInTheTradingServicesOwnWords(t *testing.T) {
 func TestNotReachingTheTradingServiceIsNotToldAsTheCallersMistake(t *testing.T) {
 	connector := newConnector(t, checkHealth())
 	connector.tradingService.EXPECT().
-		Send(gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(TradingServiceResponseVo{}, errors.New("dial tcp: connection refused"))
+		Send(mock.Anything, mock.Anything, mock.Anything).
+		Return(TradingServiceResponseVo{}, errors.New("dial tcp: connection refused")).Once()
 
 	resultDto := connector.call("trading_health", jamesAccessToken)
 

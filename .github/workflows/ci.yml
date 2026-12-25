@@ -61,7 +61,7 @@ jobs:
 
       - name: Mocks are fresh
         run: |
-          go generate ./...
+          make mock
           git diff --exit-code
 
       - name: Vulnerability check

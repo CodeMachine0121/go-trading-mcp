@@ -516,11 +516,11 @@ curl localhost:8090/health   # {"status":"Healthy"}
 | `make acceptance` | 編譯外掛、啟動它，從外部呼叫並比對助理看到的每一個位元組 |
 | `make lint` | `golangci-lint run`（v2.15.0，需自行安裝） |
 | `make singleuse` | 找出只被一處使用的 private function / method |
-| `make mock` | 重新產生 mock（`go generate ./...`） |
+| `make mock` | 重新產生 mock（mockery，設定在 `.mockery.yml`） |
 | `make vet` | 靜態檢查 |
 | `go run ./tools/backendanswers -backend ../go-trading -commit <commit> -check` | 交易服務的回答跟錄下的還一不一樣（需要 Docker） |
 
-`mockgen` 已用 `tool` 指示詞釘在 `go.mod`，不需要另外全域安裝。
+mockery 由 `go run` 以固定版本執行，不需要另外安裝，也不進 `go.mod`。
 
 commit 前請自行跑過 `go build ./... && go vet ./... && go test ./...`，交出去之前再跑 `make lint singleuse acceptance`。
 

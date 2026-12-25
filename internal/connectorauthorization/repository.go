@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-//go:generate go tool mockgen -source=repository.go -destination=repository_mock.go -package=connectorauthorization -mock_names=IConnectorAuthorizationProxy=MockConnectorAuthorizationProxy,IConnectorAuthorizationVerdictRepository=MockConnectorAuthorizationVerdictRepository
-
 // IConnectorAuthorizationProxy gets the verdict on an authorization from whoever grants them.
 type IConnectorAuthorizationProxy interface {
 	// Inspect returns the verdict. The error means none was obtained; a rejection comes back as inactive.

@@ -12,8 +12,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/mock/gomock"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
@@ -38,13 +38,13 @@ func NewAssistant(
 	t.Helper()
 
 	assistant := &Assistant{}
-	toolRequestProxy := apitool.NewMockToolRequestProxy(gomock.NewController(t))
-	toolRequestProxy.EXPECT().Send(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().DoAndReturn(
+	toolRequestProxy := apitool.NewMockToolRequestProxy(t)
+	toolRequestProxy.EXPECT().Send(mock.Anything, mock.Anything, mock.Anything).RunAndReturn(
 		func(_ context.Context, request apitool.TradingServiceRequestVo, _ string) (apitool.TradingServiceResponseVo, error) {
 			assistant.received = &request
 
 			return assistant.response, nil
-		})
+		}).Maybe()
 	server := mcp.NewServer(&mcp.Implementation{Name: "connector", Version: "test"}, nil)
 	register(server, apitool.NewHandler(apitool.NewAPIToolUseCase(toolRequestProxy, waitLimits)))
 
