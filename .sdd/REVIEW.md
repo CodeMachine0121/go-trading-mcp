@@ -16,7 +16,7 @@ false alarm.
 
 A hit on any of these is always `Important`, even if the code otherwise works.
 
-- **Dependency direction broken:** a `domain.go`, `*_domain.go`, `usecase.go` or `vo.go` file imports HTTP, ORM, an external SDK, `internal/infrastructure/` or `cmd`; or one feature imports another, other than the engine `internal/apitool`.
+- **Dependency direction broken:** a `domain.go`, `*_domain.go`, `usecase.go` or `vo.go` file imports HTTP, ORM, an external SDK, `internal/infrastructure/` or `cmd`; or a feature imports the Domain Model of another one.
 - **Domain boundary broken:** a business rule outside a Domain Model (`domain.go`, `*_domain.go`), such as in `delivery.go` or `internal/infrastructure/`, or a domain model handed to a `Handler` instead of a DTO.
 - **Floating-point money:** Prices, amounts, or stop-loss monetary fields computed or stored with `float32`/`float64` instead of an exact decimal type.
 - **Untyped polymorphic data:** `any` / `interface{}` used for data polymorphism outside generic type parameters or third-party SDK boundaries confined to `internal/infrastructure/`.
