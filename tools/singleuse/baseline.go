@@ -11,7 +11,6 @@ var baselineExceptions = []exceptionVo{
 	{function: "cmd/server.buildHttpHandler", reason: "wave 3c leaves registerFeatures as the only wiring"},
 	{function: "cmd/server.buildHttpServer", reason: "wave 3c leaves registerFeatures as the only wiring"},
 	{function: "cmd/server.buildMcpServer", reason: "wave 3c leaves registerFeatures as the only wiring"},
-	{function: "cmd/server.chartDrawingApiTools", reason: "wave 3a moves the market features"},
 	{function: "cmd/server.contractBacktestApiTools", reason: "wave 3b moves the strategy features"},
 	{function: "cmd/server.contractTradePlanParameters", reason: "wave 3c moves the journals and settings"},
 	{function: "cmd/server.loadApplicationConfig", reason: "wave 4 finishes the settings in server_settings.go"},
