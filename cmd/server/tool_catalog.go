@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"time"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
@@ -40,17 +41,15 @@ func bodyParameter(
 // They are shared by creating one and rewriting one, because they are the same eight
 // figures and the trading service applies the same rules to both. Written twice, one
 // copy would eventually be missing a figure that the other has.
-func kCandlePriceParameters() []apitool.ToolParameterVo {
-	return []apitool.ToolParameterVo{
-		bodyParameter("open", apitool.ToolParameterKindString, "開盤價", true),
-		bodyParameter("high", apitool.ToolParameterKindString, "最高價", true),
-		bodyParameter("low", apitool.ToolParameterKindString, "最低價", true),
-		bodyParameter("close", apitool.ToolParameterKindString, "收盤價", true),
-		bodyParameter("volume", apitool.ToolParameterKindString, "成交量", true),
-		bodyParameter("quoteVolume", apitool.ToolParameterKindString, "成交額（台股請省略）", false),
-		bodyParameter("takerBuyBaseVolume", apitool.ToolParameterKindString, "主動買入量（台股請省略）", false),
-		bodyParameter("takerBuyQuoteVolume", apitool.ToolParameterKindString, "主動買入額（台股請省略）", false),
-	}
+var kCandlePriceParameters = []apitool.ToolParameterVo{
+	apitool.NewRequiredBodyParameterVo("open", apitool.ToolParameterKindString, "開盤價"),
+	apitool.NewRequiredBodyParameterVo("high", apitool.ToolParameterKindString, "最高價"),
+	apitool.NewRequiredBodyParameterVo("low", apitool.ToolParameterKindString, "最低價"),
+	apitool.NewRequiredBodyParameterVo("close", apitool.ToolParameterKindString, "收盤價"),
+	apitool.NewRequiredBodyParameterVo("volume", apitool.ToolParameterKindString, "成交量"),
+	apitool.NewOptionalBodyParameterVo("quoteVolume", apitool.ToolParameterKindString, "成交額（台股請省略）"),
+	apitool.NewOptionalBodyParameterVo("takerBuyBaseVolume", apitool.ToolParameterKindString, "主動買入量（台股請省略）"),
+	apitool.NewOptionalBodyParameterVo("takerBuyQuoteVolume", apitool.ToolParameterKindString, "主動買入額（台股請省略）"),
 }
 
 // condensedKCandleSeries is the one rule for a long series, of spot and contract candles alike.
@@ -151,53 +150,57 @@ func apiToolCatalog(
 	liveUpdateWaitLimit time.Duration,
 	longRequestWaitLimit time.Duration,
 	replayWaitLimit time.Duration,
-) []apitool.ApiToolDomain {
-	catalog := []apitool.ApiToolDomain{}
-	catalog = append(catalog, systemApiTools()...)
-	catalog = append(catalog, accountApiTools()...)
-	catalog = append(catalog, kCandleApiTools(liveUpdateWaitLimit, longRequestWaitLimit)...)
-	catalog = append(catalog, tradingSymbolApiTools(longRequestWaitLimit)...)
-	catalog = append(catalog, contractApiTools(liveUpdateWaitLimit, longRequestWaitLimit)...)
-	catalog = append(catalog, indicatorApiTools(longRequestWaitLimit)...)
-	catalog = append(catalog, strategyScriptApiTools()...)
-	catalog = append(catalog, tradingStrategyApiTools()...)
-	catalog = append(catalog, backtestApiTools()...)
-	catalog = append(catalog, contractBacktestApiTools()...)
-	catalog = append(catalog, backtestRunApiTools(replayWaitLimit)...)
-	catalog = append(catalog, strategyBotApiTools(longRequestWaitLimit)...)
-	catalog = append(catalog, telegramDeliveryApiTools()...)
-	catalog = append(catalog, binanceTradingKeyApiTools()...)
-	catalog = append(catalog, tradeJournalApiTools(replayWaitLimit)...)
-	catalog = append(catalog, spotTradeJournalApiTools(replayWaitLimit)...)
-	catalog = append(catalog, symbolScreeningApiTools(replayWaitLimit)...)
-	catalog = append(catalog, chartDrawingApiTools()...)
+) (declared []apitool.ApiToolVo, built []apitool.ApiToolDomain) {
+	declared = slices.Concat(
+		systemApiTools,
+		accountApiTools,
+		kCandleApiTools,
+		tradingSymbolApiTools,
+		indicatorApiTools,
+	)
+	built = slices.Concat(
+		contractApiTools(liveUpdateWaitLimit, longRequestWaitLimit),
+		strategyScriptApiTools(),
+		tradingStrategyApiTools(),
+		backtestApiTools(),
+		contractBacktestApiTools(),
+		backtestRunApiTools(replayWaitLimit),
+		strategyBotApiTools(longRequestWaitLimit),
+		telegramDeliveryApiTools(),
+		binanceTradingKeyApiTools(),
+		tradeJournalApiTools(replayWaitLimit),
+		spotTradeJournalApiTools(replayWaitLimit),
+		symbolScreeningApiTools(replayWaitLimit),
+		chartDrawingApiTools(),
+	)
 
-	return catalog
+	return declared, built
 }
 
-func systemApiTools() []apitool.ApiToolDomain {
-	return []apitool.ApiToolDomain{
-		apitool.NewApiToolDomain(
-			"trading_health",
-			"確認交易服務活著。它只檢查行程還在，不檢查任何業務功能。",
-			apitool.RequestVerbRead, "/health",
-		),
-	}
+var systemApiTools = []apitool.ApiToolVo{
+	{
+		Name:        "trading_health",
+		Description: "確認交易服務活著。它只檢查行程還在，不檢查任何業務功能。",
+		Verb:        apitool.RequestVerbRead,
+		Path:        "/health",
+	},
 }
 
-func accountApiTools() []apitool.ApiToolDomain {
-	return []apitool.ApiToolDomain{
-		apitool.NewApiToolDomain(
-			"trading_get_current_user",
-			"查目前帳號的識別碼、電子郵件與是否為管理員（isAdmin）。",
-			apitool.RequestVerbRead, "/users/me",
-		),
-		apitool.NewApiToolDomain(
-			"trading_change_password",
-			"更換密碼。**改完會收回全部登入，包含這個外掛的授權**，需到 /mcp 選單重新連線；改前先告知使用者。",
-			apitool.RequestVerbSubmit, "/users/me/password",
-			bodyParameter("currentPassword", apitool.ToolParameterKindString, "目前密碼", true),
-			bodyParameter("newPassword", apitool.ToolParameterKindString, "新密碼", true),
-		),
-	}
+var accountApiTools = []apitool.ApiToolVo{
+	{
+		Name:        "trading_get_current_user",
+		Description: "查目前帳號的識別碼、電子郵件與是否為管理員（isAdmin）。",
+		Verb:        apitool.RequestVerbRead,
+		Path:        "/users/me",
+	},
+	{
+		Name:        "trading_change_password",
+		Description: "更換密碼。**改完會收回全部登入，包含這個外掛的授權**，需到 /mcp 選單重新連線；改前先告知使用者。",
+		Verb:        apitool.RequestVerbSubmit,
+		Path:        "/users/me/password",
+		Parameters: []apitool.ToolParameterVo{
+			apitool.NewRequiredBodyParameterVo("currentPassword", apitool.ToolParameterKindString, "目前密碼"),
+			apitool.NewRequiredBodyParameterVo("newPassword", apitool.ToolParameterKindString, "新密碼"),
+		},
+	},
 }

@@ -102,10 +102,12 @@ func buildMcpServer(
 		Backtest:   applicationConfig.TradingServiceReplayTimeout,
 		LiveUpdate: applicationConfig.LiveUpdateWaitLimit,
 	}))
-	toolHandler.RegisterBuilt(server, apiToolCatalog(
+	declaredTools, builtTools := apiToolCatalog(
 		applicationConfig.LiveUpdateWaitLimit,
 		applicationConfig.TradingServiceLongRequestTimeout,
-		applicationConfig.TradingServiceReplayTimeout)...)
+		applicationConfig.TradingServiceReplayTimeout)
+	toolHandler.Register(server, declaredTools...)
+	toolHandler.RegisterBuilt(server, builtTools...)
 
 	return server
 }
