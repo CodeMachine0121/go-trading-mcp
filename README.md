@@ -243,7 +243,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
 - **只有計算用的能當交易策略的信號來源、標的篩選設定的腳本、直接回測指名的腳本**；單純算一次指標兩種都可以。
   交易策略的兩件寫入、兩件直接回測腳本、篩選設定的兩件寫入都說這件事。
 - **建立**策略腳本多一格選填的 `usage`（不給即不送，交易服務當作計算用）；**改寫不宣告 `usage`**——交易服務改寫時收到用途即拒，
-  所以這一格刻意不放進建立與改寫共用的那份清單（`strategyScriptUsageParameter`）。
+  所以這一格刻意不放進建立與改寫共用的那份清單。
 - 新能力 **`trading_switch_strategy_script_usage`**（`PUT /strategy-scripts/{id}/usage`，內文只有必填的 `usage`）：
   自己的腳本與市集副本都能切；切成圖表用時有交易策略或篩選設定在用即被拒（`strategyScriptUsageInUse`，說出是哪幾份），原話轉交。
 - 列出、查看、瀏覽市集、加入副本都說明 `usage`；升級前的腳本一律是計算用，使用者說「圖表上找不到我的指標」時助理可以幫他切。
@@ -331,7 +331,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
 
 交易服務把使用者送出的回測改成**先記下一筆回測輪次、立刻回覆**，重演在背後走，成績單留在輪次上。四件重演能力的輸入一字不改，
 回覆變成輪次（`id`、`status`）；說明要助理**把輪次編號說給使用者**、拿 `id` 去看、`queued` 時不要重送。
-另外三件（`cmd/server/tool_catalog_strategy.go` 的 `backtestRunApiTools`）：
+另外三件（`internal/backtest/delivery.go`）：
 
 - **`trading_get_backtest_run`**（`GET /backtest-runs/{id}`）：狀態（`queued`／`running`／`succeeded`／`failed`／`cancelled`）、進度、完成時的成績單、失敗時的原因。
   可帶 `waitSeconds`（最多 60）順便等：輪次提前結束就提前回。**它等比較久**（`TRADING_SERVICE_REPLAY_TIMEOUT_SECONDS`），
@@ -410,7 +410,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
 ## 合約交易日誌
 
 使用者收到機器人信號後**自己到交易所手動下單**，再請助理記下這一筆。外掛接成 **19 件能力**
-（`cmd/server/tool_catalog_trade_journal.go`）：記一筆（開倉）、加倉／減倉／平倉與修正、刪除紀錄、改計畫、加附註、寫檢討、貼型態標籤、
+（`internal/tradejournal/`）：記一筆（開倉）、加倉／減倉／平倉與修正、刪除紀錄、改計畫、加附註、寫檢討、貼型態標籤、
 列出／查看／刪除交易、看統計、看實盤 vs 回測、看／改手續費率（只用於合約）、列出／新增／改名／刪除標籤（兩本日誌共用）。
 
 - 所有規則與數字都在交易服務：外掛不驗證、不重算、不帶預設值。**時間省略即交易服務以現在記下**，列出交易省略筆數即最近 20 筆、省略期間即不限期間，統計省略期間即最近 30 天。
@@ -422,7 +422,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
 
 ## 現貨交易日誌
 
-加密貨幣現貨與台股的另一本日誌，與合約那本各自一組 **13 件能力**（`cmd/server/tool_catalog_spot_trade_journal.go`）：
+加密貨幣現貨與台股的另一本日誌，與合約那本各自一組 **13 件能力**（`internal/tradejournal/`）：
 記一筆（買進）、加買進／賣出與修正、刪除紀錄、改計畫、加附註、寫檢討、貼型態標籤、列出／查看／刪除、看統計、看實盤 vs 回測。
 
 - **現貨只有先買後賣、沒有做空與槓桿**：使用者說了就說明，不送出。
@@ -433,7 +433,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
 
 ## 標的篩選（只有管理員）
 
-交易服務只開放給管理員的「標的篩選」，外掛轉達成 **9 件能力**（`cmd/server/tool_catalog_symbol_screening.go`）：
+交易服務只開放給管理員的「標的篩選」，外掛轉達成 **9 件能力**（`internal/symbolscreening/`）：
 列出／查看／建立／修改／刪除篩選設定、送出篩選、列出／查看／取消篩選。
 
 - **管理員由營運者在系統外開通**，外掛與交易服務都沒有開通的方法；`trading_get_current_user` 的回覆會帶 `isAdmin`。
@@ -443,7 +443,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
 
 ## 在 K 線圖上畫線（只能動助手畫的）
 
-交易服務替每位使用者在每個市場（現貨／合約）、每個交易標的保存一份**繪圖板**，外掛轉達成 **3 件能力**（`cmd/server/tool_catalog_chart_drawing.go`）：
+交易服務替每位使用者在每個市場（現貨／合約）、每個交易標的保存一份**繪圖板**，外掛轉達成 **3 件能力**（`internal/chartdrawing/`）：
 
 | 能力 | 做什麼 |
 | :--- | :--- |
@@ -451,16 +451,17 @@ curl localhost:8090/health   # {"status":"Healthy"}
 | `trading_add_chart_drawings` | 新增一批**助手繪圖**（1–20 個）：說出刻度（1m／5m／15m／1h／4h／1d），每個錨點的時間必須正好是那個刻度上一根已存在 K 線的起始時間，價格給 `price` 或 `snapTo`（開高低收）二選一 |
 | `trading_remove_chart_drawings` | 移除**助手畫的**：`ids`（逗號分隔）只移除指名的，不給即移除助手畫的全部 |
 
-- **整份存回（`PUT`）刻意不在清單裡**：那只有使用者在網頁上能做，外掛的授權去做也會被拒。這就是外掛**動不到使用者手畫繪圖**的原因——指名到手畫的會被整次拒絕，也沒有任何能力能移動或改色。`TestNoAbilityCanRewriteAWholeChartDrawingBoard` 守著這條界線。
+- **整份存回（`PUT`）刻意不在清單裡**：那只有使用者在網頁上能做，外掛的授權去做也會被拒。這就是外掛**動不到使用者手畫繪圖**的原因——指名到手畫的會被整次拒絕，也沒有任何能力能移動或改色。`TestToolCatalog_NoToolCanRewriteAWholeChartDrawingBoard` 守著這條界線。
 - 說明引導助理**先用 K 線能力找真正的起始時間與高低點、優先用吸附**，不要編價位；被拒時照拒絕說的第幾個繪圖第幾個錨點改一改再送。
 - 一份最多 200 個、一次最多 20 個，規則全由交易服務決定，外掛不檢查。
 - **奇異筆（`kind` 是 `brush`）只有使用者能畫**：讀繪圖板時照常讀得到，`anchors` 是沿筆跡的一連串點（2–200 個），`openTime` 不一定是 K 線起始時間；新增助手繪圖不收 `brush`，送了由交易服務整批拒絕（外掛不自己擋）。
 - 使用者要**回到網頁的看盤工作區（或重新聚焦那一頁）**才看得到新畫的線。
-- 能力名稱不帶 `assistant`：`TestNoAbilityLetsOneAssistantSpendAnothersBudget` 以名稱守住「不代理行情對話助手」，「只動助手畫的」由路由與說明保證。
+- 能力名稱不帶 `assistant`：`TestToolCatalog_NoToolLetsOneAssistantSpendAnothersBudget` 以名稱守住「不代理行情對話助手」，「只動助手畫的」由路由與說明保證。
 
 ## 新增一件能力
 
-交易服務多了一個端點時，**只要在 `cmd/server/tool_catalog*.go` 的清單補一筆**：
+交易服務多了一個端點時，**只要在它的 feature 的 `delivery.go` 補一筆**
+（例：回測是 `internal/backtest/delivery.go`；名稱在整個外掛裡只能出現一次）：
 
 ```go
 {
@@ -478,7 +479,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
 等比較久的加 `WaitTier`，回答要精簡的加 `Condense`，要附怎麼讀的加 `ReadingHint`。
 
 **不必新增 handler、不必改 use case、不必改 proxy。**
-六十幾件事共用同一段流程，差異全部收在這份清單裡。
+114 件能力共用同一段流程，差異全部收在這些宣告裡。
 
 `cmd/server/tool_catalog_test.go` 有一份**手寫的**「交易服務有什麼」清單守著這件事：
 那邊多一個端點，測試就會紅，直到這邊也補上為止。
@@ -489,7 +490,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
 
 1. 交易服務拒絕時會自己說，或回覆裡看得出來？**不寫**（除非踩到的代價很大或會誤導）。
 2. 是「怎麼讀結果」？寫進那份回覆的 `readingHint`。
-3. 三件以上能力都需要？寫進系統說明（`dependencies.go` 的 `Instructions`）。
+3. 三件以上能力都需要？寫進系統說明（`cmd/server/instructions.go`）。
 4. 其餘寫在收下這個請求的那一件能力上，**只寫一次**；參數說明以一句為限。
 
 真的動到錢、金鑰、刪除使用者紀錄的警告，一律留在看得到的地方。
@@ -531,26 +532,25 @@ Dockerfile               多階段建置：靜態編譯 → alpine，非 root
 docker-compose.yml       預設交易服務在宿主機上
 
 cmd/server/
-├── main.go              進入點與有序關機
-├── config.go            環境變數
-├── dependencies.go      組裝根：手動 DI、掛上 HTTP
-└── tool_catalog*.go     ★ 能力清單——唯一列出六十幾件事的地方
+├── main.go                 進入點與有序關機
+├── server_settings.go      環境變數
+├── dependencies.go         組裝根：手動 DI、掛上 HTTP，一個 feature 一行
+└── instructions.go         系統說明（三件以上能力共用的規則）
 
 internal/
-├── controller/          MCP 請求/回應轉換（一次呼叫是誰打來的、答案怎麼呈現）
-├── application/         用例編排
-├── domain/              核心，不認識 HTTP、不認識 MCP
-│   ├── models/
-│   │   ├── domains/     行為所在地：一件能力怎麼變成一個請求、一份外掛授權算不算數
-│   │   ├── dto/         對 application 的回傳形狀
-│   │   └── vo/          不可變值
-│   ├── service/         代辦一件事、確認外掛授權
-│   └── interface/       對外介面（mocks/ 放產生的 mock）
+├── apitool/                引擎：宣告一件能力、組出請求、轉交回答
+├── connectorauthorization/ 確認外掛授權、授權說明的端點
+├── <feature>/              ★ 一個業務領域一個資料夾：宣告的能力（delivery.go）、精簡回答的規則（domain.go）、測試
+├── domainerror/            多個 feature 都要認得的錯誤
+├── utilities/              純技術性的工具：不解碼數字的 JSON、gzip
 └── infrastructure/
-    ├── tradingservice/  ★ 唯一知道 HTTP 存在的地方（含即時跟盤那條線）
-    ├── persistence/     外掛授權確認結果的短暫記憶（只記指紋）
-    └── clock/           系統時鐘
+    ├── tradingservice/     ★ 唯一呼叫交易服務的地方（含即時跟盤那條線）
+    └── memory/             外掛授權確認結果的短暫記憶（只記指紋）
+
+test/acceptance/            驗收測試：從外部呼叫編譯好的外掛
+tools/                      singleuse（CI 檢查）、backendanswers（錄下交易服務的回答）
 ```
 
-依賴方向一律指向 `domain/`。規範見 [`.claude/rules/`](.claude/rules/)，入口是 [`CLAUDE.md`](CLAUDE.md)。
+依賴方向一律指向業務核心：`infrastructure/` 認得 feature，feature 不認得它。每個資料夾是什麼見
+[架構規範](.claude/rules/architecture/go-package-by-feature.md#目錄結構)。規範見 [`.claude/rules/`](.claude/rules/)，入口是 [`CLAUDE.md`](CLAUDE.md)。
 需求與設計見 [`.sdd/`](.sdd/)。
