@@ -239,8 +239,8 @@ and 45 are as they were.
 
 | Was | Is | In |
 |---|---|---|
-| `EveryParameterBoxNamesTheFourKindsTheSameWay` | `ToolCatalog_EveryParameterParameterNamesTheFourKindsTheSameWay` | the same file |
-| `OnlyARunsParameterBoxTalksAboutThisTimesValues` | `ToolCatalog_OnlyARunsParameterParameterTalksAboutThisTimesValues` | the same file |
+| `EveryParameterBoxNamesTheFourKindsTheSameWay` | `ToolCatalog_TheFourParameterKindsAreNamedTheSameWayEverywhere` | the same file |
+| `OnlyARunsParameterBoxTalksAboutThisTimesValues` | `ToolCatalog_OnlyARunTakesParameterValues` | the same file |
 | `TheContractScriptNoteNamesTheFootprint` | `Tools_TheContractScriptNoteNamesTheFootprint` | `internal/strategyscript/contract_script_delivery_test.go` |
 | `TheOrderFlowReachIsExplainedWhereverItCanRefuse` | `ToolCatalog_TheOrderFlowReachIsExplainedWhereverItCanRefuse` | the same file |
 | `AnOrderFlowPriceStepIsForwardedUntouched` | `Tools_AnOrderFlowPriceStepIsForwardedUntouched` | `internal/strategyscript/contract_script_delivery_test.go` |

@@ -8,7 +8,7 @@ import (
 )
 
 // Each kind is pinned next to what it is, so swapping two definitions fails rather than passes.
-func TestToolCatalog_EveryParameterParameterNamesTheFourKindsTheSameWay(t *testing.T) {
+func TestToolCatalog_TheFourParameterKindsAreNamedTheSameWayEverywhere(t *testing.T) {
 	assistant := newAssistant(t)
 	instructions := serverInstructions(t)
 	for _, phrase := range []string{
@@ -34,7 +34,7 @@ func TestToolCatalog_EveryParameterParameterNamesTheFourKindsTheSameWay(t *testi
 }
 
 // Only a run takes this time's values, so only a run has a parameter for them.
-func TestToolCatalog_OnlyARunsParameterParameterTalksAboutThisTimesValues(t *testing.T) {
+func TestToolCatalog_OnlyARunTakesParameterValues(t *testing.T) {
 	assistant := newAssistant(t)
 	for toolName, takesValues := range map[string]bool{
 		"trading_create_strategy_script": false, "trading_update_strategy_script": false,
