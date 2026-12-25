@@ -1,21 +1,19 @@
-package connectorauthorization_test
+package connectorauthorization
 
 import (
-	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/stretchr/testify/assert"
+	mock "github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/memory"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
 const (
@@ -24,24 +22,21 @@ const (
 	authorizationServerURL = "https://trading-api.example.com"
 )
 
-func guardedConnector(t *testing.T, introspectionAnswers http.HandlerFunc) (*httptest.Server, *string) {
+// guardedConnector remembers no verdict. The trading service expects no call until a test says so.
+func guardedConnector(t *testing.T) (*httptest.Server, *string, *MockConnectorAuthorizationProxy) {
 	t.Helper()
 
-	tradingServiceStandIn := httptest.NewServer(introspectionAnswers)
-	t.Cleanup(tradingServiceStandIn.Close)
-
-	connectorAuthorizationHandler := connectorauthorization.NewHandler(
-		connectorauthorization.NewConnectorAuthorizationUseCase(
-			tradingservice.NewTradingServiceProxy(tradingServiceStandIn.URL, 5*time.Second),
-			memory.NewConnectorAuthorizationVerdictRepository(),
-			time.Now,
-			protectedResourceURL,
-		),
+	tradingService := NewMockConnectorAuthorizationProxy(t)
+	rememberedVerdicts := NewMockConnectorAuthorizationVerdictRepository(t)
+	rememberedVerdicts.EXPECT().Find(mock.Anything, mock.Anything).Return(ConnectorAuthorizationDomain{}, false).Maybe()
+	rememberedVerdicts.EXPECT().Save(mock.Anything, mock.Anything, mock.Anything).Return().Maybe()
+	connectorAuthorizationHandler := NewHandler(
+		NewConnectorAuthorizationUseCase(tradingService, rememberedVerdicts, time.Now, protectedResourceURL),
 		protectedResourceURL, resourceMetadataURL, authorizationServerURL)
 
 	reachedUserID := ""
 	router := http.NewServeMux()
-	connectorauthorization.Register(router, connectorauthorization.Deps{
+	Register(router, Deps{
 		Handler:       connectorAuthorizationHandler,
 		MetadataPaths: []string{"/.well-known/oauth-protected-resource"},
 	})
@@ -54,24 +49,7 @@ func guardedConnector(t *testing.T, introspectionAnswers http.HandlerFunc) (*htt
 	connectorStandIn := httptest.NewServer(router)
 	t.Cleanup(connectorStandIn.Close)
 
-	return connectorStandIn, &reachedUserID
-}
-
-func judging(body string) http.HandlerFunc {
-	return func(writer http.ResponseWriter, _ *http.Request) {
-		_, _ = writer.Write([]byte(body))
-	}
-}
-
-func liveJudgementFor(audience string) string {
-	return `{"active":true,"sub":"42","aud":"` + audience + `","exp":` +
-		jsonNumber(time.Now().Add(15*time.Minute).Unix()) + `}`
-}
-
-func jsonNumber(value int64) string {
-	encoded, _ := json.Marshal(value)
-
-	return string(encoded)
+	return connectorStandIn, &reachedUserID, tradingService
 }
 
 func callConnector(t *testing.T, connectorURL string, authorization string) (int, http.Header, string) {
@@ -92,20 +70,28 @@ func callConnector(t *testing.T, connectorURL string, authorization string) (int
 }
 
 func TestACallWithoutAValidConnectorAuthorizationIsTurnedAwayAndPointedAtTheMetadata(t *testing.T) {
+	inAQuarterOfAnHour := time.Now().Add(15 * time.Minute)
 	testCases := []struct {
 		name          string
 		authorization string
-		judgement     string
+		// inspections are the verdicts the trading service is asked for, by token.
+		inspections map[string]ConnectorAuthorizationInspectionVo
 	}{
-		{"沒有帶授權", "", liveJudgementFor(protectedResourceURL)},
-		{"不是 Bearer", "Basic amFtZXM6c2VjcmV0", liveJudgementFor(protectedResourceURL)},
-		{"交易服務判定失效", "Bearer stale", `{"active":false}`},
-		{"發給別的服務", "Bearer elsewhere", liveJudgementFor("https://elsewhere.example.com/mcp")},
+		{name: "沒有帶授權", authorization: ""},
+		{name: "不是 Bearer", authorization: "Basic amFtZXM6c2VjcmV0"},
+		{name: "交易服務判定失效", authorization: "Bearer stale",
+			inspections: map[string]ConnectorAuthorizationInspectionVo{"stale": {IsActive: false}}},
+		{name: "發給別的服務", authorization: "Bearer elsewhere",
+			inspections: map[string]ConnectorAuthorizationInspectionVo{
+				"elsewhere": judgedLive("https://elsewhere.example.com/mcp", inAQuarterOfAnHour)}},
 	}
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			connectorStandIn, reachedUserID := guardedConnector(t, judging(testCase.judgement))
+			connectorStandIn, reachedUserID, tradingService := guardedConnector(t)
+			for accessToken, inspection := range testCase.inspections {
+				tradingService.EXPECT().Inspect(mock.Anything, accessToken).Return(inspection, nil).Once()
+			}
 
 			status, header, _ := callConnector(t, connectorStandIn.URL, testCase.authorization)
 
@@ -128,7 +114,10 @@ func TestAValidConnectorAuthorizationReachesTheConnectorAsItsUser(t *testing.T) 
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			connectorStandIn, reachedUserID := guardedConnector(t, judging(liveJudgementFor(testCase.audience)))
+			connectorStandIn, reachedUserID, tradingService := guardedConnector(t)
+			tradingService.EXPECT().
+				Inspect(mock.Anything, "live").
+				Return(judgedLive(testCase.audience, time.Now().Add(15*time.Minute)), nil).Once()
 
 			status, _, _ := callConnector(t, connectorStandIn.URL, "Bearer live")
 
@@ -139,38 +128,34 @@ func TestAValidConnectorAuthorizationReachesTheConnectorAsItsUser(t *testing.T) 
 }
 
 func TestATradingServiceThatCannotBeReachedIsNotAnsweredAsARejectedAuthorization(t *testing.T) {
+	const tradingServiceHost = "trading-service.internal:8080"
 	testCases := []struct {
-		name      string
-		answering func(writer http.ResponseWriter)
+		name            string
+		inspectionError error
 	}{
-		{"交易服務回 503", func(writer http.ResponseWriter) { writer.WriteHeader(http.StatusServiceUnavailable) }},
-		{"交易服務中途斷線", func(writer http.ResponseWriter) {
-			connection, _, _ := writer.(http.Hijacker).Hijack()
-			_ = connection.Close()
-		}},
+		{"交易服務回 503", fmt.Errorf("%w：%s 回了 503", domainerror.ErrTradingServiceUnreachable, tradingServiceHost)},
+		{"交易服務中途斷線", fmt.Errorf("Post http://%s/oauth/introspection: EOF", tradingServiceHost)},
 	}
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			tradingServiceHost := atomic.Value{}
-			connectorStandIn, _ := guardedConnector(t, func(writer http.ResponseWriter, request *http.Request) {
-				tradingServiceHost.Store(request.Host)
-				testCase.answering(writer)
-			})
+			connectorStandIn, _, tradingService := guardedConnector(t)
+			tradingService.EXPECT().
+				Inspect(mock.Anything, "live").
+				Return(ConnectorAuthorizationInspectionVo{}, testCase.inspectionError).Once()
 
 			status, header, body := callConnector(t, connectorStandIn.URL, "Bearer live")
 
 			assert.NotEqual(t, http.StatusUnauthorized, status)
 			assert.Empty(t, header.Get("WWW-Authenticate"))
 			assert.Contains(t, body, "連不到交易服務")
-			require.NotEmpty(t, tradingServiceHost.Load())
-			assert.NotContains(t, body, tradingServiceHost.Load().(string))
+			assert.NotContains(t, body, tradingServiceHost)
 		})
 	}
 }
 
 func TestTheMetadataSaysWhichResourceThisIsAndWhereToGetAnAuthorization(t *testing.T) {
-	connectorStandIn, _ := guardedConnector(t, judging(`{"active":false}`))
+	connectorStandIn, _, _ := guardedConnector(t)
 
 	response, err := http.Get(connectorStandIn.URL + "/.well-known/oauth-protected-resource")
 	require.NoError(t, err)
@@ -185,37 +170,19 @@ func TestTheMetadataSaysWhichResourceThisIsAndWhereToGetAnAuthorization(t *testi
 }
 
 func TestATimedOutIntrospectionIsNotAnsweredAsARejectedAuthorizationOrUnreachable(t *testing.T) {
-	tradingServiceHost := atomic.Value{}
-	tradingServiceStandIn := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		tradingServiceHost.Store(request.Host)
-		time.Sleep(250 * time.Millisecond)
-		_, _ = writer.Write([]byte(liveJudgementFor(protectedResourceURL)))
-	}))
-	t.Cleanup(tradingServiceStandIn.Close)
-
-	connectorAuthorizationHandler := connectorauthorization.NewHandler(
-		connectorauthorization.NewConnectorAuthorizationUseCase(
-			tradingservice.NewTradingServiceProxy(tradingServiceStandIn.URL, 80*time.Millisecond),
-			memory.NewConnectorAuthorizationVerdictRepository(),
-			time.Now,
-			protectedResourceURL,
-		),
-		protectedResourceURL, resourceMetadataURL, authorizationServerURL)
-
-	router := http.NewServeMux()
-	router.Handle("/mcp", connectorAuthorizationHandler.Guard(http.HandlerFunc(
-		func(writer http.ResponseWriter, _ *http.Request) {
-			writer.WriteHeader(http.StatusOK)
-		})))
-	connectorStandIn := httptest.NewServer(router)
-	t.Cleanup(connectorStandIn.Close)
+	const tradingServiceHost = "trading-service.internal:8080"
+	connectorStandIn, reachedUserID, tradingService := guardedConnector(t)
+	tradingService.EXPECT().
+		Inspect(mock.Anything, "slow").
+		Return(ConnectorAuthorizationInspectionVo{},
+			fmt.Errorf("%w：%s", domainerror.ErrTradingServiceTimedOut, tradingServiceHost)).Once()
 
 	status, header, body := callConnector(t, connectorStandIn.URL, "Bearer slow")
 
 	assert.NotEqual(t, http.StatusUnauthorized, status)
+	assert.Empty(t, *reachedUserID)
 	assert.Empty(t, header.Get("WWW-Authenticate"))
 	assert.Contains(t, body, "等待交易服務回覆逾時")
 	assert.NotContains(t, body, "連不到交易服務")
-	require.NotEmpty(t, tradingServiceHost.Load())
-	assert.NotContains(t, body, tradingServiceHost.Load().(string))
+	assert.NotContains(t, body, tradingServiceHost)
 }

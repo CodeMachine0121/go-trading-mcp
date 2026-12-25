@@ -379,6 +379,12 @@ func TestNotGettingAJudgementIsBeingUnableToReachTheTradingService(t *testing.T)
 		answer func(http.ResponseWriter)
 	}{
 		{"被限流", func(writer http.ResponseWriter) { writer.WriteHeader(http.StatusTooManyRequests) }},
+		{"交易服務回 503", func(writer http.ResponseWriter) { writer.WriteHeader(http.StatusServiceUnavailable) }},
+		{"交易服務中途斷線", func(writer http.ResponseWriter) {
+			if connection, _, err := writer.(http.Hijacker).Hijack(); err == nil {
+				_ = connection.Close()
+			}
+		}},
 		{"看不懂的回覆", func(writer http.ResponseWriter) { _, _ = writer.Write([]byte(`not json`)) }},
 	}
 

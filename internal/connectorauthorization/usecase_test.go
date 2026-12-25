@@ -1,4 +1,4 @@
-package connectorauthorization_test
+package connectorauthorization
 
 import (
 	"context"
@@ -10,9 +10,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/memory"
 )
 
 const jamesAccessToken = "james-token"
@@ -20,27 +18,44 @@ const jamesAccessToken = "james-token"
 var firstCallAt = time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
 
 type gatekeeper struct {
-	connectorAuthorization *connectorauthorization.ConnectorAuthorizationUseCase
-	tradingService         *connectorauthorization.MockConnectorAuthorizationProxy
+	connectorAuthorization *ConnectorAuthorizationUseCase
+	tradingService         *MockConnectorAuthorizationProxy
+	rememberedVerdicts     *MockConnectorAuthorizationVerdictRepository
 	now                    *time.Time
 }
 
 func newGatekeeper(t *testing.T) *gatekeeper {
 	t.Helper()
 
-	connectorAuthorizationProxy := connectorauthorization.NewMockConnectorAuthorizationProxy(t)
+	connectorAuthorizationProxy := NewMockConnectorAuthorizationProxy(t)
+	connectorAuthorizationVerdictRepository := NewMockConnectorAuthorizationVerdictRepository(t)
 	now := firstCallAt
 
 	return &gatekeeper{
-		connectorAuthorization: connectorauthorization.NewConnectorAuthorizationUseCase(
+		connectorAuthorization: NewConnectorAuthorizationUseCase(
 			connectorAuthorizationProxy,
-			memory.NewConnectorAuthorizationVerdictRepository(),
+			connectorAuthorizationVerdictRepository,
 			func() time.Time { return now },
 			protectedResourceURL,
 		),
-		tradingService: connectorAuthorizationProxy,
-		now:            &now,
+		tradingService:     connectorAuthorizationProxy,
+		rememberedVerdicts: connectorAuthorizationVerdictRepository,
+		now:                &now,
 	}
+}
+
+// remembersNoVerdict lets the memory be asked as often as it is; it never knows the authorization.
+func (g *gatekeeper) remembersNoVerdict() {
+	g.rememberedVerdicts.EXPECT().
+		Find(jamesAccessToken, mock.Anything).
+		Return(ConnectorAuthorizationDomain{}, false)
+}
+
+// expectsToRemember fails the test unless the verdict is remembered exactly once, as of this moment.
+func (g *gatekeeper) expectsToRemember(inspection ConnectorAuthorizationInspectionVo, now time.Time) {
+	g.rememberedVerdicts.EXPECT().
+		Save(jamesAccessToken, NewConnectorAuthorizationDomain(inspection), now).
+		Once()
 }
 
 func (g *gatekeeper) verify() error {
@@ -54,28 +69,30 @@ func (g *gatekeeper) later(elapsed time.Duration) {
 	*g.now = firstCallAt.Add(elapsed)
 }
 
-func judgedLive(audience string, expiresAt time.Time) connectorauthorization.ConnectorAuthorizationInspectionVo {
-	return connectorauthorization.ConnectorAuthorizationInspectionVo{
+func judgedLive(audience string, expiresAt time.Time) ConnectorAuthorizationInspectionVo {
+	return ConnectorAuthorizationInspectionVo{
 		IsActive: true, Subject: "42", Audience: audience, ExpiresAt: expiresAt}
 }
 
 func TestAConnectorAuthorizationIsLetInOnlyWhenTheTradingServiceSaysItCountsHere(t *testing.T) {
 	testCases := []struct {
 		name          string
-		inspection    connectorauthorization.ConnectorAuthorizationInspectionVo
+		inspection    ConnectorAuthorizationInspectionVo
 		expectedError error
 	}{
 		{"有效且發給這個外掛", judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), nil},
 		{"只差結尾斜線", judgedLive(protectedResourceURL+"/", firstCallAt.Add(15*time.Minute)), nil},
 		{"發給別的服務", judgedLive("https://elsewhere.example.com/mcp", firstCallAt.Add(15*time.Minute)),
-			connectorauthorization.ErrConnectorAuthorizationRejected},
-		{"交易服務判定失效", connectorauthorization.ConnectorAuthorizationInspectionVo{IsActive: false},
-			connectorauthorization.ErrConnectorAuthorizationRejected},
+			ErrConnectorAuthorizationRejected},
+		{"交易服務判定失效", ConnectorAuthorizationInspectionVo{IsActive: false},
+			ErrConnectorAuthorizationRejected},
 	}
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			gatekeeper := newGatekeeper(t)
+			gatekeeper.remembersNoVerdict()
+			gatekeeper.expectsToRemember(testCase.inspection, firstCallAt)
 			gatekeeper.tradingService.EXPECT().
 				Inspect(mock.Anything, jamesAccessToken).
 				Return(testCase.inspection, nil).Once()
@@ -93,6 +110,8 @@ func TestAConnectorAuthorizationIsLetInOnlyWhenTheTradingServiceSaysItCountsHere
 
 func TestALetInAuthorizationSaysWhoseItIs(t *testing.T) {
 	gatekeeper := newGatekeeper(t)
+	gatekeeper.remembersNoVerdict()
+	gatekeeper.expectsToRemember(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), firstCallAt)
 	gatekeeper.tradingService.EXPECT().
 		Inspect(mock.Anything, jamesAccessToken).
 		Return(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), nil).Once()
@@ -107,39 +126,37 @@ func TestALetInAuthorizationSaysWhoseItIs(t *testing.T) {
 
 func TestATradingServiceThatCannotBeReachedIsNotToldAsARejectedAuthorization(t *testing.T) {
 	gatekeeper := newGatekeeper(t)
+	gatekeeper.remembersNoVerdict()
 	gatekeeper.tradingService.EXPECT().
 		Inspect(mock.Anything, jamesAccessToken).
-		Return(connectorauthorization.ConnectorAuthorizationInspectionVo{}, domainerror.ErrTradingServiceUnreachable).Once()
+		Return(ConnectorAuthorizationInspectionVo{}, domainerror.ErrTradingServiceUnreachable).Once()
 
 	err := gatekeeper.verify()
 
 	assert.ErrorIs(t, err, domainerror.ErrTradingServiceUnreachable)
-	assert.NotErrorIs(t, err, connectorauthorization.ErrConnectorAuthorizationRejected)
+	assert.NotErrorIs(t, err, ErrConnectorAuthorizationRejected)
 }
 
-func TestTheSameAuthorizationIsAskedAboutAgainOnlyOnceItsJudgementRunsOut(t *testing.T) {
-	testCases := []struct {
-		name               string
-		expiresAt          time.Time
-		secondCallAfter    time.Duration
-		expectedAskedTimes int
+func TestConnectorAuthorizationUseCase_UsesARememberedVerdictWithoutAsking(t *testing.T) {
+	tests := []struct {
+		name          string
+		remembered    ConnectorAuthorizationInspectionVo
+		expectedError error
 	}{
-		{"三十秒後再來", firstCallAt.Add(15 * time.Minute), 30 * time.Second, 1},
-		{"滿一分鐘再來", firstCallAt.Add(15 * time.Minute), time.Minute, 2},
-		{"二十秒後到期、二十五秒後再來", firstCallAt.Add(20 * time.Second), 25 * time.Second, 2},
+		{name: "Success: an authorization that counts here", remembered: judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute))},
+		{name: "Failure: an authorization that is not active", remembered: ConnectorAuthorizationInspectionVo{},
+			expectedError: ErrConnectorAuthorizationRejected},
 	}
 
-	for _, testCase := range testCases {
-		t.Run(testCase.name, func(t *testing.T) {
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// The trading service expects no call.
 			gatekeeper := newGatekeeper(t)
-			gatekeeper.tradingService.EXPECT().
-				Inspect(mock.Anything, jamesAccessToken).
-				Return(judgedLive(protectedResourceURL, testCase.expiresAt), nil).
-				Times(testCase.expectedAskedTimes)
+			gatekeeper.rememberedVerdicts.EXPECT().
+				Find(jamesAccessToken, firstCallAt).
+				Return(NewConnectorAuthorizationDomain(tt.remembered), true).Once()
 
-			require.NoError(t, gatekeeper.verify())
-			gatekeeper.later(testCase.secondCallAfter)
-			_ = gatekeeper.verify()
+			assert.ErrorIs(t, gatekeeper.verify(), tt.expectedError)
 		})
 	}
 }
@@ -156,10 +173,13 @@ func TestNotBeingAbleToAskIsNeverRemembered(t *testing.T) {
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			gatekeeper := newGatekeeper(t)
+			gatekeeper.remembersNoVerdict()
+			// Only the answer that came the second time.
+			gatekeeper.expectsToRemember(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), firstCallAt.Add(time.Second))
 			mock.InOrder(
 				gatekeeper.tradingService.EXPECT().
 					Inspect(mock.Anything, jamesAccessToken).
-					Return(connectorauthorization.ConnectorAuthorizationInspectionVo{}, testCase.transientError).Once(),
+					Return(ConnectorAuthorizationInspectionVo{}, testCase.transientError).Once(),
 				gatekeeper.tradingService.EXPECT().
 					Inspect(mock.Anything, jamesAccessToken).
 					Return(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), nil).Once(),
@@ -176,12 +196,14 @@ func TestConcurrentCacheMissesCoalesceIntoASingleIntrospection(t *testing.T) {
 	const callers = 16
 
 	gatekeeper := newGatekeeper(t)
+	gatekeeper.remembersNoVerdict()
+	gatekeeper.expectsToRemember(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), firstCallAt)
 	inspectionStarted := make(chan struct{})
 	releaseInspection := make(chan struct{})
 
 	gatekeeper.tradingService.EXPECT().
 		Inspect(mock.Anything, jamesAccessToken).
-		RunAndReturn(func(_ context.Context, _ string) (connectorauthorization.ConnectorAuthorizationInspectionVo, error) {
+		RunAndReturn(func(_ context.Context, _ string) (ConnectorAuthorizationInspectionVo, error) {
 			close(inspectionStarted)
 			<-releaseInspection
 			return judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), nil
@@ -215,16 +237,18 @@ func TestConcurrentCacheMissesCoalesceIntoASingleIntrospection(t *testing.T) {
 
 func TestOneCanceledCallerDoesNotAbortSiblingCallersSharingIntrospection(t *testing.T) {
 	gatekeeper := newGatekeeper(t)
+	gatekeeper.remembersNoVerdict()
+	gatekeeper.expectsToRemember(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), firstCallAt)
 	inspectionStarted := make(chan struct{})
 	releaseInspection := make(chan struct{})
 
 	gatekeeper.tradingService.EXPECT().
 		Inspect(mock.Anything, jamesAccessToken).
-		RunAndReturn(func(ctx context.Context, _ string) (connectorauthorization.ConnectorAuthorizationInspectionVo, error) {
+		RunAndReturn(func(ctx context.Context, _ string) (ConnectorAuthorizationInspectionVo, error) {
 			close(inspectionStarted)
 			<-releaseInspection
 			if ctx.Err() != nil {
-				return connectorauthorization.ConnectorAuthorizationInspectionVo{}, ctx.Err()
+				return ConnectorAuthorizationInspectionVo{}, ctx.Err()
 			}
 			return judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), nil
 		}).Once()

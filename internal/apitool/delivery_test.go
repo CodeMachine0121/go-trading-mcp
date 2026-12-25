@@ -1,4 +1,4 @@
-package apitool_test
+package apitool
 
 import (
 	"bytes"
@@ -13,50 +13,41 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
 )
 
 const callerAuthorization = "Bearer connector-authorization"
 
-func connectedAssistant(
-	t *testing.T,
-	tradingServiceAnswers http.HandlerFunc,
-	callerHeaders map[string]string,
-) *mcp.ClientSession {
+// connectedAssistant is an assistant connected over HTTP with these headers, and the trading service its calls reach.
+func connectedAssistant(t *testing.T, callerHeaders map[string]string) (*mcp.ClientSession, *MockToolRequestProxy) {
 	t.Helper()
 
-	tradingServiceStandIn := httptest.NewServer(tradingServiceAnswers)
-	t.Cleanup(tradingServiceStandIn.Close)
-
-	tradingServiceProxy := tradingservice.NewTradingServiceProxy(
-		tradingServiceStandIn.URL, 5*time.Second)
+	tradingService := NewMockToolRequestProxy(t)
 	server := mcp.NewServer(&mcp.Implementation{Name: "go-trading-mcp", Version: "test"}, nil)
-	apitool.NewHandler(apitool.NewAPIToolUseCase(tradingServiceProxy, apitool.WaitLimitsVo{LiveUpdate: time.Second})).Register(server,
-		apitool.APIToolVo{
+	NewHandler(NewAPIToolUseCase(tradingService, WaitLimitsVo{LiveUpdate: time.Second})).Register(server,
+		APIToolVo{
 			Name: "trading_health", Description: "確認交易服務活著",
-			Verb: apitool.RequestVerbRead, Path: "/health",
+			Verb: RequestVerbRead, Path: "/health",
 		},
-		apitool.APIToolVo{
+		APIToolVo{
 			Name: "trading_list_strategy_scripts", Description: "列出你的策略腳本",
-			Verb: apitool.RequestVerbRead, Path: "/strategy-scripts",
+			Verb: RequestVerbRead, Path: "/strategy-scripts",
 		},
-		apitool.APIToolVo{
+		APIToolVo{
 			Name: "trading_peek_live_k_candle", Description: "看一眼即時更新。unavailable 表示分不到名額，**不會自己好**，要改觀察清單",
-			Verb: apitool.RequestVerbRead, Path: "/k-candles/live",
-			Parameters: []apitool.ToolParameterVo{
-				apitool.NewRequiredQueryParameterVo("symbol", apitool.ToolParameterKindString, "交易標的"),
+			Verb: RequestVerbRead, Path: "/k-candles/live",
+			Parameters: []ToolParameterVo{
+				NewRequiredQueryParameterVo("symbol", ToolParameterKindString, "交易標的"),
 			},
-			WaitTier: apitool.WaitTierLiveUpdate,
+			WaitTier: WaitTierLiveUpdate,
 		},
-		apitool.APIToolVo{
+		APIToolVo{
 			Name: "trading_get_k_candle", Description: "讀一根 K 線",
-			Verb: apitool.RequestVerbRead, Path: "/k-candles/{symbol}/{openTime}",
-			Parameters: []apitool.ToolParameterVo{
-				apitool.NewPathParameterVo("symbol", "交易標的"),
-				apitool.NewPathParameterVo("openTime", "起始時間"),
+			Verb: RequestVerbRead, Path: "/k-candles/{symbol}/{openTime}",
+			Parameters: []ToolParameterVo{
+				NewPathParameterVo("symbol", "交易標的"),
+				NewPathParameterVo("openTime", "起始時間"),
 			},
 		},
 	)
@@ -76,14 +67,13 @@ func connectedAssistant(
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = assistantSession.Close() })
 
-	return assistantSession
+	return assistantSession, tradingService
 }
 
-func authorizedAssistant(t *testing.T, tradingServiceAnswers http.HandlerFunc) *mcp.ClientSession {
+func authorizedAssistant(t *testing.T) (*mcp.ClientSession, *MockToolRequestProxy) {
 	t.Helper()
 
-	return connectedAssistant(t, tradingServiceAnswers,
-		map[string]string{"Authorization": callerAuthorization})
+	return connectedAssistant(t, map[string]string{"Authorization": callerAuthorization})
 }
 
 type headerAdding struct {
@@ -98,13 +88,6 @@ func (h headerAdding) RoundTrip(request *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(request)
 }
 
-func alwaysAnswering(statusCode int, body string) http.HandlerFunc {
-	return func(writer http.ResponseWriter, _ *http.Request) {
-		writer.WriteHeader(statusCode)
-		_, _ = writer.Write([]byte(body))
-	}
-}
-
 func textOf(t *testing.T, result *mcp.CallToolResult) string {
 	t.Helper()
 
@@ -116,7 +99,7 @@ func textOf(t *testing.T, result *mcp.CallToolResult) string {
 }
 
 func TestTheAssistantIsShownEveryAbilityWithItsFormAndNoSignInNote(t *testing.T) {
-	assistantSession := authorizedAssistant(t, alwaysAnswering(http.StatusOK, `{}`))
+	assistantSession, _ := authorizedAssistant(t)
 
 	listed, err := assistantSession.ListTools(context.Background(), nil)
 
@@ -153,28 +136,26 @@ func TestEveryAbilityForwardsTheCallersConnectorAuthorization(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			forwardedAuthorization := ""
-			assistantSession := authorizedAssistant(t, func(writer http.ResponseWriter, request *http.Request) {
-				forwardedAuthorization = request.Header.Get("Authorization")
-				_, _ = writer.Write([]byte(`[{"id":9}]`))
-			})
+			assistantSession, tradingService := authorizedAssistant(t)
+			tradingService.EXPECT().
+				Send(mock.Anything, mock.Anything, "connector-authorization").
+				Return(succeededWith(`[{"id":9}]`), nil).Once()
 
 			result, err := assistantSession.CallTool(context.Background(),
 				&mcp.CallToolParams{Name: testCase.toolName, Arguments: testCase.arguments})
 
 			require.NoError(t, err)
 			assert.False(t, result.IsError)
-			assert.Equal(t, callerAuthorization, forwardedAuthorization)
+			assert.Equal(t, `[{"id":9}]`, textOf(t, result))
 		})
 	}
 }
 
 func TestAnAuthorizationTheTradingServiceDoesNotRecognizeAsksToReconnectFromClaudeCode(t *testing.T) {
-	askedTimes := 0
-	assistantSession := authorizedAssistant(t, func(writer http.ResponseWriter, _ *http.Request) {
-		askedTimes++
-		writer.WriteHeader(http.StatusUnauthorized)
-	})
+	assistantSession, tradingService := authorizedAssistant(t)
+	tradingService.EXPECT().
+		Send(mock.Anything, mock.Anything, "connector-authorization").
+		Return(notRecognized(), nil).Once()
 
 	result, err := assistantSession.CallTool(context.Background(),
 		&mcp.CallToolParams{Name: "trading_list_strategy_scripts"})
@@ -183,26 +164,29 @@ func TestAnAuthorizationTheTradingServiceDoesNotRecognizeAsksToReconnectFromClau
 	assert.True(t, result.IsError)
 	assert.Contains(t, textOf(t, result), "/mcp")
 	assert.Contains(t, textOf(t, result), "重新連線")
-	assert.Equal(t, 1, askedTimes)
 }
 
 func TestAnAuthorizationThatIsNotABearerProofIsNotForwarded(t *testing.T) {
-	forwardedAuthorization := "untouched"
-	assistantSession := connectedAssistant(t, func(writer http.ResponseWriter, request *http.Request) {
-		forwardedAuthorization = request.Header.Get("Authorization")
-		_, _ = writer.Write([]byte(`[]`))
-	}, map[string]string{"Authorization": "Basic amFtZXM6c2VjcmV0"})
+	assistantSession, tradingService := connectedAssistant(t,
+		map[string]string{"Authorization": "Basic amFtZXM6c2VjcmV0"})
+	tradingService.EXPECT().
+		Send(mock.Anything, mock.Anything, "").
+		Return(succeededWith(`[]`), nil).Once()
 
-	_, err := assistantSession.CallTool(context.Background(),
+	result, err := assistantSession.CallTool(context.Background(),
 		&mcp.CallToolParams{Name: "trading_list_strategy_scripts"})
 
 	require.NoError(t, err)
-	assert.Empty(t, forwardedAuthorization)
+	assert.False(t, result.IsError)
 }
 
 func TestAnAccountNobodyHasLetInYetIsRefusedInTheTradingServicesOwnWords(t *testing.T) {
-	assistantSession := authorizedAssistant(t, alwaysAnswering(http.StatusForbidden,
-		`{"message":"帳號尚未開通，請寄信申請開通","activationInstruction":{"requestMailbox":"gatekeeper@example.com"}}`))
+	assistantSession, tradingService := authorizedAssistant(t)
+	tradingService.EXPECT().
+		Send(mock.Anything, mock.Anything, "connector-authorization").
+		Return(refusedWith(
+			`{"message":"帳號尚未開通，請寄信申請開通","activationInstruction":{"requestMailbox":"gatekeeper@example.com"}}`), nil).
+		Once()
 
 	result, err := assistantSession.CallTool(context.Background(),
 		&mcp.CallToolParams{Name: "trading_list_strategy_scripts"})
@@ -220,7 +204,10 @@ func TestEveryAttemptLeavesATraceThatNamesNoSecret(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&recorded, nil)))
 	t.Cleanup(func() { slog.SetDefault(previousLogger) })
 
-	assistantSession := authorizedAssistant(t, alwaysAnswering(http.StatusOK, `{"email":"james@example.com"}`))
+	assistantSession, tradingService := authorizedAssistant(t)
+	tradingService.EXPECT().
+		Send(mock.Anything, mock.Anything, "connector-authorization").
+		Return(succeededWith(`{"email":"james@example.com"}`), nil).Once()
 
 	_, _ = assistantSession.CallTool(context.Background(),
 		&mcp.CallToolParams{Name: "trading_health"})
@@ -234,11 +221,8 @@ func TestEveryAttemptLeavesATraceThatNamesNoSecret(t *testing.T) {
 }
 
 func TestAHalfFilledFormIsAnsweredWithoutTroublingTheTradingService(t *testing.T) {
-	askedAnyway := false
-	assistantSession := connectedAssistant(t, func(writer http.ResponseWriter, _ *http.Request) {
-		askedAnyway = true
-		writer.WriteHeader(http.StatusOK)
-	}, nil)
+	// The trading service expects no call.
+	assistantSession, _ := connectedAssistant(t, nil)
 
 	result, err := assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
 		Name:      "trading_get_k_candle",
@@ -248,11 +232,10 @@ func TestAHalfFilledFormIsAnsweredWithoutTroublingTheTradingService(t *testing.T
 	require.NoError(t, err)
 	assert.True(t, result.IsError)
 	assert.Contains(t, textOf(t, result), "openTime")
-	assert.False(t, askedAnyway, "少了必填欄位就不必去打擾交易服務")
 }
 
 func TestAnAbilityThisConnectorDoesNotHaveIsNotOfferedAtAll(t *testing.T) {
-	assistantSession := authorizedAssistant(t, alwaysAnswering(http.StatusOK, `{}`))
+	assistantSession, _ := authorizedAssistant(t)
 
 	_, err := assistantSession.CallTool(context.Background(),
 		&mcp.CallToolParams{Name: "trading_place_an_order"})
@@ -263,7 +246,7 @@ func TestAnAbilityThisConnectorDoesNotHaveIsNotOfferedAtAll(t *testing.T) {
 }
 
 func TestBoxesThatAreNotEvenASetOfBoxesAreAnsweredRatherThanCrashed(t *testing.T) {
-	assistantSession := authorizedAssistant(t, alwaysAnswering(http.StatusOK, `{}`))
+	assistantSession, _ := authorizedAssistant(t)
 
 	result, err := assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
 		Name:      "trading_health",
@@ -281,8 +264,10 @@ func TestATraceSaysWhichKindOfFailureItWas(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&recorded, nil)))
 	t.Cleanup(func() { slog.SetDefault(previousLogger) })
 
-	assistantSession := connectedAssistant(t,
-		alwaysAnswering(http.StatusNotFound, `{"message":"這根 K 線不存在"}`), nil)
+	assistantSession, tradingService := connectedAssistant(t, nil)
+	tradingService.EXPECT().
+		Send(mock.Anything, mock.Anything, "").
+		Return(refusedWith(`{"message":"這根 K 線不存在"}`), nil).Once()
 
 	_, _ = assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
 		Name:      "trading_get_k_candle",
@@ -297,11 +282,15 @@ func TestATraceSaysWhichKindOfFailureItWas(t *testing.T) {
 }
 
 func TestAnAbilityWithNoLiveSlotSaysSoAndSaysItWillNotFixItself(t *testing.T) {
-	assistantSession := connectedAssistant(t, func(writer http.ResponseWriter, _ *http.Request) {
-		writer.Header().Set("Content-Type", "text/event-stream")
-		_, _ = writer.Write([]byte(
-			"data: {\"symbol\":\"2330\",\"status\":\"unavailable\"}\n\n"))
-	}, nil)
+	assistantSession, tradingService := connectedAssistant(t, nil)
+	tradingService.EXPECT().
+		Send(mock.Anything, TradingServiceRequestVo{
+			Verb:                RequestVerbRead,
+			Path:                "/k-candles/live",
+			Query:               map[string]string{"symbol": "2330"},
+			LiveUpdateWaitLimit: time.Second,
+		}, "").
+		Return(succeededWith(`{"symbol":"2330","status":"unavailable"}`), nil).Once()
 
 	result, err := assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
 		Name:      "trading_peek_live_k_candle",
@@ -323,8 +312,10 @@ func TestAnAbilityWithNoLiveSlotSaysSoAndSaysItWillNotFixItself(t *testing.T) {
 }
 
 func TestARefusalReachesTheAssistantInTheTradingServicesOwnWordsAndIsMarkedAsOne(t *testing.T) {
-	assistantSession := connectedAssistant(t,
-		alwaysAnswering(http.StatusNotFound, `{"message":"這根 K 線不存在"}`), nil)
+	assistantSession, tradingService := connectedAssistant(t, nil)
+	tradingService.EXPECT().
+		Send(mock.Anything, mock.Anything, "").
+		Return(refusedWith(`{"message":"這根 K 線不存在"}`), nil).Once()
 
 	result, err := assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
 		Name: "trading_get_k_candle",
