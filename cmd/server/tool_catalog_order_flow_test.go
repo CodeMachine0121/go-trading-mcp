@@ -20,32 +20,32 @@ func TestEveryParameterBoxNamesTheFourKindsTheSameWay(t *testing.T) {
 		assert.Contains(t, instructions, phrase)
 	}
 
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_create_strategy_script", "trading_update_strategy_script",
 		"trading_calculate_indicator", "trading_calculate_contract_indicator",
 		"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script",
 	} {
-		box, hasBox := assistant.Tool(t, abilityName).Parameter("parameters")
-		require.True(t, hasBox, abilityName)
+		parameter, hasParameter := assistant.Tool(t, toolName).Parameter("parameters")
+		require.True(t, hasParameter, toolName)
 
-		assert.Contains(t, box.Description, "旋鈕（見系統說明）", abilityName)
-		assert.NotContains(t, box.Description, "只有兩種", abilityName)
+		assert.Contains(t, parameter.Description, "旋鈕（見系統說明）", toolName)
+		assert.NotContains(t, parameter.Description, "只有兩種", toolName)
 	}
 }
 
 // Only a run takes this time's values, so only a run has a parameter for them.
 func TestOnlyARunsParameterBoxTalksAboutThisTimesValues(t *testing.T) {
 	assistant := newAssistant(t)
-	for abilityName, takesValues := range map[string]bool{
+	for toolName, takesValues := range map[string]bool{
 		"trading_create_strategy_script": false, "trading_update_strategy_script": false,
 		"trading_calculate_indicator": true, "trading_calculate_contract_indicator": true,
 		"trading_backtest_strategy_script": true, "trading_backtest_contract_strategy_script": true,
 	} {
-		_, hasValuesBox := assistant.Tool(t, abilityName).Parameter("parameterValues")
-		assert.Equal(t, takesValues, hasValuesBox, abilityName)
-		box, hasBox := assistant.Tool(t, abilityName).Parameter("parameters")
-		require.True(t, hasBox, abilityName)
-		assert.NotContains(t, box.Description, "parameterValues", abilityName)
+		_, hasValuesParameter := assistant.Tool(t, toolName).Parameter("parameterValues")
+		assert.Equal(t, takesValues, hasValuesParameter, toolName)
+		parameter, hasParameter := assistant.Tool(t, toolName).Parameter("parameters")
+		require.True(t, hasParameter, toolName)
+		assert.NotContains(t, parameter.Description, "parameterValues", toolName)
 	}
 	assert.Contains(t, serverInstructions(t), `parameterValues：[{"name":…,"value":…}]`)
 }
@@ -64,13 +64,13 @@ func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
 		assert.Contains(t, canonical, phrase)
 	}
 
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_create_strategy_script", "trading_calculate_contract_indicator",
 		"trading_backtest_contract_trading_strategy", "trading_create_strategy_bot",
 	} {
-		description := assistant.Tool(t, abilityName).Description
-		assert.Contains(t, description, "訂單流", abilityName)
-		assert.Contains(t, description, "trading_backtest_contract_strategy_script", abilityName)
+		description := assistant.Tool(t, toolName).Description
+		assert.Contains(t, description, "訂單流", toolName)
+		assert.Contains(t, description, "trading_backtest_contract_strategy_script", toolName)
 	}
 	assert.Contains(t, assistant.ReadingHintOf(t, "trading_update_strategy_bot", aStrategyBotReply), "orderFlowRefused 是訂單流超過上限")
 }

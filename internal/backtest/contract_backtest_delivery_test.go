@@ -57,12 +57,12 @@ func TestTheContractScriptBacktestSendsNothingForWhatWasLeftBlank(t *testing.T) 
 // A backtest without its symbol is held back before it is sent, naming the parameter.
 func TestTheContractBacktestsHoldBackAMissingSymbol(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_backtest_contract_strategy_script",
 		"trading_backtest_contract_trading_strategy",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			_, err := assistant.RequestOf(t, abilityName, map[string]json.RawMessage{
+		t.Run(toolName, func(t *testing.T) {
+			_, err := assistant.RequestOf(t, toolName, map[string]json.RawMessage{
 				"id":             json.RawMessage(`"11"`),
 				"startTime":      json.RawMessage(`"2026-08-01T00:00:00Z"`),
 				"endTime":        json.RawMessage(`"2026-09-01T00:00:00Z"`),
@@ -78,12 +78,12 @@ func TestTheContractBacktestsHoldBackAMissingSymbol(t *testing.T) {
 // Both contract backtests' trading mode names exactly the three spellings there are.
 func TestBothContractBacktestsOfferTheThreeTradingModes(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_backtest_contract_strategy_script",
 		"trading_backtest_contract_trading_strategy",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			tradingMode, isDeclared := assistant.Tool(t, abilityName).Parameter("tradingMode")
+		t.Run(toolName, func(t *testing.T) {
+			tradingMode, isDeclared := assistant.Tool(t, toolName).Parameter("tradingMode")
 			require.True(t, isDeclared)
 			assert.False(t, tradingMode.IsRequired)
 
@@ -95,8 +95,8 @@ func TestBothContractBacktestsOfferTheThreeTradingModes(t *testing.T) {
 	}
 }
 
-// spotOnlyBacktestBoxes are what a contract backtest does not offer, because it is always refused there.
-var spotOnlyBacktestBoxes = []string{"executionMode", "recurringDeposit", "orderSizing", "allowScaleIn", "portfolio"}
+// spotOnlyBacktestParameters are what a contract backtest does not offer, because it is always refused there.
+var spotOnlyBacktestParameters = []string{"executionMode", "recurringDeposit", "orderSizing", "allowScaleIn", "portfolio"}
 
 // Both contract backtests read the account rules out of one list, and that list is the
 // spot one — word for word — without what only spot can do, and with the leverage and the
@@ -107,32 +107,32 @@ func TestBothContractBacktestsShareOneListExtendingTheSpotOne(t *testing.T) {
 	strategyBacktest := assistant.Tool(t, "trading_backtest_contract_trading_strategy")
 	spotBacktest := assistant.Tool(t, "trading_backtest_trading_strategy")
 
-	for _, strategyBacktestBox := range strategyBacktest.Parameters {
-		if strategyBacktestBox.Name == "id" {
+	for _, strategyBacktestParameter := range strategyBacktest.Parameters {
+		if strategyBacktestParameter.Name == "id" {
 			continue
 		}
-		scriptBacktestBox, isDeclared := scriptBacktest.Parameter(strategyBacktestBox.Name)
-		require.Truef(t, isDeclared, "兩支合約重演都要這一格：%s", strategyBacktestBox.Name)
-		assert.Equal(t, strategyBacktestBox, scriptBacktestBox)
+		scriptBacktestParameter, isDeclared := scriptBacktest.Parameter(strategyBacktestParameter.Name)
+		require.Truef(t, isDeclared, "兩支合約重演都要這一格：%s", strategyBacktestParameter.Name)
+		assert.Equal(t, strategyBacktestParameter, scriptBacktestParameter)
 	}
 
 	notShared := map[string]bool{"id": true, "symbol": true, "initialCapital": true}
-	for _, spotOnlyBox := range spotOnlyBacktestBoxes {
-		notShared[spotOnlyBox] = true
+	for _, spotOnlyParameter := range spotOnlyBacktestParameters {
+		notShared[spotOnlyParameter] = true
 	}
-	for _, spotBox := range spotBacktest.Parameters {
-		if notShared[spotBox.Name] {
+	for _, spotParameter := range spotBacktest.Parameters {
+		if notShared[spotParameter.Name] {
 			continue
 		}
-		contractBox, isDeclared := strategyBacktest.Parameter(spotBox.Name)
-		require.Truef(t, isDeclared, "合約重演少了現貨那一格：%s", spotBox.Name)
-		assert.Equal(t, spotBox, contractBox)
+		contractParameter, isDeclared := strategyBacktest.Parameter(spotParameter.Name)
+		require.Truef(t, isDeclared, "合約重演少了現貨那一格：%s", spotParameter.Name)
+		assert.Equal(t, spotParameter, contractParameter)
 	}
 
-	for _, contractOnlyBox := range []string{"leverage", "tradingMode"} {
-		box, isDeclared := strategyBacktest.Parameter(contractOnlyBox)
-		require.Truef(t, isDeclared, "合約重演要有這一格：%s", contractOnlyBox)
-		assert.NotEmpty(t, box.Description)
+	for _, contractOnlyParameter := range []string{"leverage", "tradingMode"} {
+		parameter, isDeclared := strategyBacktest.Parameter(contractOnlyParameter)
+		require.Truef(t, isDeclared, "合約重演要有這一格：%s", contractOnlyParameter)
+		assert.NotEmpty(t, parameter.Description)
 	}
 }
 
@@ -167,12 +167,12 @@ func TestBothContractBacktestsSayHowTheContractAccountIsBacktested(t *testing.T)
 // The spot backtests still take no leverage; slippage is shared with them, so it is no longer a contract parameter.
 func TestTheSpotBacktestsTakeNoneOfTheContractBoxes(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			_, isDeclared := assistant.Tool(t, abilityName).Parameter("leverage")
+		t.Run(toolName, func(t *testing.T) {
+			_, isDeclared := assistant.Tool(t, toolName).Parameter("leverage")
 			assert.False(t, isDeclared)
 		})
 	}
@@ -181,20 +181,20 @@ func TestTheSpotBacktestsTakeNoneOfTheContractBoxes(t *testing.T) {
 // Slippage is one parameter, declared once and shared word for word by every backtest, spot and contract.
 func TestEveryBacktestDeclaresTheSameSingleSlippageBox(t *testing.T) {
 	assistant := newAssistant(t)
-	spotBox, isDeclared := assistant.Tool(t, "trading_backtest_strategy_script").Parameter("slippagePercentage")
+	spotParameter, isDeclared := assistant.Tool(t, "trading_backtest_strategy_script").Parameter("slippagePercentage")
 	require.True(t, isDeclared)
 
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_backtest_trading_strategy",
 		"trading_backtest_contract_strategy_script",
 		"trading_backtest_contract_trading_strategy",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
+		t.Run(toolName, func(t *testing.T) {
 			declaredCount := 0
-			for _, parameter := range assistant.Tool(t, abilityName).Parameters {
+			for _, parameter := range assistant.Tool(t, toolName).Parameters {
 				if parameter.Name == "slippagePercentage" {
 					declaredCount++
-					assert.Equal(t, spotBox, parameter)
+					assert.Equal(t, spotParameter, parameter)
 				}
 			}
 			assert.Equal(t, 1, declaredCount)

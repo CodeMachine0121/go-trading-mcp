@@ -28,9 +28,9 @@ func TestAStrategyBotIsExplainedWhateverStateItIsIn(t *testing.T) {
 	for _, state := range []string{
 		`"runState":"running"`, `"runState":"stopped"`, `"status":"running"`, `"status":"queued"`,
 	} {
-		for _, abilityName := range everyAbilityThatExplainsAStrategyBot {
-			t.Run(abilityName+" "+state, func(t *testing.T) {
-				hint := assistant.ReadingHintOf(t, abilityName,
+		for _, toolName := range everyToolThatExplainsAStrategyBot {
+			t.Run(toolName+" "+state, func(t *testing.T) {
+				hint := assistant.ReadingHintOf(t, toolName,
 					`{"id":7,`+state+`,"watchedSymbols":[{"symbol":"BTCUSDT","haltReason":"scriptFailed"}],"autoOrderEnabled":true}`)
 
 				assert.Contains(t, hint, "haltReason")
@@ -47,12 +47,12 @@ func TestAStrategyBotIsExplainedWhateverStateItIsIn(t *testing.T) {
 // only guard there is, and every sentence in it is asserted rather than trusted.
 func TestWritingAStrategyBotSaysHowToSizeAPosition(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_create_strategy_bot",
 		"trading_update_strategy_bot",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			positionPlan, isDeclared := assistant.Tool(t, abilityName).Parameter("positionPlan")
+		t.Run(toolName, func(t *testing.T) {
+			positionPlan, isDeclared := assistant.Tool(t, toolName).Parameter("positionPlan")
 
 			require.True(t, isDeclared, "沒有這個欄位，助理組不出一台會建議部位的機器人")
 			// Nested, so that "all of it or none of it" is true of the shape.
@@ -111,12 +111,12 @@ func TestPuttingABotLiveSaysHowToReconcileTheExits(t *testing.T) {
 func TestWritingAStrategyBotStillAsksForEverythingItAlwaysDid(t *testing.T) {
 	create := newAssistant(t).Tool(t, "trading_create_strategy_bot")
 
-	for _, boxName := range []string{
+	for _, parameterName := range []string{
 		"name", "symbols", "tradingStrategyId", "triggerIntervalMinutes",
 	} {
-		box, isDeclared := create.Parameter(boxName)
+		parameter, isDeclared := create.Parameter(parameterName)
 
-		require.True(t, isDeclared, boxName)
-		assert.True(t, box.IsRequired, "這一欄本來就是必填：%s", boxName)
+		require.True(t, isDeclared, parameterName)
+		assert.True(t, parameter.IsRequired, "這一欄本來就是必填：%s", parameterName)
 	}
 }

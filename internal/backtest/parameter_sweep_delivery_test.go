@@ -15,16 +15,16 @@ const aTwoAxisSweep = `{"axes":[{"field":"strategyScriptParameter","strategyScri
 
 func TestEveryBacktestCanSendAParameterSweep(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range backtestAbilityNames {
-		t.Run(abilityName, func(t *testing.T) {
-			box, isDeclared := assistant.Tool(t, abilityName).Parameter("parameterSweep")
+	for _, toolName := range backtestToolNames {
+		t.Run(toolName, func(t *testing.T) {
+			parameter, isDeclared := assistant.Tool(t, toolName).Parameter("parameterSweep")
 			require.True(t, isDeclared)
-			assert.False(t, box.IsRequired)
-			assert.Equal(t, string(apitool.ToolParameterKindObject), box.Kind)
-			assert.Contains(t, box.Description, "trading_get_backtest_run")
+			assert.False(t, parameter.IsRequired)
+			assert.Equal(t, string(apitool.ToolParameterKindObject), parameter.Kind)
+			assert.Contains(t, parameter.Description, "trading_get_backtest_run")
 
-			swept, sweptError := assistant.RequestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{"parameterSweep": json.RawMessage(aTwoAxisSweep)}))
-			single, singleError := assistant.RequestOf(t, abilityName, backtestArgumentsWith(nil))
+			swept, sweptError := assistant.RequestOf(t, toolName, backtestArgumentsWith(map[string]json.RawMessage{"parameterSweep": json.RawMessage(aTwoAxisSweep)}))
+			single, singleError := assistant.RequestOf(t, toolName, backtestArgumentsWith(nil))
 
 			require.NoError(t, sweptError)
 			require.NoError(t, singleError)
@@ -72,12 +72,12 @@ func TestARefusedSweepReachesTheAssistantInTheTradingServicesOwnWords(t *testing
 	assistant := newAssistant(t)
 	refusal := `{"message":"parameter sweep invalid: 一次參數掃描最多 100 格，這次是 110 格"}`
 
-	for _, abilityName := range backtestAbilityNames {
-		relayed := assistant.ReplyOf(t, abilityName, apitool.TradingServiceResponseVo{
+	for _, toolName := range backtestToolNames {
+		relayed := assistant.ReplyOf(t, toolName, apitool.TradingServiceResponseVo{
 			Outcome: apitool.TradingServiceRefused, Content: refusal,
 		})
 
-		assert.Equal(t, refusal, relayed.Content, abilityName)
+		assert.Equal(t, refusal, relayed.Content, toolName)
 	}
 }
 
@@ -86,11 +86,11 @@ func TestAnAcceptedSweepRunReachesTheAssistantAsTheTradingServiceAnswered(t *tes
 	accepted := `{"id":40,"kind":"spotScript","status":"queued","parameterSweep":{"axes":[{"label":"均線週期","values":["10","20","30"]},` +
 		`{"label":"回測止損距離","values":["1","2"]}],"cellCount":6}}`
 
-	for _, abilityName := range backtestAbilityNames {
-		relayed := assistant.ReplyOf(t, abilityName, apitool.TradingServiceResponseVo{
+	for _, toolName := range backtestToolNames {
+		relayed := assistant.ReplyOf(t, toolName, apitool.TradingServiceResponseVo{
 			Outcome: apitool.TradingServiceSucceeded, Content: accepted,
 		})
 
-		assert.Equal(t, accepted, relayed.Content, abilityName)
+		assert.Equal(t, accepted, relayed.Content, toolName)
 	}
 }

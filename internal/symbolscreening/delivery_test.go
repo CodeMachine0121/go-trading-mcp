@@ -27,11 +27,11 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 // Screening profiles say their own trading mode, unchanged by trading strategies losing theirs.
 func TestAScreeningProfileStillSaysItsOwnTradingMode(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_create_symbol_screening_profile", "trading_update_symbol_screening_profile",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			tradingMode, isDeclared := assistant.Tool(t, abilityName).Parameter("tradingMode")
+		t.Run(toolName, func(t *testing.T) {
+			tradingMode, isDeclared := assistant.Tool(t, toolName).Parameter("tradingMode")
 
 			require.True(t, isDeclared)
 			assert.Contains(t, tradingMode.Description, "longShort／longOnly／shortOnly")
@@ -41,9 +41,9 @@ func TestAScreeningProfileStillSaysItsOwnTradingMode(t *testing.T) {
 
 func TestBothScreeningProfileWritesSayTheScriptMustBeACalculationOne(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_create_symbol_screening_profile", "trading_update_symbol_screening_profile"} {
-		t.Run(abilityName, func(t *testing.T) {
-			strategyScriptID, _ := assistant.Tool(t, abilityName).Parameter("strategyScriptId")
+	for _, toolName := range []string{"trading_create_symbol_screening_profile", "trading_update_symbol_screening_profile"} {
+		t.Run(toolName, func(t *testing.T) {
+			strategyScriptID, _ := assistant.Tool(t, toolName).Parameter("strategyScriptId")
 
 			assert.Contains(t, strategyScriptID.Description, "計算用策略腳本")
 		})
@@ -53,7 +53,7 @@ func TestBothScreeningProfileWritesSayTheScriptMustBeACalculationOne(t *testing.
 func TestEveryScreeningAbilityAsksTheRightPlace(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName  string
+		toolName     string
 		arguments    map[string]string
 		expectedVerb apitool.RequestVerb
 		expectedPath string
@@ -79,8 +79,8 @@ func TestEveryScreeningAbilityAsksTheRightPlace(t *testing.T) {
 	}
 
 	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
-			request, err := assistant.RequestOf(t, testCase.abilityName, apitooltest.Arguments(testCase.arguments))
+		t.Run(testCase.toolName, func(t *testing.T) {
+			request, err := assistant.RequestOf(t, testCase.toolName, apitooltest.Arguments(testCase.arguments))
 
 			require.NoError(t, err)
 			assert.Equal(t, testCase.expectedVerb, request.Verb)
@@ -123,15 +123,15 @@ func TestSubmittingAScreeningSendsThePastedListUntouched(t *testing.T) {
 
 func TestSubmittingAScreeningNeedsAProfileAndSymbols(t *testing.T) {
 	assistant := newAssistant(t)
-	ability := assistant.Tool(t, "trading_submit_symbol_screening_run")
+	tool := assistant.Tool(t, "trading_submit_symbol_screening_run")
 
 	for _, requiredName := range []string{"profileId", "symbols"} {
-		box, isDeclared := ability.Parameter(requiredName)
+		parameter, isDeclared := tool.Parameter(requiredName)
 		require.True(t, isDeclared, requiredName)
-		assert.True(t, box.IsRequired, requiredName)
+		assert.True(t, parameter.IsRequired, requiredName)
 	}
 	for _, taught := range []string{"立刻回編號：說給使用者", "不要重送", "trading_get_symbol_screening_run"} {
-		assert.Contains(t, ability.Description, taught)
+		assert.Contains(t, tool.Description, taught)
 	}
 	assert.Contains(t, assistant.ParameterDescription(t, "trading_submit_symbol_screening_run", "symbols"), "照使用者貼的原樣")
 }
@@ -206,16 +206,16 @@ func TestCreatingAProfileSendsOnlyWhatTheUserSaid(t *testing.T) {
 
 func TestBothProfileWritesTakeTheSameBoxes(t *testing.T) {
 	assistant := newAssistant(t)
-	createBoxes := assistant.Tool(t, "trading_create_symbol_screening_profile").Parameters
-	updateAbility := assistant.Tool(t, "trading_update_symbol_screening_profile")
+	createParameters := assistant.Tool(t, "trading_create_symbol_screening_profile").Parameters
+	updateTool := assistant.Tool(t, "trading_update_symbol_screening_profile")
 
-	for _, createBox := range createBoxes {
-		updateBox, isDeclared := updateAbility.Parameter(createBox.Name)
-		require.True(t, isDeclared, createBox.Name)
-		assert.Equal(t, createBox.IsRequired, updateBox.IsRequired, createBox.Name)
+	for _, createParameter := range createParameters {
+		updateParameter, isDeclared := updateTool.Parameter(createParameter.Name)
+		require.True(t, isDeclared, createParameter.Name)
+		assert.Equal(t, createParameter.IsRequired, updateParameter.IsRequired, createParameter.Name)
 	}
-	assert.Len(t, updateAbility.Parameters, len(createBoxes)+1)
-	assert.Contains(t, updateAbility.Description, "整份改寫")
+	assert.Len(t, updateTool.Parameters, len(createParameters)+1)
+	assert.Contains(t, updateTool.Description, "整份改寫")
 }
 
 const aFinishedScreeningReply = `{"id":9,"status":"succeeded","candidates":[{"symbol":"BTCUSDT","status":"passed"}]}`
@@ -231,7 +231,7 @@ func TestLookingAtAScreeningTeachesHowToReadTheVerdicts(t *testing.T) {
 	}
 }
 
-var symbolScreeningAbilityNames = []string{
+var symbolScreeningToolNames = []string{
 	"trading_list_symbol_screening_profiles",
 	"trading_get_symbol_screening_profile",
 	"trading_create_symbol_screening_profile",
@@ -259,13 +259,13 @@ func TestEveryScreeningAbilityHandsBackWhatTheTradingServiceSaidWordForWord(t *t
 			Outcome: apitool.TradingServiceSucceeded, Content: `{"id":9,"status":"queued","candidateCount":2}`}},
 	}
 
-	for _, abilityName := range symbolScreeningAbilityNames {
+	for _, toolName := range symbolScreeningToolNames {
 		for _, testCase := range testCases {
-			t.Run(abilityName+" "+testCase.name, func(t *testing.T) {
+			t.Run(toolName+" "+testCase.name, func(t *testing.T) {
 				wanted := apitooltest.Reply{
 					Content: testCase.response.Content, IsError: testCase.response.Outcome != apitool.TradingServiceSucceeded}
 
-				assert.Equal(t, wanted, assistant.ReplyOf(t, abilityName, testCase.response))
+				assert.Equal(t, wanted, assistant.ReplyOf(t, toolName, testCase.response))
 			})
 		}
 	}

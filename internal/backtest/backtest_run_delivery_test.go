@@ -11,9 +11,9 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-// backtestAbilityNames are the four tools that backtest, spot and contract, a script
+// backtestToolNames are the four tools that backtest, spot and contract, a script
 // and a trading strategy.
-var backtestAbilityNames = []string{
+var backtestToolNames = []string{
 	"trading_backtest_strategy_script",
 	"trading_backtest_trading_strategy",
 	"trading_backtest_contract_strategy_script",
@@ -30,13 +30,13 @@ func TestEveryBacktestTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
 		assert.Contains(t, canonical, taught)
 	}
 
-	for _, abilityName := range backtestAbilityNames {
-		t.Run(abilityName, func(t *testing.T) {
-			description := assistant.Tool(t, abilityName).Description
+	for _, toolName := range backtestToolNames {
+		t.Run(toolName, func(t *testing.T) {
+			description := assistant.Tool(t, toolName).Description
 
 			assert.Contains(t, description, "立刻回輪次")
 			assert.Contains(t, description, "不等算完")
-			if abilityName != "trading_backtest_strategy_script" {
+			if toolName != "trading_backtest_strategy_script" {
 				// Reached directly, or by way of the contract script backtest it points to.
 				assert.Contains(t, description, "_strategy_script")
 			}
@@ -72,38 +72,38 @@ func TestEveryBacktestStillSendsWhatItSentBefore(t *testing.T) {
 		"trading_backtest_contract_trading_strategy": "/trading-strategies/11/contract-backtests",
 	}
 
-	for _, abilityName := range backtestAbilityNames {
-		t.Run(abilityName, func(t *testing.T) {
-			ability := assistant.Tool(t, abilityName)
+	for _, toolName := range backtestToolNames {
+		t.Run(toolName, func(t *testing.T) {
+			tool := assistant.Tool(t, toolName)
 			for _, requiredName := range []string{"startTime", "endTime"} {
-				box, isDeclared := ability.Parameter(requiredName)
+				parameter, isDeclared := tool.Parameter(requiredName)
 				require.True(t, isDeclared, requiredName)
-				assert.True(t, box.IsRequired, requiredName)
+				assert.True(t, parameter.IsRequired, requiredName)
 			}
 			// A spot backtest may accumulate or backtest a portfolio, so only a contract one always needs these.
 			for _, contractRequiredName := range []string{"symbol", "initialCapital"} {
-				box, isDeclared := ability.Parameter(contractRequiredName)
+				parameter, isDeclared := tool.Parameter(contractRequiredName)
 				require.True(t, isDeclared, contractRequiredName)
-				assert.Equal(t, strings.Contains(abilityName, "contract"), box.IsRequired, contractRequiredName)
+				assert.Equal(t, strings.Contains(toolName, "contract"), parameter.IsRequired, contractRequiredName)
 			}
 
-			request, err := assistant.RequestOf(t, abilityName, backtestArgumentsWith(nil))
+			request, err := assistant.RequestOf(t, toolName, backtestArgumentsWith(nil))
 			require.NoError(t, err)
 			assert.Equal(t, apitool.RequestVerbSubmit, request.Verb)
-			assert.Equal(t, expectedPaths[abilityName], request.Path)
+			assert.Equal(t, expectedPaths[toolName], request.Path)
 		})
 	}
 }
 
 func TestLookingAtABacktestRunCanWaitAWhile(t *testing.T) {
 	assistant := newAssistant(t)
-	ability := assistant.Tool(t, "trading_get_backtest_run")
-	idBox, hasID := ability.Parameter("id")
+	tool := assistant.Tool(t, "trading_get_backtest_run")
+	idParameter, hasID := tool.Parameter("id")
 	require.True(t, hasID)
-	assert.True(t, idBox.IsRequired)
-	waitBox, hasWait := ability.Parameter("waitSeconds")
+	assert.True(t, idParameter.IsRequired)
+	waitParameter, hasWait := tool.Parameter("waitSeconds")
 	require.True(t, hasWait)
-	assert.False(t, waitBox.IsRequired)
+	assert.False(t, waitParameter.IsRequired)
 
 	request, err := assistant.RequestOf(t, "trading_get_backtest_run", map[string]json.RawMessage{
 		"id":          json.RawMessage(`40`),
@@ -138,11 +138,11 @@ func TestLookingAtABacktestRunTeachesHowToReadIt(t *testing.T) {
 
 func TestListingBacktestRunsFiltersOnlyWhatWasAsked(t *testing.T) {
 	assistant := newAssistant(t)
-	ability := assistant.Tool(t, "trading_list_backtest_runs")
+	tool := assistant.Tool(t, "trading_list_backtest_runs")
 	for _, optionalName := range []string{"status", "strategyScriptId", "tradingStrategyId", "limit"} {
-		box, isDeclared := ability.Parameter(optionalName)
+		parameter, isDeclared := tool.Parameter(optionalName)
 		require.True(t, isDeclared, optionalName)
-		assert.False(t, box.IsRequired, optionalName)
+		assert.False(t, parameter.IsRequired, optionalName)
 	}
 
 	request, err := assistant.RequestOf(t, "trading_list_backtest_runs", map[string]json.RawMessage{
@@ -156,7 +156,7 @@ func TestListingBacktestRunsFiltersOnlyWhatWasAsked(t *testing.T) {
 	assert.Equal(t, map[string]string{"status": "failed", "limit": "20"}, request.Query)
 
 	for _, taught := range []string{"totalCount", "新到舊", "不要憑記憶重跑"} {
-		assert.Contains(t, ability.Description, taught)
+		assert.Contains(t, tool.Description, taught)
 	}
 	for _, taught := range []string{"預設 20", "上限 200"} {
 		assert.Contains(t, assistant.ParameterDescription(t, "trading_list_backtest_runs", "limit"), taught)
@@ -165,10 +165,10 @@ func TestListingBacktestRunsFiltersOnlyWhatWasAsked(t *testing.T) {
 
 func TestCancellingABacktestRunNamesTheRun(t *testing.T) {
 	assistant := newAssistant(t)
-	ability := assistant.Tool(t, "trading_cancel_backtest_run")
-	idBox, hasID := ability.Parameter("id")
+	tool := assistant.Tool(t, "trading_cancel_backtest_run")
+	idParameter, hasID := tool.Parameter("id")
 	require.True(t, hasID)
-	assert.True(t, idBox.IsRequired)
+	assert.True(t, idParameter.IsRequired)
 
 	request, err := assistant.RequestOf(t, "trading_cancel_backtest_run", map[string]json.RawMessage{"id": json.RawMessage(`42`)})
 
@@ -177,15 +177,15 @@ func TestCancellingABacktestRunNamesTheRun(t *testing.T) {
 	assert.Equal(t, "/backtest-runs/42/cancel", request.Path)
 
 	for _, taught := range []string{"排隊中", "進行中", "已經結束"} {
-		assert.Contains(t, ability.Description, taught)
+		assert.Contains(t, tool.Description, taught)
 	}
 }
 
 func TestBothScriptBacktestsSayTheNamedScriptMustBeACalculationOne(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script"} {
-		t.Run(abilityName, func(t *testing.T) {
-			strategyScriptID, isDeclared := assistant.Tool(t, abilityName).Parameter("strategyScriptId")
+	for _, toolName := range []string{"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script"} {
+		t.Run(toolName, func(t *testing.T) {
+			strategyScriptID, isDeclared := assistant.Tool(t, toolName).Parameter("strategyScriptId")
 
 			require.True(t, isDeclared)
 			assert.Contains(t, strategyScriptID.Description, "既有的計算用策略腳本")

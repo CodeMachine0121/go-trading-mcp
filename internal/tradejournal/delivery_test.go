@@ -23,7 +23,7 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 func TestTheTagAndFeeRateAbilitiesAskTheRightWayAtTheRightAddress(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName  string
+		toolName     string
 		expectedVerb apitool.RequestVerb
 		expectedPath string
 	}{
@@ -36,11 +36,11 @@ func TestTheTagAndFeeRateAbilitiesAskTheRightWayAtTheRightAddress(t *testing.T) 
 	}
 
 	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
+		t.Run(testCase.toolName, func(t *testing.T) {
 			filledIn := assistant.EveryArgument()
 			filledIn["id"] = json.RawMessage(`"7"`)
 
-			request := buildTradeJournalRequest(t, testCase.abilityName, filledIn)
+			request := buildTradeJournalRequest(t, testCase.toolName, filledIn)
 
 			assert.Equal(t, testCase.expectedVerb, request.Verb)
 			assert.Equal(t, testCase.expectedPath, request.Path)

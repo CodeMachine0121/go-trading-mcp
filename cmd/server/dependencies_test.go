@@ -89,7 +89,7 @@ func TestTheAssembledConnectorOffersEveryAbilityOverTheWire(t *testing.T) {
 		offeredNames[tool.Name] = true
 	}
 
-	assert.Equal(t, everyAbilityTheTradingServiceOffers, offeredNames)
+	assert.Equal(t, everyToolTheTradingServiceOffers, offeredNames)
 	assert.Contains(t, assistantSession.InitializeResult().Instructions, "/mcp")
 	assert.NotContains(t, assistantSession.InitializeResult().Instructions, "trading_sign_in")
 	assert.Contains(t, assistantSession.InitializeResult().Instructions, "絕不要向使用者要電子郵件或密碼")
@@ -178,7 +178,7 @@ func TestTheHTTPServerGuardsAgainstSlowHeadersWithoutCuttingLongAnswersShort(t *
 	assert.Equal(t, 10*time.Second, httpServer.ReadHeaderTimeout)
 	assert.Equal(t, 120*time.Second, httpServer.IdleTimeout)
 	assert.Zero(t, httpServer.WriteTimeout,
-		"a write timeout would cut off SSE replies and the 210-300 second abilities mid-answer")
+		"a write timeout would cut off SSE replies and the 210-300 second tools mid-answer")
 }
 
 func TestTheAssembledConnectorServesJSONAndGzipOverTheWireWithinBudget(t *testing.T) {

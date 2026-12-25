@@ -11,30 +11,30 @@ import (
 func TestTheSpotHistorySyncAbilitiesSayWhatAPresumedClosedDayIs(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName string
-		mustSay     []string
-		mustNotSay  []string
+		toolName   string
+		mustSay    []string
+		mustNotSay []string
 	}{
-		{abilityName: "trading_sync_k_candle_history",
+		{toolName: "trading_sync_k_candle_history",
 			mustSay: []string{"用 trading_get_k_candle_history_sync 看進度"}},
-		{abilityName: "trading_get_k_candle_history_sync",
+		{toolName: "trading_get_k_candle_history_sync",
 			mustSay: []string{
 				"presumedClosedDayCount 是當成休市跳過的天數",
 				"skippedCount 是不合格的根數",
 				"連續 15 個交易日沒資料多半是代號不對",
 			}},
 		// Contracts trade round the clock, so they have no closed day to skip.
-		{abilityName: "trading_sync_contract_k_candle_history",
+		{toolName: "trading_sync_contract_k_candle_history",
 			mustNotSay: []string{"presumedClosedDayCount"}},
-		{abilityName: "trading_get_contract_k_candle_history_sync",
+		{toolName: "trading_get_contract_k_candle_history_sync",
 			mustNotSay: []string{"presumedClosedDayCount"}},
 	}
 
 	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
-			ability := assistant.Tool(t, testCase.abilityName)
-			described := ability.Description
-			for _, parameter := range ability.Parameters {
+		t.Run(testCase.toolName, func(t *testing.T) {
+			tool := assistant.Tool(t, testCase.toolName)
+			described := tool.Description
+			for _, parameter := range tool.Parameters {
 				described += parameter.Description
 			}
 

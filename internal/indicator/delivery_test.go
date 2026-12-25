@@ -80,27 +80,27 @@ func TestBothIndicatorCalculationsTakeTheSameBoxes(t *testing.T) {
 	contract := assistant.Tool(t, "trading_calculate_contract_indicator")
 
 	require.Len(t, contract.Parameters, len(spot.Parameters))
-	for _, spotBox := range spot.Parameters {
-		contractBox, isDeclared := contract.Parameter(spotBox.Name)
+	for _, spotParameter := range spot.Parameters {
+		contractParameter, isDeclared := contract.Parameter(spotParameter.Name)
 
-		require.True(t, isDeclared, "合約指標計算少了這一格：%s", spotBox.Name)
-		assert.Equal(t, spotBox.IsRequired, contractBox.IsRequired, spotBox.Name)
-		assert.Equal(t, spotBox.Kind, contractBox.Kind, spotBox.Name)
-		if spotBox.Name != "symbol" {
-			assert.Equal(t, spotBox, contractBox, "這一格應該讀自同一份清單：%s", spotBox.Name)
+		require.True(t, isDeclared, "合約指標計算少了這一格：%s", spotParameter.Name)
+		assert.Equal(t, spotParameter.IsRequired, contractParameter.IsRequired, spotParameter.Name)
+		assert.Equal(t, spotParameter.Kind, contractParameter.Kind, spotParameter.Name)
+		if spotParameter.Name != "symbol" {
+			assert.Equal(t, spotParameter, contractParameter, "這一格應該讀自同一份清單：%s", spotParameter.Name)
 		}
 	}
 
-	for _, abilityName := range []string{"trading_calculate_indicator", "trading_calculate_contract_indicator"} {
+	for _, toolName := range []string{"trading_calculate_indicator", "trading_calculate_contract_indicator"} {
 		filledIn := assistant.EveryArgument()
-		request, err := assistant.RequestOf(t, abilityName, filledIn)
+		request, err := assistant.RequestOf(t, toolName, filledIn)
 		require.NoError(t, err)
 
 		sentBody := map[string]json.RawMessage{}
 		require.NoError(t, json.Unmarshal(request.Body, &sentBody))
-		assert.Empty(t, request.Query, abilityName)
-		for _, box := range assistant.Tool(t, abilityName).Parameters {
-			assert.Contains(t, sentBody, box.Name, "%s 的 %s 該在內文裡", abilityName, box.Name)
+		assert.Empty(t, request.Query, toolName)
+		for _, parameter := range assistant.Tool(t, toolName).Parameters {
+			assert.Contains(t, sentBody, parameter.Name, "%s 的 %s 該在內文裡", toolName, parameter.Name)
 		}
 	}
 }
@@ -146,15 +146,15 @@ func TestTheSpotCalculationStillAsksWhereItAlwaysDid(t *testing.T) {
 	assistant := newAssistant(t)
 	spot := assistant.Tool(t, "trading_calculate_indicator")
 
-	type boxShape struct {
+	type parameterShape struct {
 		kind       apitool.ToolParameterKind
 		isRequired bool
 	}
-	shapePerBoxNames := map[string]boxShape{}
-	for _, box := range spot.Parameters {
-		shapePerBoxNames[box.Name] = boxShape{kind: apitool.ToolParameterKind(box.Kind), isRequired: box.IsRequired}
+	shapePerParameterNames := map[string]parameterShape{}
+	for _, parameter := range spot.Parameters {
+		shapePerParameterNames[parameter.Name] = parameterShape{kind: apitool.ToolParameterKind(parameter.Kind), isRequired: parameter.IsRequired}
 	}
-	assert.Equal(t, map[string]boxShape{
+	assert.Equal(t, map[string]parameterShape{
 		"strategyScriptId":    {apitool.ToolParameterKindInteger, false},
 		"symbol":              {apitool.ToolParameterKindString, true},
 		"startTime":           {apitool.ToolParameterKindString, true},
@@ -164,7 +164,7 @@ func TestTheSpotCalculationStillAsksWhereItAlwaysDid(t *testing.T) {
 		"resultType":          {apitool.ToolParameterKindString, false},
 		"parameters":          {apitool.ToolParameterKindArray, false},
 		"parameterValues":     {apitool.ToolParameterKindArray, false},
-	}, shapePerBoxNames)
+	}, shapePerParameterNames)
 
 	symbol, isDeclared := spot.Parameter("symbol")
 	require.True(t, isDeclared)
@@ -179,9 +179,9 @@ func TestTheSpotCalculationStillAsksWhereItAlwaysDid(t *testing.T) {
 
 func TestBothIndicatorCalculationsSayEitherUsageCalculates(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_calculate_indicator", "trading_calculate_contract_indicator"} {
-		t.Run(abilityName, func(t *testing.T) {
-			strategyScriptID, _ := assistant.Tool(t, abilityName).Parameter("strategyScriptId")
+	for _, toolName := range []string{"trading_calculate_indicator", "trading_calculate_contract_indicator"} {
+		t.Run(toolName, func(t *testing.T) {
+			strategyScriptID, _ := assistant.Tool(t, toolName).Parameter("strategyScriptId")
 
 			assert.Contains(t, strategyScriptID.Description, "兩種用途都能算")
 		})

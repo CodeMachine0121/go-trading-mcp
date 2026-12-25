@@ -27,19 +27,19 @@ func TestWritingAStrategyScriptForwardsTheMarketKindOnlyWhenGiven(t *testing.T) 
 	assistant := newAssistant(t)
 	testCases := []struct {
 		name          string
-		abilityName   string
+		toolName      string
 		marketKind    string
 		expectedInKey bool
 	}{
-		{name: "建立時說合約行情", abilityName: "trading_create_strategy_script",
+		{name: "建立時說合約行情", toolName: "trading_create_strategy_script",
 			marketKind: `"contractKCandle"`, expectedInKey: true},
-		{name: "建立時沒說", abilityName: "trading_create_strategy_script"},
+		{name: "建立時沒說", toolName: "trading_create_strategy_script"},
 		// The connector does not know which spellings exist; the trading service does.
-		{name: "建立時說一種不認得的", abilityName: "trading_create_strategy_script",
+		{name: "建立時說一種不認得的", toolName: "trading_create_strategy_script",
 			marketKind: `"options"`, expectedInKey: true},
-		{name: "修改時照抄合約行情", abilityName: "trading_update_strategy_script",
+		{name: "修改時照抄合約行情", toolName: "trading_update_strategy_script",
 			marketKind: `"contractKCandle"`, expectedInKey: true},
-		{name: "修改時沒提", abilityName: "trading_update_strategy_script"},
+		{name: "修改時沒提", toolName: "trading_update_strategy_script"},
 	}
 
 	for _, testCase := range testCases {
@@ -49,7 +49,7 @@ func TestWritingAStrategyScriptForwardsTheMarketKindOnlyWhenGiven(t *testing.T) 
 				filledIn["marketDataKind"] = json.RawMessage(testCase.marketKind)
 			}
 
-			request, err := assistant.RequestOf(t, testCase.abilityName, filledIn)
+			request, err := assistant.RequestOf(t, testCase.toolName, filledIn)
 			require.NoError(t, err)
 
 			sentBody := map[string]json.RawMessage{}
@@ -70,14 +70,14 @@ func TestWritingAStrategyScriptForwardsTheMarketKindOnlyWhenGiven(t *testing.T) 
 // are the only two kinds there are.
 func TestTheMarketKindBoxSaysWhatLeavingItOutMeans(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_create_strategy_script", "trading_update_strategy_script"} {
-		t.Run(abilityName, func(t *testing.T) {
-			box, isDeclared := assistant.Tool(t, abilityName).Parameter("marketDataKind")
+	for _, toolName := range []string{"trading_create_strategy_script", "trading_update_strategy_script"} {
+		t.Run(toolName, func(t *testing.T) {
+			parameter, isDeclared := assistant.Tool(t, toolName).Parameter("marketDataKind")
 
 			require.True(t, isDeclared)
-			assert.False(t, box.IsRequired, "不說行情種類的舊寫法要照舊有效")
-			assert.Equal(t, string(apitool.ToolParameterKindString), box.Kind)
-			assert.Contains(t, box.Description, "建立後不得更換")
+			assert.False(t, parameter.IsRequired, "不說行情種類的舊寫法要照舊有效")
+			assert.Equal(t, string(apitool.ToolParameterKindString), parameter.Kind)
+			assert.Contains(t, parameter.Description, "建立後不得更換")
 		})
 	}
 
@@ -96,13 +96,13 @@ func TestRewritingAStrategyScriptSaysTheKindIsKept(t *testing.T) {
 // other kind does not run.
 func TestTheScriptBoxTeachesBothEntryPoints(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_create_strategy_script", "trading_update_strategy_script"} {
-		t.Run(abilityName, func(t *testing.T) {
-			box, isDeclared := assistant.Tool(t, abilityName).Parameter("script")
+	for _, toolName := range []string{"trading_create_strategy_script", "trading_update_strategy_script"} {
+		t.Run(toolName, func(t *testing.T) {
+			parameter, isDeclared := assistant.Tool(t, toolName).Parameter("script")
 
 			require.True(t, isDeclared)
-			assert.Contains(t, box.Description, "func Calculate(data []indicator.KCandle)")
-			assert.Contains(t, box.Description, "吃合約行情的收 []indicator.ContractKCandle")
+			assert.Contains(t, parameter.Description, "func Calculate(data []indicator.KCandle)")
+			assert.Contains(t, parameter.Description, "吃合約行情的收 []indicator.ContractKCandle")
 		})
 	}
 }
@@ -110,7 +110,7 @@ func TestTheScriptBoxTeachesBothEntryPoints(t *testing.T) {
 // Every figure a contract bar carries, by the name a script reads it under.
 func TestTheContractScriptNoteNamesEveryFigure(t *testing.T) {
 	assistant := newAssistant(t)
-	ability := assistant.Tool(t, "trading_create_strategy_script")
+	tool := assistant.Tool(t, "trading_create_strategy_script")
 	for _, phrase := range []string{
 		// The spot figures, under the same names.
 		"現貨 K 線有的每一項都有且同名",
@@ -125,7 +125,7 @@ func TestTheContractScriptNoteNamesEveryFigure(t *testing.T) {
 		// A carried rate is not a payment.
 		"FundingRate（延續上次結算）與 FundingSettledInBar（為真那一格才真的收付）",
 	} {
-		assert.Contains(t, ability.Description, phrase)
+		assert.Contains(t, tool.Description, phrase)
 	}
 	assert.Contains(t, assistant.ParameterDescription(t, "trading_create_strategy_script", "script"), "吃合約行情的收 []indicator.ContractKCandle")
 }

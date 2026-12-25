@@ -11,48 +11,48 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-const entrySlippageToleranceBox = "autoOrderEntrySlippageTolerancePercentage"
+const entrySlippageToleranceParameter = "autoOrderEntrySlippageTolerancePercentage"
 
 var bothStrategyBotWrites = []string{"trading_create_strategy_bot", "trading_update_strategy_bot"}
 
 func TestWritingAStrategyBotOffersAnOptionalEntrySlippageTolerance(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range bothStrategyBotWrites {
-		t.Run(abilityName, func(t *testing.T) {
-			box, isDeclared := assistant.Tool(t, abilityName).Parameter(entrySlippageToleranceBox)
+	for _, toolName := range bothStrategyBotWrites {
+		t.Run(toolName, func(t *testing.T) {
+			parameter, isDeclared := assistant.Tool(t, toolName).Parameter(entrySlippageToleranceParameter)
 
 			require.True(t, isDeclared)
-			assert.False(t, box.IsRequired)
-			assert.Equal(t, string(apitool.ToolParameterKindString), box.Kind)
+			assert.False(t, parameter.IsRequired)
+			assert.Equal(t, string(apitool.ToolParameterKindString), parameter.Kind)
 		})
 	}
 }
 
 // aBotWriteForm is the least a bot can be written with, plus whatever this case adds.
-func aBotWriteForm(extraBoxes map[string]json.RawMessage) map[string]json.RawMessage {
-	boxes := map[string]json.RawMessage{
+func aBotWriteForm(extraParameters map[string]json.RawMessage) map[string]json.RawMessage {
+	parameters := map[string]json.RawMessage{
 		"id":                     json.RawMessage(`"7"`),
 		"name":                   json.RawMessage(`"BTC 永續五倍"`),
 		"symbols":                json.RawMessage(`["BTCUSDT"]`),
 		"tradingStrategyId":      json.RawMessage(`3`),
 		"triggerIntervalMinutes": json.RawMessage(`15`),
 	}
-	for name, value := range extraBoxes {
-		boxes[name] = value
+	for name, value := range extraParameters {
+		parameters[name] = value
 	}
 
-	return boxes
+	return parameters
 }
 
 func TestAGivenEntrySlippageToleranceTravelsAsGiven(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range bothStrategyBotWrites {
+	for _, toolName := range bothStrategyBotWrites {
 		for _, givenTolerance := range []string{`"0.05"`, `"0"`} {
-			t.Run(abilityName+" "+givenTolerance, func(t *testing.T) {
-				request, err := assistant.RequestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{entrySlippageToleranceBox: json.RawMessage(givenTolerance)}))
+			t.Run(toolName+" "+givenTolerance, func(t *testing.T) {
+				request, err := assistant.RequestOf(t, toolName, aBotWriteForm(map[string]json.RawMessage{entrySlippageToleranceParameter: json.RawMessage(givenTolerance)}))
 
 				require.NoError(t, err)
-				assert.Contains(t, string(request.Body), `"`+entrySlippageToleranceBox+`":`+givenTolerance)
+				assert.Contains(t, string(request.Body), `"`+entrySlippageToleranceParameter+`":`+givenTolerance)
 			})
 		}
 	}
@@ -60,18 +60,18 @@ func TestAGivenEntrySlippageToleranceTravelsAsGiven(t *testing.T) {
 
 func TestAnUngivenEntrySlippageToleranceIsNotSentSoTheTradingServiceDefaultsOrKeepsIt(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range bothStrategyBotWrites {
-		t.Run(abilityName, func(t *testing.T) {
-			request, err := assistant.RequestOf(t, abilityName, aBotWriteForm(nil))
+	for _, toolName := range bothStrategyBotWrites {
+		t.Run(toolName, func(t *testing.T) {
+			request, err := assistant.RequestOf(t, toolName, aBotWriteForm(nil))
 
 			require.NoError(t, err)
-			assert.NotContains(t, string(request.Body), entrySlippageToleranceBox)
+			assert.NotContains(t, string(request.Body), entrySlippageToleranceParameter)
 		})
 	}
 }
 
 func TestTheEntrySlippageToleranceSaysWhatItMeansBeforeAnythingIsSent(t *testing.T) {
-	box, _ := newAssistant(t).Tool(t, "trading_create_strategy_bot").Parameter(entrySlippageToleranceBox)
+	parameter, _ := newAssistant(t).Tool(t, "trading_create_strategy_bot").Parameter(entrySlippageToleranceParameter)
 
 	for _, phrase := range []string{
 		"進場滑價容忍度", "0 到 5", "建立時預設 0.1",
@@ -82,7 +82,7 @@ func TestTheEntrySlippageToleranceSaysWhatItMeansBeforeAnythingIsSent(t *testing
 		"現貨無作用",
 		"部分成交的那一份在進場單收尾前還沒有止損",
 	} {
-		assert.Contains(t, box.Description, phrase)
+		assert.Contains(t, parameter.Description, phrase)
 	}
 }
 
@@ -138,8 +138,8 @@ func TestDeletingABotSaysWhatToDoWhileItsEntryOrderStillRests(t *testing.T) {
 
 const aStrategyBotReply = `{"id":7,"watchedSymbols":[{"symbol":"BTCUSDT","allocationPercentage":"100","conflicting":false,"haltReason":"scriptFailed"}],"runState":"running","autoOrderEnabled":true}`
 
-// everyAbilityThatExplainsAStrategyBot answers with one bot and says how to read it.
-var everyAbilityThatExplainsAStrategyBot = []string{
+// everyToolThatExplainsAStrategyBot answers with one bot and says how to read it.
+var everyToolThatExplainsAStrategyBot = []string{
 	"trading_create_strategy_bot",
 	"trading_get_strategy_bot",
 	"trading_update_strategy_bot",
@@ -148,9 +148,9 @@ var everyAbilityThatExplainsAStrategyBot = []string{
 
 func TestEveryAbilityThatAnswersWithAStrategyBotSaysAutoOrderReallyTrades(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range everyAbilityThatExplainsAStrategyBot {
-		t.Run(abilityName, func(t *testing.T) {
-			hint := assistant.ReadingHintOf(t, abilityName, aStrategyBotReply)
+	for _, toolName := range everyToolThatExplainsAStrategyBot {
+		t.Run(toolName, func(t *testing.T) {
+			hint := assistant.ReadingHintOf(t, toolName, aStrategyBotReply)
 			for _, phrase := range []string{
 				"autoOrderEnabled",
 				"會真的在使用者的幣安帳戶上開倉與平倉",
@@ -167,12 +167,12 @@ func TestEveryAbilityThatAnswersWithAStrategyBotSaysAutoOrderReallyTrades(t *tes
 
 func TestWritingAStrategyBotNeverForwardsAutoOrder(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
-		t.Run(abilityName, func(t *testing.T) {
-			_, isDeclared := assistant.Tool(t, abilityName).Parameter("autoOrderEnabled")
+	for _, toolName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
+		t.Run(toolName, func(t *testing.T) {
+			_, isDeclared := assistant.Tool(t, toolName).Parameter("autoOrderEnabled")
 			assert.False(t, isDeclared)
 
-			request, err := assistant.RequestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"autoOrderEnabled": json.RawMessage(`true`)}))
+			request, err := assistant.RequestOf(t, toolName, aBotWriteForm(map[string]json.RawMessage{"autoOrderEnabled": json.RawMessage(`true`)}))
 
 			require.NoError(t, err)
 			assert.NotContains(t, string(request.Body), "autoOrderEnabled")

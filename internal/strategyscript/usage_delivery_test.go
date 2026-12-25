@@ -11,17 +11,17 @@ import (
 )
 
 // aScriptWriteForm is the least a strategy script can be written with, plus whatever this case adds.
-func aScriptWriteForm(extraBoxes map[string]json.RawMessage) map[string]json.RawMessage {
-	boxes := map[string]json.RawMessage{
+func aScriptWriteForm(extraParameters map[string]json.RawMessage) map[string]json.RawMessage {
+	parameters := map[string]json.RawMessage{
 		"id":     json.RawMessage(`"5"`),
 		"name":   json.RawMessage(`"二十根均線"`),
 		"script": json.RawMessage(`"package main"`),
 	}
-	for name, value := range extraBoxes {
-		boxes[name] = value
+	for name, value := range extraParameters {
+		parameters[name] = value
 	}
 
-	return boxes
+	return parameters
 }
 
 // Creating a script forwards the usage only when one is given; left out, the trading
@@ -42,12 +42,12 @@ func TestCreatingAStrategyScriptForwardsTheUsageOnlyWhenGiven(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			extraBoxes := map[string]json.RawMessage{}
+			extraParameters := map[string]json.RawMessage{}
 			if testCase.givenUsage != "" {
-				extraBoxes["usage"] = json.RawMessage(testCase.givenUsage)
+				extraParameters["usage"] = json.RawMessage(testCase.givenUsage)
 			}
 
-			request, err := assistant.RequestOf(t, "trading_create_strategy_script", aScriptWriteForm(extraBoxes))
+			request, err := assistant.RequestOf(t, "trading_create_strategy_script", aScriptWriteForm(extraParameters))
 
 			require.NoError(t, err)
 			if testCase.mustSend != "" {
@@ -61,24 +61,24 @@ func TestCreatingAStrategyScriptForwardsTheUsageOnlyWhenGiven(t *testing.T) {
 }
 
 func TestCreatingAStrategyScriptSaysWhatTheUsageIs(t *testing.T) {
-	ability := newAssistant(t).Tool(t, "trading_create_strategy_script")
+	tool := newAssistant(t).Tool(t, "trading_create_strategy_script")
 
-	usage, isDeclared := ability.Parameter("usage")
+	usage, isDeclared := tool.Parameter("usage")
 	require.True(t, isDeclared)
 	assert.False(t, usage.IsRequired)
 	assert.Equal(t, "chart 或 calculation（預設）", usage.Description)
-	assert.Contains(t, ability.Description, "要畫在圖上看的給 chart，要組策略、篩選或回測的給 calculation")
+	assert.Contains(t, tool.Description, "要畫在圖上看的給 chart，要組策略、篩選或回測的給 calculation")
 }
 
 // A rewrite never carries a usage: the trading service refuses a rewrite that does, so
 // one the assistant sends anyway is dropped rather than forwarded to be refused.
 func TestRewritingAStrategyScriptNeverCarriesAUsage(t *testing.T) {
 	assistant := newAssistant(t)
-	ability := assistant.Tool(t, "trading_update_strategy_script")
+	tool := assistant.Tool(t, "trading_update_strategy_script")
 
-	_, isDeclared := ability.Parameter("usage")
+	_, isDeclared := tool.Parameter("usage")
 	assert.False(t, isDeclared)
-	assert.Contains(t, ability.Description, "改用途用 trading_switch_strategy_script_usage")
+	assert.Contains(t, tool.Description, "改用途用 trading_switch_strategy_script_usage")
 
 	request, err := assistant.RequestOf(t, "trading_update_strategy_script", aScriptWriteForm(map[string]json.RawMessage{"usage": json.RawMessage(`"chart"`)}))
 	require.NoError(t, err)
@@ -135,14 +135,14 @@ func TestTheMarketplaceSaysScriptsCarryTheirUsageIntoCopies(t *testing.T) {
 func TestEveryUsageBoxSpellsTheSameTwoUsages(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, testCase := range []struct {
-		abilityName string
-		isRequired  bool
+		toolName   string
+		isRequired bool
 	}{
-		{abilityName: "trading_create_strategy_script", isRequired: false},
-		{abilityName: "trading_switch_strategy_script_usage", isRequired: true},
+		{toolName: "trading_create_strategy_script", isRequired: false},
+		{toolName: "trading_switch_strategy_script_usage", isRequired: true},
 	} {
-		t.Run(testCase.abilityName, func(t *testing.T) {
-			usage, isDeclared := assistant.Tool(t, testCase.abilityName).Parameter("usage")
+		t.Run(testCase.toolName, func(t *testing.T) {
+			usage, isDeclared := assistant.Tool(t, testCase.toolName).Parameter("usage")
 
 			require.True(t, isDeclared)
 			assert.Equal(t, testCase.isRequired, usage.IsRequired)

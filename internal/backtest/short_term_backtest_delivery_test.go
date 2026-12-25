@@ -14,9 +14,9 @@ import (
 
 func TestEveryBacktestForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range backtestAbilityNames {
-		t.Run(abilityName, func(t *testing.T) {
-			request, err := assistant.RequestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{
+	for _, toolName := range backtestToolNames {
+		t.Run(toolName, func(t *testing.T) {
+			request, err := assistant.RequestOf(t, toolName, backtestArgumentsWith(map[string]json.RawMessage{
 				"fillTiming":          json.RawMessage(`"nextOpen"`),
 				"validationStartTime": json.RawMessage(`"2026-01-21T00:00:00Z"`),
 			}))
@@ -30,12 +30,12 @@ func TestEveryBacktestForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
 
 func TestABacktestWithNeitherSendsWhatItSentBefore(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range backtestAbilityNames {
-		request, err := assistant.RequestOf(t, abilityName, backtestArgumentsWith(nil))
+	for _, toolName := range backtestToolNames {
+		request, err := assistant.RequestOf(t, toolName, backtestArgumentsWith(nil))
 
 		require.NoError(t, err)
-		assert.NotContains(t, string(request.Body), "fillTiming", abilityName)
-		assert.NotContains(t, string(request.Body), "validationStartTime", abilityName)
+		assert.NotContains(t, string(request.Body), "fillTiming", toolName)
+		assert.NotContains(t, string(request.Body), "validationStartTime", toolName)
 	}
 }
 
@@ -43,9 +43,9 @@ func TestEveryBacktestTeachesShortTermBacktesting(t *testing.T) {
 	assistant := newAssistant(t)
 	assert.Contains(t, assistant.Tool(t, "trading_backtest_strategy_script").Description,
 		"研發策略時給 validationStartTime：只拿調參段調參數，只拿驗證段判斷好壞")
-	for _, abilityName := range backtestAbilityNames {
-		assert.Contains(t, assistant.ParameterDescription(t, abilityName, "fillTiming"), "研發短線策略請用 nextOpen", abilityName)
-		assert.Contains(t, assistant.ParameterDescription(t, abilityName, "validationStartTime"), "兩段各自空手重演", abilityName)
+	for _, toolName := range backtestToolNames {
+		assert.Contains(t, assistant.ParameterDescription(t, toolName, "fillTiming"), "研發短線策略請用 nextOpen", toolName)
+		assert.Contains(t, assistant.ParameterDescription(t, toolName, "validationStartTime"), "兩段各自空手重演", toolName)
 	}
 
 	for _, reply := range []string{aSpotReportReply, aContractReportReply} {

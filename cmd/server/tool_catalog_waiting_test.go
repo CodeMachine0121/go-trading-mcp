@@ -38,7 +38,7 @@ var waitLimitsOfTheSlowTools = map[string]waitLimits{
 // in from the declaration: a tool that could not be asked would otherwise be skipped without a word.
 func TestEveryToolWaitsAsLongAsWrittenHere(t *testing.T) {
 	expected := map[string]waitLimits{}
-	for toolName := range everyAbilityTheTradingServiceOffers {
+	for toolName := range everyToolTheTradingServiceOffers {
 		expected[toolName] = waitLimitsOfTheSlowTools[toolName]
 	}
 	require.Len(t, expected, 114)

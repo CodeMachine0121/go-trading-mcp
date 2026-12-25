@@ -12,7 +12,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-var everySpotTradeJournalAbility = []string{
+var everySpotTradeJournalTool = []string{
 	"trading_record_spot_trade",
 	"trading_add_spot_trade_fill",
 	"trading_update_spot_trade_fill",
@@ -30,12 +30,12 @@ var everySpotTradeJournalAbility = []string{
 
 func buildTradeJournalRequest(
 	t *testing.T,
-	abilityName string,
-	boxes map[string]json.RawMessage,
+	toolName string,
+	parameters map[string]json.RawMessage,
 ) apitool.TradingServiceRequestVo {
 	t.Helper()
 
-	request, err := newAssistant(t).RequestOf(t, abilityName, boxes)
+	request, err := newAssistant(t).RequestOf(t, toolName, parameters)
 	require.NoError(t, err)
 
 	return request
@@ -44,7 +44,7 @@ func buildTradeJournalRequest(
 func TestEverySpotAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName  string
+		toolName     string
 		expectedVerb apitool.RequestVerb
 		expectedPath string
 	}{
@@ -62,15 +62,15 @@ func TestEverySpotAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 		{"trading_get_spot_trade_statistics", apitool.RequestVerbRead, "/spot-trade-records/statistics"},
 		{"trading_compare_spot_trades_with_backtest", apitool.RequestVerbRead, "/trading-strategies/7/spot-trade-comparison"},
 	}
-	require.Len(t, testCases, len(everySpotTradeJournalAbility))
+	require.Len(t, testCases, len(everySpotTradeJournalTool))
 
 	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
+		t.Run(testCase.toolName, func(t *testing.T) {
 			filledIn := assistant.EveryArgument()
 			filledIn["id"] = json.RawMessage(`"7"`)
 			filledIn["fillId"] = json.RawMessage(`"3"`)
 
-			request := buildTradeJournalRequest(t, testCase.abilityName, filledIn)
+			request := buildTradeJournalRequest(t, testCase.toolName, filledIn)
 
 			assert.Equal(t, testCase.expectedVerb, request.Verb)
 			assert.Equal(t, testCase.expectedPath, request.Path)
@@ -92,10 +92,10 @@ func TestRecordingASpotTradeSendsTheFirstBuyNested(t *testing.T) {
 
 func TestASpotTradeOffersNoDirectionAndNoLeverage(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range everySpotTradeJournalAbility {
-		for _, forbiddenBox := range []string{"direction", "leverage", "liquidity"} {
-			_, isDeclared := assistant.Tool(t, abilityName).Parameter(forbiddenBox)
-			assert.False(t, isDeclared, "%s 不該有 %s", abilityName, forbiddenBox)
+	for _, toolName := range everySpotTradeJournalTool {
+		for _, forbiddenParameter := range []string{"direction", "leverage", "liquidity"} {
+			_, isDeclared := assistant.Tool(t, toolName).Parameter(forbiddenParameter)
+			assert.False(t, isDeclared, "%s 不該有 %s", toolName, forbiddenParameter)
 		}
 	}
 }
@@ -103,7 +103,7 @@ func TestASpotTradeOffersNoDirectionAndNoLeverage(t *testing.T) {
 func TestEachSpotAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName  string
+		toolName     string
 		requiredness map[string]bool
 	}{
 		{"trading_record_spot_trade", map[string]bool{
@@ -132,17 +132,17 @@ func TestEachSpotAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) 
 		{"trading_get_spot_trade_statistics", map[string]bool{"period": false}},
 		{"trading_compare_spot_trades_with_backtest", map[string]bool{"id": true}},
 	}
-	require.Len(t, testCases, len(everySpotTradeJournalAbility))
+	require.Len(t, testCases, len(everySpotTradeJournalTool))
 
 	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
-			ability := assistant.Tool(t, testCase.abilityName)
-			require.Len(t, ability.Parameters, len(testCase.requiredness), "宣告了沒被釘住的欄位")
-			for boxName, isRequired := range testCase.requiredness {
-				box, isDeclared := ability.Parameter(boxName)
+		t.Run(testCase.toolName, func(t *testing.T) {
+			tool := assistant.Tool(t, testCase.toolName)
+			require.Len(t, tool.Parameters, len(testCase.requiredness), "宣告了沒被釘住的欄位")
+			for parameterName, isRequired := range testCase.requiredness {
+				parameter, isDeclared := tool.Parameter(parameterName)
 
-				require.True(t, isDeclared, boxName)
-				assert.Equal(t, isRequired, box.IsRequired, boxName)
+				require.True(t, isDeclared, parameterName)
+				assert.Equal(t, isRequired, parameter.IsRequired, parameterName)
 			}
 		})
 	}
@@ -151,7 +151,7 @@ func TestEachSpotAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) 
 func TestEverySpotAbilitySaysWhatWillGetItRefusedAndWhatToDo(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName     string
+		toolName        string
 		requiredPhrases []string
 	}{
 		{"trading_record_spot_trade", []string{
@@ -171,11 +171,11 @@ func TestEverySpotAbilitySaysWhatWillGetItRefusedAndWhatToDo(t *testing.T) {
 		{"trading_get_spot_trade_statistics", []string{"台股與加密貨幣分兩組", "金額不跨幣別加總", "以幾筆計", "不是 0%", "只計期間內平倉"}},
 		{"trading_compare_spot_trades_with_backtest", []string{"重演不計成本", "需要時間", "實盤照常", "不要立刻重送"}},
 	}
-	require.Len(t, testCases, len(everySpotTradeJournalAbility))
+	require.Len(t, testCases, len(everySpotTradeJournalTool))
 
 	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
-			description := assistant.Tool(t, testCase.abilityName).Description
+		t.Run(testCase.toolName, func(t *testing.T) {
+			description := assistant.Tool(t, testCase.toolName).Description
 			for _, phrase := range testCase.requiredPhrases {
 				assert.Contains(t, description, phrase)
 			}
@@ -185,15 +185,15 @@ func TestEverySpotAbilitySaysWhatWillGetItRefusedAndWhatToDo(t *testing.T) {
 
 func TestSpotQuantitiesPricesAndFeesSayWhatTheAssistantMustKnow(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_add_spot_trade_fill", "trading_update_spot_trade_fill"} {
+	for _, toolName := range []string{"trading_add_spot_trade_fill", "trading_update_spot_trade_fill"} {
 		for _, phrase := range []string{"台股以股計、須為整數", "1,000 股", "請他確認"} {
-			assert.Contains(t, assistant.ParameterDescription(t, abilityName, "quantity"), phrase, abilityName)
+			assert.Contains(t, assistant.ParameterDescription(t, toolName, "quantity"), phrase, toolName)
 		}
 		for _, phrase := range []string{"沒說即 0", "併入證交稅"} {
-			assert.Contains(t, assistant.ParameterDescription(t, abilityName, "fee"), phrase, abilityName)
+			assert.Contains(t, assistant.ParameterDescription(t, toolName, "fee"), phrase, toolName)
 		}
-		assert.Contains(t, assistant.ParameterDescription(t, abilityName, "price"), "不是機器人參考價；沒說先問他", abilityName)
-		assert.Contains(t, assistant.ParameterDescription(t, abilityName, "filledAt"), "省略即以現在記下；回覆後說出時間請他確認", abilityName)
+		assert.Contains(t, assistant.ParameterDescription(t, toolName, "price"), "不是機器人參考價；沒說先問他", toolName)
+		assert.Contains(t, assistant.ParameterDescription(t, toolName, "filledAt"), "省略即以現在記下；回覆後說出時間請他確認", toolName)
 	}
 
 	firstBuyFill := assistant.ParameterDescription(t, "trading_record_spot_trade", "firstBuyFill")
@@ -205,15 +205,15 @@ func TestSpotQuantitiesPricesAndFeesSayWhatTheAssistantMustKnow(t *testing.T) {
 func TestASpotPlanSaysWhichSideTheStopBelongsOn(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName string
-		boxName     string
+		toolName      string
+		parameterName string
 	}{
 		{"trading_update_spot_trade_plan", "plannedStopLossPrice"},
 		{"trading_record_spot_trade", "plan"},
 	}
 
 	for _, testCase := range testCases {
-		assert.Contains(t, assistant.ParameterDescription(t, testCase.abilityName, testCase.boxName), "低於第一筆買進價", testCase.abilityName)
+		assert.Contains(t, assistant.ParameterDescription(t, testCase.toolName, testCase.parameterName), "低於第一筆買進價", testCase.toolName)
 	}
 }
 
@@ -237,11 +237,11 @@ func TestASpotStrategyBoxSaysOnlyASpotStrategyFits(t *testing.T) {
 
 func TestSpotDefaultsAreLeftToTheTradingService(t *testing.T) {
 	testCases := []struct {
-		name           string
-		abilityName    string
-		givenBoxes     map[string]json.RawMessage
-		expectedQuery  map[string]string
-		absentFromBody []string
+		name            string
+		toolName        string
+		givenParameters map[string]json.RawMessage
+		expectedQuery   map[string]string
+		absentFromBody  []string
 	}{
 		{"listing sends no query of its own", "trading_list_spot_trades", map[string]json.RawMessage{}, map[string]string{}, nil},
 		{"listing forwards only what was given", "trading_list_spot_trades", map[string]json.RawMessage{
@@ -259,7 +259,7 @@ func TestSpotDefaultsAreLeftToTheTradingService(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			request := buildTradeJournalRequest(t, testCase.abilityName, testCase.givenBoxes)
+			request := buildTradeJournalRequest(t, testCase.toolName, testCase.givenParameters)
 
 			if len(testCase.expectedQuery) == 0 {
 				assert.Empty(t, request.Query)
@@ -276,28 +276,28 @@ func TestSpotDefaultsAreLeftToTheTradingService(t *testing.T) {
 
 func TestNoSpotAbilityLetsTheAssistantNameAnOwner(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range everySpotTradeJournalAbility {
-		for _, parameter := range assistant.Tool(t, abilityName).Parameters {
-			assert.NotContains(t, strings.ToLower(parameter.Name), "owner", abilityName)
-			assert.NotContains(t, strings.ToLower(parameter.Name), "user", abilityName)
+	for _, toolName := range everySpotTradeJournalTool {
+		for _, parameter := range assistant.Tool(t, toolName).Parameters {
+			assert.NotContains(t, strings.ToLower(parameter.Name), "owner", toolName)
+			assert.NotContains(t, strings.ToLower(parameter.Name), "user", toolName)
 		}
 	}
 }
 
 func TestOnlyTheSpotBacktestComparisonWaitsLikeABacktest(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range everySpotTradeJournalAbility {
+	for _, toolName := range everySpotTradeJournalTool {
 		filledIn := assistant.EveryArgument()
 		filledIn["id"] = json.RawMessage(`"7"`)
 		filledIn["fillId"] = json.RawMessage(`"3"`)
 
-		request := buildTradeJournalRequest(t, abilityName, filledIn)
+		request := buildTradeJournalRequest(t, toolName, filledIn)
 
-		if abilityName == "trading_compare_spot_trades_with_backtest" {
+		if toolName == "trading_compare_spot_trades_with_backtest" {
 			assert.Equal(t, 300*time.Second, request.ResponseWaitLimit)
 			continue
 		}
-		assert.Zero(t, request.ResponseWaitLimit, abilityName)
+		assert.Zero(t, request.ResponseWaitLimit, toolName)
 	}
 }
 

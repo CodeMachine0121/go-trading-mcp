@@ -32,24 +32,24 @@ func TestRecordingATradeSendsTheFirstEntryFillNested(t *testing.T) {
 }
 
 func TestRecordingATradeRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
-	ability := newAssistant(t).Tool(t, "trading_record_contract_trade")
+	tool := newAssistant(t).Tool(t, "trading_record_contract_trade")
 
-	for boxName, isRequired := range map[string]bool{
+	for parameterName, isRequired := range map[string]bool{
 		"symbol": true, "direction": true, "firstEntryFill": true,
 		"leverage": false, "tradingStrategyId": false, "setupTagIds": false,
 		"plan": false,
 	} {
-		box, isDeclared := ability.Parameter(boxName)
+		parameter, isDeclared := tool.Parameter(parameterName)
 
-		require.True(t, isDeclared, boxName)
-		assert.Equal(t, isRequired, box.IsRequired, boxName)
+		require.True(t, isDeclared, parameterName)
+		assert.Equal(t, isRequired, parameter.IsRequired, parameterName)
 	}
 }
 
 func TestEachAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName  string
+		toolName     string
 		requiredness map[string]bool
 	}{
 		{"trading_add_contract_trade_fill", map[string]bool{
@@ -72,13 +72,13 @@ func TestEachAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
 	}
 
 	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
-			ability := assistant.Tool(t, testCase.abilityName)
-			for boxName, isRequired := range testCase.requiredness {
-				box, isDeclared := ability.Parameter(boxName)
+		t.Run(testCase.toolName, func(t *testing.T) {
+			tool := assistant.Tool(t, testCase.toolName)
+			for parameterName, isRequired := range testCase.requiredness {
+				parameter, isDeclared := tool.Parameter(parameterName)
 
-				require.True(t, isDeclared, boxName)
-				assert.Equal(t, isRequired, box.IsRequired, boxName)
+				require.True(t, isDeclared, parameterName)
+				assert.Equal(t, isRequired, parameter.IsRequired, parameterName)
 			}
 		})
 	}
@@ -134,13 +134,13 @@ func TestGivenFillTimeIsForwarded(t *testing.T) {
 
 func TestTheFillTimeSaysNowIsTheDefaultAndHowToReportIt(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_add_contract_trade_fill", "trading_update_contract_trade_fill"} {
-		filledAt, isDeclared := assistant.Tool(t, abilityName).Parameter("filledAt")
+	for _, toolName := range []string{"trading_add_contract_trade_fill", "trading_update_contract_trade_fill"} {
+		filledAt, isDeclared := assistant.Tool(t, toolName).Parameter("filledAt")
 
-		require.True(t, isDeclared, abilityName)
-		assert.False(t, filledAt.IsRequired, abilityName)
+		require.True(t, isDeclared, toolName)
+		assert.False(t, filledAt.IsRequired, toolName)
 		for _, phrase := range []string{"省略即以現在記下", "回覆後說出時間請他確認"} {
-			assert.Contains(t, filledAt.Description, phrase, abilityName)
+			assert.Contains(t, filledAt.Description, phrase, toolName)
 		}
 	}
 	assert.Contains(t, assistant.ParameterDescription(t, "trading_record_contract_trade", "firstEntryFill"), `"filledAt":"2026-09-27T14:03:00+08:00"`)
@@ -149,8 +149,8 @@ func TestTheFillTimeSaysNowIsTheDefaultAndHowToReportIt(t *testing.T) {
 func TestEveryPriceBoxWarnsThatAReferencePriceIsNotTheRecordedPrice(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName     string
-		boxName         string
+		toolName        string
+		parameterName   string
 		requiredPhrases []string
 	}{
 		{"trading_add_contract_trade_fill", "price", []string{"使用者說的實際開倉價或平倉價，不是機器人參考價", "先問他"}},
@@ -160,12 +160,12 @@ func TestEveryPriceBoxWarnsThatAReferencePriceIsNotTheRecordedPrice(t *testing.T
 
 	for _, testCase := range testCases {
 		for _, phrase := range testCase.requiredPhrases {
-			assert.Contains(t, assistant.ParameterDescription(t, testCase.abilityName, testCase.boxName), phrase, testCase.abilityName)
+			assert.Contains(t, assistant.ParameterDescription(t, testCase.toolName, testCase.parameterName), phrase, testCase.toolName)
 		}
 	}
 }
 
-var everyTradeJournalAbility = []string{
+var everyTradeJournalTool = []string{
 	"trading_record_contract_trade",
 	"trading_add_contract_trade_fill",
 	"trading_update_contract_trade_fill",
@@ -190,7 +190,7 @@ var everyTradeJournalAbility = []string{
 func TestEveryAbilitySaysWhatWillGetItRefused(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName     string
+		toolName        string
 		requiredPhrases []string
 	}{
 		{"trading_record_contract_trade", []string{
@@ -215,11 +215,11 @@ func TestEveryAbilitySaysWhatWillGetItRefused(t *testing.T) {
 		{"trading_rename_trade_tag", []string{"跟著改名"}},
 		{"trading_delete_trade_tag", []string{"還貼在交易上的不能刪", "說出還有幾筆"}},
 	}
-	require.Len(t, testCases, len(everyTradeJournalAbility))
+	require.Len(t, testCases, len(everyTradeJournalTool))
 
 	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
-			description := assistant.Tool(t, testCase.abilityName).Description
+		t.Run(testCase.toolName, func(t *testing.T) {
+			description := assistant.Tool(t, testCase.toolName).Description
 			for _, phrase := range testCase.requiredPhrases {
 				assert.Contains(t, description, phrase)
 			}
@@ -248,27 +248,27 @@ func TestTheDefaultsTheDescriptionsPromiseAreLeftToTheTradingService(t *testing.
 
 func TestNoTradeJournalAbilityLetsTheAssistantNameAnOwner(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range everyTradeJournalAbility {
-		for _, parameter := range assistant.Tool(t, abilityName).Parameters {
-			assert.NotContains(t, strings.ToLower(parameter.Name), "owner", abilityName)
-			assert.NotContains(t, strings.ToLower(parameter.Name), "user", abilityName)
+	for _, toolName := range everyTradeJournalTool {
+		for _, parameter := range assistant.Tool(t, toolName).Parameters {
+			assert.NotContains(t, strings.ToLower(parameter.Name), "owner", toolName)
+			assert.NotContains(t, strings.ToLower(parameter.Name), "user", toolName)
 		}
 	}
 }
 
 func TestOnlyTheBacktestComparisonWaitsLikeABacktest(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range everyTradeJournalAbility {
+	for _, toolName := range everyTradeJournalTool {
 		filledIn := assistant.EveryArgument()
 		filledIn["id"] = json.RawMessage(`"7"`)
 
-		request := buildTradeJournalRequest(t, abilityName, filledIn)
+		request := buildTradeJournalRequest(t, toolName, filledIn)
 
-		if abilityName == "trading_compare_contract_trades_with_backtest" {
+		if toolName == "trading_compare_contract_trades_with_backtest" {
 			assert.Equal(t, 300*time.Second, request.ResponseWaitLimit)
 			continue
 		}
-		assert.Zero(t, request.ResponseWaitLimit, abilityName)
+		assert.Zero(t, request.ResponseWaitLimit, toolName)
 	}
 }
 
@@ -281,11 +281,11 @@ func TestRecordingATradeShowsAnEntryRecordAndItsRequiredFields(t *testing.T) {
 
 func TestNoContractJournalAbilitySpeaksOfFills(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range everyTradeJournalAbility {
-		definition := assistant.Tool(t, abilityName)
-		assert.NotContains(t, definition.Description, "成交", abilityName)
+	for _, toolName := range everyTradeJournalTool {
+		definition := assistant.Tool(t, toolName)
+		assert.NotContains(t, definition.Description, "成交", toolName)
 		for _, parameter := range definition.Parameters {
-			assert.NotContains(t, parameter.Description, "成交", "%s 的 %s", abilityName, parameter.Name)
+			assert.NotContains(t, parameter.Description, "成交", "%s 的 %s", toolName, parameter.Name)
 		}
 	}
 }

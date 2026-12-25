@@ -22,11 +22,11 @@ func TestNoAbilitySaysAutoOrderDoesNotPlaceOrdersYet(t *testing.T) {
 
 func TestNoAbilityWritesABinanceTradingKeyOrSwitchesAutoOrder(t *testing.T) {
 	for _, apiTool := range newAssistant(t).Tools() {
-		everyBoxFilledIn := map[string]json.RawMessage{}
+		everyParameterFilledIn := map[string]json.RawMessage{}
 		for _, parameter := range apiTool.Parameters {
-			everyBoxFilledIn[parameter.Name] = json.RawMessage(`"7"`)
+			everyParameterFilledIn[parameter.Name] = json.RawMessage(`"7"`)
 		}
-		request, err := apiTool.RequestFrom(t, everyBoxFilledIn)
+		request, err := apiTool.RequestFrom(t, everyParameterFilledIn)
 		require.NoError(t, err, apiTool.Name)
 
 		assert.NotContains(t, request.Path, "/auto-order", apiTool.Name)

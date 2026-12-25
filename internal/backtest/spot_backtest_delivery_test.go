@@ -20,14 +20,14 @@ import (
 // this catalogue's.
 func TestNoAbilityOffersATradingModeToChoose(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			ability := assistant.Tool(t, abilityName)
+		t.Run(toolName, func(t *testing.T) {
+			tool := assistant.Tool(t, toolName)
 
-			_, isDeclared := ability.Parameter("tradingMode")
+			_, isDeclared := tool.Parameter("tradingMode")
 			assert.False(t, isDeclared, "這個服務只重演現貨，沒有模式可挑")
 
 			// And the old advice is gone with the parameter. A description still naming
@@ -40,10 +40,10 @@ func TestNoAbilityOffersATradingModeToChoose(t *testing.T) {
 			for _, removedSpelling := range []string{
 				"longShort", "leveragedLong", "shortOnly",
 			} {
-				assert.NotContains(t, ability.Description, removedSpelling)
-				for _, box := range ability.Parameters {
-					assert.NotContainsf(t, box.Description, removedSpelling,
-						"那三個拼法還留在 %s 這一格的說明裡", box.Name)
+				assert.NotContains(t, tool.Description, removedSpelling)
+				for _, parameter := range tool.Parameters {
+					assert.NotContainsf(t, parameter.Description, removedSpelling,
+						"那三個拼法還留在 %s 這一格的說明裡", parameter.Name)
 				}
 			}
 		})
@@ -61,17 +61,17 @@ func TestBothBacktestsReadTheSameConditionsOutOfOneList(t *testing.T) {
 	// in its address, the script backtest declares too — and word for word, because both
 	// read it out of the same shared list. Matching only the names would pass a second
 	// copy of the list that had drifted a sentence.
-	for _, strategyBacktestBox := range strategyBacktest.Parameters {
-		if strategyBacktestBox.Name == "id" {
+	for _, strategyBacktestParameter := range strategyBacktest.Parameters {
+		if strategyBacktestParameter.Name == "id" {
 			continue
 		}
 
-		scriptBacktestBox, isDeclared := scriptBacktest.Parameter(strategyBacktestBox.Name)
+		scriptBacktestParameter, isDeclared := scriptBacktest.Parameter(strategyBacktestParameter.Name)
 
 		require.True(t, isDeclared,
-			"這一欄兩支回測都要，應該還是共用的那一份：%s", strategyBacktestBox.Name)
-		assert.Equal(t, strategyBacktestBox, scriptBacktestBox,
-			"這一欄在兩支上不一樣，代表共用的那一份被抄成了兩份：%s", strategyBacktestBox.Name)
+			"這一欄兩支回測都要，應該還是共用的那一份：%s", strategyBacktestParameter.Name)
+		assert.Equal(t, strategyBacktestParameter, scriptBacktestParameter,
+			"這一欄在兩支上不一樣，代表共用的那一份被抄成了兩份：%s", strategyBacktestParameter.Name)
 	}
 }
 
@@ -80,22 +80,22 @@ func TestBothBacktestsReadTheSameConditionsOutOfOneList(t *testing.T) {
 // endpoint actually use it.
 func TestBothBacktestsTakeTheSameTwoExitDistances(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			for _, boxName := range []string{"stopLossPercentage", "takeProfitPercentage"} {
-				box, isDeclared := assistant.Tool(t, abilityName).Parameter(boxName)
+		t.Run(toolName, func(t *testing.T) {
+			for _, parameterName := range []string{"stopLossPercentage", "takeProfitPercentage"} {
+				parameter, isDeclared := assistant.Tool(t, toolName).Parameter(parameterName)
 
 				require.True(t, isDeclared,
-					"沒有這一欄，助手算不出一組停損的代價：%s", boxName)
+					"沒有這一欄，助手算不出一組停損的代價：%s", parameterName)
 				// A backtest that simulates no exits is the ordinary one, and was the
 				// only one until now.
-				assert.False(t, box.IsRequired)
+				assert.False(t, parameter.IsRequired)
 				// Money and every other exact decimal in this catalogue travels as a
 				// string.
-				assert.Equal(t, string(apitool.ToolParameterKindString), box.Kind)
+				assert.Equal(t, string(apitool.ToolParameterKindString), parameter.Kind)
 			}
 		})
 	}
@@ -144,20 +144,20 @@ func TestBacktestingAScriptSaysWhyTheStopCountMatters(t *testing.T) {
 // rather than a rule somebody has to remember.
 func TestBothBacktestsTakeTheSameTwoCostRates(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			for _, boxName := range []string{"entryCostPercentage", "exitCostPercentage"} {
-				box, isDeclared := assistant.Tool(t, abilityName).Parameter(boxName)
+		t.Run(toolName, func(t *testing.T) {
+			for _, parameterName := range []string{"entryCostPercentage", "exitCostPercentage"} {
+				parameter, isDeclared := assistant.Tool(t, toolName).Parameter(parameterName)
 
 				require.True(t, isDeclared,
-					"沒有這一欄，助手每一次重演都在比一個交易免費的世界：%s", boxName)
+					"沒有這一欄，助手每一次重演都在比一個交易免費的世界：%s", parameterName)
 				// A backtest that pays nothing is the ordinary one, and was the only
 				// one until now.
-				assert.False(t, box.IsRequired)
-				assert.Equal(t, string(apitool.ToolParameterKindString), box.Kind)
+				assert.False(t, parameter.IsRequired)
+				assert.Equal(t, string(apitool.ToolParameterKindString), parameter.Kind)
 			}
 		})
 	}
@@ -218,16 +218,16 @@ func TestBothBacktestsSayHowToReadACostedReportCard(t *testing.T) {
 // an assistant able to send one and watch it work.
 func TestNeitherBacktestTakesALeverage(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			for _, boxName := range []string{"leverage", "maintenanceMarginRate"} {
-				_, isDeclared := assistant.Tool(t, abilityName).Parameter(boxName)
+		t.Run(toolName, func(t *testing.T) {
+			for _, parameterName := range []string{"leverage", "maintenanceMarginRate"} {
+				_, isDeclared := assistant.Tool(t, toolName).Parameter(parameterName)
 
 				assert.False(t, isDeclared,
-					"這個服務借不到錢，這一欄只會讓助手送出一個必定被拒絕的值：%s", boxName)
+					"這個服務借不到錢，這一欄只會讓助手送出一個必定被拒絕的值：%s", parameterName)
 			}
 		})
 	}
@@ -276,8 +276,8 @@ func TestTheEntryCostIsTakenOfWhatWasPutDown(t *testing.T) {
 func TestBothBacktestsSayTheyOnlyEverTradeSpot(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName string
-		mustSay     []string
+		toolName string
+		mustSay  []string
 	}{
 		{"trading_backtest_strategy_script", []string{
 			"**現貨**行情", "只買進與賣出平倉，沒有放空、槓桿或交易模式", "改用 trading_backtest_contract_strategy_script",
@@ -288,18 +288,18 @@ func TestBothBacktestsSayTheyOnlyEverTradeSpot(t *testing.T) {
 	}
 
 	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
-			ability := assistant.Tool(t, testCase.abilityName)
+		t.Run(testCase.toolName, func(t *testing.T) {
+			tool := assistant.Tool(t, testCase.toolName)
 
 			for _, phrase := range testCase.mustSay {
-				assert.Contains(t, ability.Description, phrase)
+				assert.Contains(t, tool.Description, phrase)
 			}
-			for _, boxName := range []string{"tradingMode", "leverage"} {
-				_, isDeclared := ability.Parameter(boxName)
-				assert.False(t, isDeclared, boxName)
+			for _, parameterName := range []string{"tradingMode", "leverage"} {
+				_, isDeclared := tool.Parameter(parameterName)
+				assert.False(t, isDeclared, parameterName)
 			}
-			assert.NotContains(t, ability.Description, "這個服務目前不做")
-			assert.NotContains(t, ability.Description, "這個服務目前只重演現貨")
+			assert.NotContains(t, tool.Description, "這個服務目前不做")
+			assert.NotContains(t, tool.Description, "這個服務目前只重演現貨")
 		})
 	}
 }
@@ -311,11 +311,11 @@ func TestBothBacktestsSayTheyOnlyEverTradeSpot(t *testing.T) {
 // figure the assistant then goes looking for, does not find, and answers around.
 func TestNoBacktestPromisesAWipeOutCount(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
 	} {
-		assert.NotContains(t, assistant.Tool(t, abilityName).Description, "liquidationExitCount", abilityName)
+		assert.NotContains(t, assistant.Tool(t, toolName).Description, "liquidationExitCount", toolName)
 	}
 
 	hint := assistant.ReadingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
@@ -328,16 +328,16 @@ func TestNoBacktestPromisesAWipeOutCount(t *testing.T) {
 // Both spot backtests offer slippage, optional, as a string — the same parameter a contract backtest has.
 func TestBothSpotBacktestsOfferSlippageWithoutDemandingIt(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			box, isDeclared := assistant.Tool(t, abilityName).Parameter("slippagePercentage")
+		t.Run(toolName, func(t *testing.T) {
+			parameter, isDeclared := assistant.Tool(t, toolName).Parameter("slippagePercentage")
 
 			require.True(t, isDeclared)
-			assert.False(t, box.IsRequired)
-			assert.Equal(t, string(apitool.ToolParameterKindString), box.Kind)
+			assert.False(t, parameter.IsRequired)
+			assert.Equal(t, string(apitool.ToolParameterKindString), parameter.Kind)
 		})
 	}
 }
@@ -346,11 +346,11 @@ func TestBothSpotBacktestsOfferSlippageWithoutDemandingIt(t *testing.T) {
 // description has to say so, and say which fills move.
 func TestTheSlippageBoxSaysWhatCannotBeDiscoveredBySending(t *testing.T) {
 	assistant := newAssistant(t)
-	box, isDeclared := assistant.Tool(t, "trading_backtest_strategy_script").Parameter("slippagePercentage")
+	parameter, isDeclared := assistant.Tool(t, "trading_backtest_strategy_script").Parameter("slippagePercentage")
 	require.True(t, isDeclared)
 
-	assert.Contains(t, box.Description, "每次成交的不利滑點（強平不算）")
-	assert.Contains(t, box.Description, "不給就是不計，成績偏樂觀")
+	assert.Contains(t, parameter.Description, "每次成交的不利滑點（強平不算）")
+	assert.Contains(t, parameter.Description, "不給就是不計，成績偏樂觀")
 	// The range is the trading service's to say.
 	assistant.AssertRefusalReaches(t, "trading_backtest_strategy_script", "滑點不得為負——負的滑點等於每一筆都成交得比市價好")
 	assistant.AssertRefusalReaches(t, "trading_backtest_strategy_script", "滑點不得超過 100%——那會讓賣出的成交價變成負數")
@@ -359,11 +359,11 @@ func TestTheSlippageBoxSaysWhatCannotBeDiscoveredBySending(t *testing.T) {
 // What the assistant gives is sent as it is; what it leaves blank is not sent at all.
 func TestTheSpotBacktestsForwardSlippageOnlyWhenGiven(t *testing.T) {
 	assistant := newAssistant(t)
-	for abilityName, path := range map[string]string{
+	for toolName, path := range map[string]string{
 		"trading_backtest_strategy_script":  "/backtests",
 		"trading_backtest_trading_strategy": "/trading-strategies/11/backtests",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
+		t.Run(toolName, func(t *testing.T) {
 			arguments := map[string]json.RawMessage{
 				"id":             json.RawMessage(`11`),
 				"symbol":         json.RawMessage(`"BTCUSDT"`),
@@ -372,14 +372,14 @@ func TestTheSpotBacktestsForwardSlippageOnlyWhenGiven(t *testing.T) {
 				"initialCapital": json.RawMessage(`"10000"`),
 			}
 
-			blank, err := assistant.RequestOf(t, abilityName, arguments)
+			blank, err := assistant.RequestOf(t, toolName, arguments)
 			require.NoError(t, err)
 			assert.Equal(t, path, blank.Path)
 			assert.NotContains(t, string(blank.Body), "slippagePercentage")
 			assert.Contains(t, string(blank.Body), `"initialCapital":"10000"`)
 
 			arguments["slippagePercentage"] = json.RawMessage(`"0.05"`)
-			given, err := assistant.RequestOf(t, abilityName, arguments)
+			given, err := assistant.RequestOf(t, toolName, arguments)
 			require.NoError(t, err)
 			assert.Contains(t, string(given.Body), `"slippagePercentage":"0.05"`)
 		})

@@ -26,29 +26,29 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 func TestTheContractSeriesAreAskedForOneContractOverOneStretch(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName  string
+		toolName     string
 		expectedPath string
 		takesStretch bool
 	}{
-		{abilityName: "trading_list_contract_funding_rate_settlements",
+		{toolName: "trading_list_contract_funding_rate_settlements",
 			expectedPath: "/contract-funding-rate-settlements", takesStretch: true},
-		{abilityName: "trading_list_contract_position_statistics",
+		{toolName: "trading_list_contract_position_statistics",
 			expectedPath: "/contract-position-statistics", takesStretch: true},
-		{abilityName: "trading_get_contract_maintenance_margin_tiers",
+		{toolName: "trading_get_contract_maintenance_margin_tiers",
 			expectedPath: "/contract-maintenance-margin-tiers"},
 	}
 
 	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
+		t.Run(testCase.toolName, func(t *testing.T) {
 			filledIn := map[string]json.RawMessage{
 				"symbol":    json.RawMessage(`"BTCUSDT"`),
 				"startTime": json.RawMessage(`"2026-09-21T08:00:00Z"`),
 				"endTime":   json.RawMessage(`"2026-09-23T08:00:00Z"`),
 			}
 
-			request, buildError := assistant.RequestOf(t, testCase.abilityName, filledIn)
+			request, buildError := assistant.RequestOf(t, testCase.toolName, filledIn)
 			delete(filledIn, "symbol")
-			_, withoutSymbolError := assistant.RequestOf(t, testCase.abilityName, filledIn)
+			_, withoutSymbolError := assistant.RequestOf(t, testCase.toolName, filledIn)
 
 			require.NoError(t, buildError)
 			assert.Equal(t, testCase.expectedPath, request.Path)

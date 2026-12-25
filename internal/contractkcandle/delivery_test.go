@@ -93,14 +93,14 @@ var contractCandleFigureNames = []string{
 // assistant leaves out.
 func TestWritingAContractCandleAsksForEveryFigure(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_create_contract_k_candle", "trading_update_contract_k_candle"} {
-		t.Run(abilityName, func(t *testing.T) {
-			ability := assistant.Tool(t, abilityName)
-			for _, boxName := range contractCandleFigureNames {
-				box, isDeclared := ability.Parameter(boxName)
+	for _, toolName := range []string{"trading_create_contract_k_candle", "trading_update_contract_k_candle"} {
+		t.Run(toolName, func(t *testing.T) {
+			tool := assistant.Tool(t, toolName)
+			for _, parameterName := range contractCandleFigureNames {
+				parameter, isDeclared := tool.Parameter(parameterName)
 
-				require.True(t, isDeclared, boxName)
-				assert.True(t, box.IsRequired, "合約 K 線每一項都必填：%s", boxName)
+				require.True(t, isDeclared, parameterName)
+				assert.True(t, parameter.IsRequired, "合約 K 線每一項都必填：%s", parameterName)
 			}
 		})
 	}
@@ -139,19 +139,19 @@ func TestAWrittenContractCandleCarriesItsPriceLines(t *testing.T) {
 func TestAContractCandleMissingALineNeverLeavesTheConnector(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName string
-		leftOut     string
+		toolName string
+		leftOut  string
 	}{
-		{abilityName: "trading_create_contract_k_candle", leftOut: "indexOpen"},
-		{abilityName: "trading_update_contract_k_candle", leftOut: "premiumIndexClose"},
+		{toolName: "trading_create_contract_k_candle", leftOut: "indexOpen"},
+		{toolName: "trading_update_contract_k_candle", leftOut: "premiumIndexClose"},
 	}
 
 	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
+		t.Run(testCase.toolName, func(t *testing.T) {
 			filledIn := filledInContractCandle()
 			delete(filledIn, testCase.leftOut)
 
-			_, err := assistant.RequestOf(t, testCase.abilityName, filledIn)
+			_, err := assistant.RequestOf(t, testCase.toolName, filledIn)
 
 			assert.ErrorContains(t, err, testCase.leftOut)
 		})
@@ -171,10 +171,10 @@ func TestTheContractSeriesAsksForAnIntervalTheWayTheSpotOneDoes(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "100", request.Query["displayableCandleCount"])
-	for _, boxName := range []string{"interval", "displayableCandleCount"} {
-		box, isDeclared := assistant.Tool(t, "trading_get_contract_k_candle_series").Parameter(boxName)
-		require.True(t, isDeclared, boxName)
-		assert.False(t, box.IsRequired, "兩種說法都不給時由系統挑，所以兩格都不是必填：%s", boxName)
+	for _, parameterName := range []string{"interval", "displayableCandleCount"} {
+		parameter, isDeclared := assistant.Tool(t, "trading_get_contract_k_candle_series").Parameter(parameterName)
+		require.True(t, isDeclared, parameterName)
+		assert.False(t, parameter.IsRequired, "兩種說法都不給時由系統挑，所以兩格都不是必填：%s", parameterName)
 	}
 }
 
@@ -194,15 +194,15 @@ func TestEveryContractReadSaysWhatWillGetItRefused(t *testing.T) {
 // more to do it: the same two parameters, the same lookback for both.
 func TestSyncingAContractHistoryStillAsksForOnlyTheSymbolAndTheLookback(t *testing.T) {
 	assistant := newAssistant(t)
-	ability := assistant.Tool(t, "trading_sync_contract_k_candle_history")
+	tool := assistant.Tool(t, "trading_sync_contract_k_candle_history")
 
-	boxes := map[string]bool{}
-	for _, parameter := range ability.Parameters {
-		boxes[parameter.Name] = parameter.IsRequired
+	parameters := map[string]bool{}
+	for _, parameter := range tool.Parameters {
+		parameters[parameter.Name] = parameter.IsRequired
 	}
 
-	assert.Equal(t, map[string]bool{"symbol": true, "lookbackDays": true}, boxes)
-	progressBoxes := assistant.Tool(t, "trading_get_contract_k_candle_history_sync").Parameters
-	require.Len(t, progressBoxes, 1)
-	assert.Equal(t, "id", progressBoxes[0].Name)
+	assert.Equal(t, map[string]bool{"symbol": true, "lookbackDays": true}, parameters)
+	progressParameters := assistant.Tool(t, "trading_get_contract_k_candle_history_sync").Parameters
+	require.Len(t, progressParameters, 1)
+	assert.Equal(t, "id", progressParameters[0].Name)
 }

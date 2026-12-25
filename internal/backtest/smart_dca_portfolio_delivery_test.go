@@ -51,8 +51,8 @@ func TestTheSpotBacktestsSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 	}
 
 	for _, testCase := range testCases {
-		for abilityName, path := range spotBacktestPaths {
-			t.Run(testCase.name+" "+abilityName, func(t *testing.T) {
+		for toolName, path := range spotBacktestPaths {
+			t.Run(testCase.name+" "+toolName, func(t *testing.T) {
 				expectedBody := maps.Clone(stretch)
 				for _, settings := range testCase.settings {
 					maps.Copy(expectedBody, settings)
@@ -60,7 +60,7 @@ func TestTheSpotBacktestsSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 				arguments := maps.Clone(expectedBody)
 				arguments["id"] = json.RawMessage(`11`)
 
-				request, err := assistant.RequestOf(t, abilityName, arguments)
+				request, err := assistant.RequestOf(t, toolName, arguments)
 
 				require.NoError(t, err)
 				assert.Equal(t, path, request.Path)
@@ -82,16 +82,16 @@ func TestOnlyTheSpotBacktestsOfferSmartDCAAndPortfolios(t *testing.T) {
 		"portfolio":        apitool.ToolParameterKindObject,
 	}
 
-	for _, abilityName := range backtestAbilityNames {
-		_, isSpot := spotBacktestPaths[abilityName]
-		for _, boxName := range spotOnlyBacktestBoxes {
-			t.Run(abilityName+" "+boxName, func(t *testing.T) {
-				box, isDeclared := assistant.Tool(t, abilityName).Parameter(boxName)
+	for _, toolName := range backtestToolNames {
+		_, isSpot := spotBacktestPaths[toolName]
+		for _, parameterName := range spotOnlyBacktestParameters {
+			t.Run(toolName+" "+parameterName, func(t *testing.T) {
+				parameter, isDeclared := assistant.Tool(t, toolName).Parameter(parameterName)
 
 				assert.Equal(t, isSpot, isDeclared)
 				if isSpot {
-					assert.False(t, box.IsRequired)
-					assert.Equal(t, string(expectedKinds[boxName]), box.Kind)
+					assert.False(t, parameter.IsRequired)
+					assert.Equal(t, string(expectedKinds[parameterName]), parameter.Kind)
 				}
 			})
 		}
@@ -100,10 +100,10 @@ func TestOnlyTheSpotBacktestsOfferSmartDCAAndPortfolios(t *testing.T) {
 
 func TestAContractBacktestWithoutStartingCapitalIsHeldBack(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_backtest_contract_strategy_script", "trading_backtest_contract_trading_strategy",
 	} {
-		_, err := assistant.RequestOf(t, abilityName,
+		_, err := assistant.RequestOf(t, toolName,
 			map[string]json.RawMessage{
 				"id":        json.RawMessage(`11`),
 				"symbol":    json.RawMessage(`"BTCUSDT"`),
@@ -111,8 +111,8 @@ func TestAContractBacktestWithoutStartingCapitalIsHeldBack(t *testing.T) {
 				"endTime":   json.RawMessage(`"2026-02-01T00:00:00Z"`),
 			})
 
-		require.ErrorIs(t, err, apitool.ErrRequiredArgumentMissing, abilityName)
-		assert.ErrorContains(t, err, "initialCapital", abilityName)
+		require.ErrorIs(t, err, apitool.ErrRequiredArgumentMissing, toolName)
+		assert.ErrorContains(t, err, "initialCapital", toolName)
 	}
 }
 
@@ -130,12 +130,12 @@ func TestLookingAtABacktestRunTeachesSubmittingASmartDCAAndAPortfolio(t *testing
 		assert.Contains(t, guide, taught)
 	}
 
-	for abilityName := range spotBacktestPaths {
-		description := assistant.Tool(t, abilityName).Description
-		assert.Contains(t, description, "定期定額累積", abilityName)
-		assert.Contains(t, description, "投資組合", abilityName)
-		for _, pointingBox := range []string{"executionMode", "portfolio"} {
-			assert.Contains(t, assistant.ParameterDescription(t, abilityName, pointingBox), "trading_get_backtest_run", abilityName)
+	for toolName := range spotBacktestPaths {
+		description := assistant.Tool(t, toolName).Description
+		assert.Contains(t, description, "定期定額累積", toolName)
+		assert.Contains(t, description, "投資組合", toolName)
+		for _, pointingParameter := range []string{"executionMode", "portfolio"} {
+			assert.Contains(t, assistant.ParameterDescription(t, toolName, pointingParameter), "trading_get_backtest_run", toolName)
 		}
 	}
 }
@@ -215,9 +215,9 @@ func TestASmartDCAThatIsNotFinishedOrOnlySubmittedIsHandedOnUntouched(t *testing
 		assert.Equal(t, reply, assistant.ReplyOf(t, "trading_get_backtest_run",
 			apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: reply}).Content)
 
-		for abilityName := range spotBacktestPaths {
-			assert.Equal(t, reply, assistant.ReplyOf(t, abilityName,
-				apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: reply}).Content, abilityName)
+		for toolName := range spotBacktestPaths {
+			assert.Equal(t, reply, assistant.ReplyOf(t, toolName,
+				apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: reply}).Content, toolName)
 		}
 	}
 }
@@ -234,13 +234,13 @@ func TestARefusedSmartDCAOrPortfolioReachesTheAssistantWordForWord(t *testing.T)
 	}
 
 	for _, refusal := range refusals {
-		for abilityName := range spotBacktestPaths {
-			relayed := assistant.ReplyOf(t, abilityName, apitool.TradingServiceResponseVo{
+		for toolName := range spotBacktestPaths {
+			relayed := assistant.ReplyOf(t, toolName, apitool.TradingServiceResponseVo{
 				Outcome: apitool.TradingServiceRefused, Content: refusal,
 			})
 
-			assert.True(t, relayed.IsError, abilityName)
-			assert.Equal(t, refusal, relayed.Content, abilityName)
+			assert.True(t, relayed.IsError, toolName)
+			assert.Equal(t, refusal, relayed.Content, toolName)
 		}
 	}
 }

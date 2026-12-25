@@ -21,7 +21,7 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 	})
 }
 
-var everyAbilityThatWritesOrReadsATradingStrategy = []string{
+var everyToolThatWritesOrReadsATradingStrategy = []string{
 	"trading_create_trading_strategy", "trading_get_trading_strategy", "trading_update_trading_strategy",
 }
 
@@ -42,9 +42,9 @@ func TestEveryTradingStrategyAbilitySaysTheDirectionMovedToBotsAndBacktests(t *t
 	assert.Contains(t, assistant.Tool(t, "trading_get_trading_strategy").Description,
 		"它沒有交易方向，方向在機器人或合約回測上")
 
-	for _, abilityName := range everyAbilityThatWritesOrReadsATradingStrategy {
-		t.Run(abilityName, func(t *testing.T) {
-			description := assistant.Tool(t, abilityName).Description
+	for _, toolName := range everyToolThatWritesOrReadsATradingStrategy {
+		t.Run(toolName, func(t *testing.T) {
+			description := assistant.Tool(t, toolName).Description
 
 			assert.NotContains(t, description, "記著自己的交易模式")
 			assert.NotContains(t, description, "另外帶著它的交易模式")
@@ -57,20 +57,20 @@ func TestEveryTradingStrategyAbilitySaysTheDirectionMovedToBotsAndBacktests(t *t
 // anyway is dropped rather than forwarded to be refused.
 func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_create_trading_strategy",
 		"trading_update_trading_strategy",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			ability := assistant.Tool(t, abilityName)
+		t.Run(toolName, func(t *testing.T) {
+			tool := assistant.Tool(t, toolName)
 
-			marketDataKind, isDeclared := ability.Parameter("marketDataKind")
+			marketDataKind, isDeclared := tool.Parameter("marketDataKind")
 			require.True(t, isDeclared)
 			for _, phrase := range []string{"建立後不得更換", "每個來源的腳本都要吃同一種"} {
 				assert.Contains(t, marketDataKind.Description, phrase)
 			}
 
-			_, isDeclared = ability.Parameter("tradingMode")
+			_, isDeclared = tool.Parameter("tradingMode")
 			assert.False(t, isDeclared, "交易策略不再有交易模式，這一格在助理就會填")
 		})
 	}
@@ -110,9 +110,9 @@ func TestCreatingATradingStrategySaysAContractOneFitsAContractBot(t *testing.T) 
 
 func TestBothTradingStrategyWritesSayOnlyCalculationScriptsMayBeSignalSources(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
-		t.Run(abilityName, func(t *testing.T) {
-			signalSources, isDeclared := assistant.Tool(t, abilityName).Parameter("signalSources")
+	for _, toolName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
+		t.Run(toolName, func(t *testing.T) {
+			signalSources, isDeclared := assistant.Tool(t, toolName).Parameter("signalSources")
 
 			require.True(t, isDeclared)
 			assert.Contains(t, signalSources.Description, "只能指名你自己的（含市集副本）、計算用的策略腳本")
@@ -127,20 +127,20 @@ func TestBothTradingStrategyWritesSayOnlyCalculationScriptsMayBeSignalSources(t 
 // handed a tool with no parameters cannot build anything at all.
 func TestWritingATradingStrategyStillAsksForEverythingItAlwaysDid(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_create_trading_strategy",
 		"trading_update_trading_strategy",
 	} {
-		t.Run(abilityName, func(t *testing.T) {
-			ability := assistant.Tool(t, abilityName)
+		t.Run(toolName, func(t *testing.T) {
+			tool := assistant.Tool(t, toolName)
 
-			for _, boxName := range []string{
+			for _, parameterName := range []string{
 				"name", "signalSources", "buyCondition", "sellCondition",
 			} {
-				box, isDeclared := ability.Parameter(boxName)
+				parameter, isDeclared := tool.Parameter(parameterName)
 
-				require.Truef(t, isDeclared, "少了這一格就拼不出一份交易策略：%s", boxName)
-				assert.NotEmptyf(t, box.Description, "這一格沒有說明：%s", boxName)
+				require.Truef(t, isDeclared, "少了這一格就拼不出一份交易策略：%s", parameterName)
+				assert.NotEmptyf(t, parameter.Description, "這一格沒有說明：%s", parameterName)
 			}
 		})
 	}

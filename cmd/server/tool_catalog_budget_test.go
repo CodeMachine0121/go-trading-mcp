@@ -18,8 +18,8 @@ const (
 	maximumReadingHintCharacters = 1000
 
 	// A sentence this long on more than two tools belongs in the instructions.
-	longSentenceCharacters          = 30
-	maximumAbilitiesPerLongSentence = 2
+	longSentenceCharacters      = 30
+	maximumToolsPerLongSentence = 2
 )
 
 // approximateTokensOf counts one for each Chinese or full-width character and one for
@@ -36,7 +36,7 @@ func approximateTokensOf(text string) int {
 }
 
 func TestNoLongSentenceIsRepeatedAcrossAbilities(t *testing.T) {
-	abilityNamesBySentence := map[string][]string{}
+	toolNamesBySentence := map[string][]string{}
 	for _, definition := range newAssistant(t).Tools() {
 		sentences := map[string]bool{}
 		for _, sentence := range strings.FieldsFunc(definition.Description, func(character rune) bool {
@@ -45,15 +45,15 @@ func TestNoLongSentenceIsRepeatedAcrossAbilities(t *testing.T) {
 			sentences[strings.TrimSpace(sentence)] = true
 		}
 		for sentence := range sentences {
-			abilityNamesBySentence[sentence] = append(abilityNamesBySentence[sentence], definition.Name)
+			toolNamesBySentence[sentence] = append(toolNamesBySentence[sentence], definition.Name)
 		}
 	}
 
-	for sentence, abilityNames := range abilityNamesBySentence {
+	for sentence, toolNames := range toolNamesBySentence {
 		if utf8.RuneCountInString(sentence) < longSentenceCharacters {
 			continue
 		}
-		assert.LessOrEqualf(t, len(abilityNames), maximumAbilitiesPerLongSentence,
-			"這一句寫在太多能力上，搬進系統說明：「%s」 %v", sentence, abilityNames)
+		assert.LessOrEqualf(t, len(toolNames), maximumToolsPerLongSentence,
+			"這一句寫在太多能力上，搬進系統說明：「%s」 %v", sentence, toolNames)
 	}
 }

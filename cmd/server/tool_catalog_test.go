@@ -17,7 +17,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-// everyAbilityTheTradingServiceOffers is this connector's promise written down.
+// everyToolTheTradingServiceOffers is this connector's promise written down.
 //
 // The trading service's own chat assistant is deliberately absent, and this list is
 // where that decision is enforced: adding it back turns this test red, which is the
@@ -28,7 +28,7 @@ import (
 // with it by construction. When the trading service gains an endpoint, this list gains
 // a line and goes red until the catalogue gains one too — which is exactly the moment
 // somebody should be told.
-var everyAbilityTheTradingServiceOffers = map[string]bool{
+var everyToolTheTradingServiceOffers = map[string]bool{
 	// 系統
 	"trading_health": true,
 	// 帳號（建立帳號與登入在交易服務的網站上做）
@@ -169,7 +169,7 @@ func TestTheCatalogueCoversEveryThingTheTradingServiceOffersAndNothingElse(t *te
 		offeredNames[apiTool.Name] = true
 	}
 
-	assert.Equal(t, everyAbilityTheTradingServiceOffers, offeredNames)
+	assert.Equal(t, everyToolTheTradingServiceOffers, offeredNames)
 }
 
 func TestNoTwoAbilitiesShareAName(t *testing.T) {
@@ -258,7 +258,7 @@ func TestOnlyWatchingAnAbilityStaysOnTheLine(t *testing.T) {
 // worth it, and each of those calls is minutes long and costs real money.
 //
 // The person can still use that assistant directly. What must not exist is a model's
-// ability to reach for it unprompted, so this checks that no such entry has quietly
+// tool to reach for it unprompted, so this checks that no such entry has quietly
 // come back.
 func TestNoAbilityLetsOneAssistantSpendAnothersBudget(t *testing.T) {
 	for _, apiTool := range newAssistant(t).Tools() {
@@ -271,8 +271,8 @@ func TestNoAbilityLetsOneAssistantSpendAnothersBudget(t *testing.T) {
 
 func TestBothTradingStrategyWritesSayOnlyOnesOwnScriptsMayBeNamed(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
-		assert.Contains(t, assistant.ParameterDescription(t, abilityName, "signalSources"), "只能指名你自己的（含市集副本）", abilityName)
+	for _, toolName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
+		assert.Contains(t, assistant.ParameterDescription(t, toolName, "signalSources"), "只能指名你自己的（含市集副本）", toolName)
 	}
 	// How somebody else's script becomes one of those copies.
 	assert.Contains(t, assistant.Tool(t, "trading_adopt_strategy_script").Description, "複製一份給你")

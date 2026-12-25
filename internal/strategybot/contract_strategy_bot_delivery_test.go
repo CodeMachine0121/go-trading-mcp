@@ -56,23 +56,23 @@ func TestWritingABotKeepsTheSpotSentences(t *testing.T) {
 // kind takes — before the assistant is refused for mixing them.
 func TestWritingAStrategyBotSaysWhichKindItIs(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
-		t.Run(abilityName, func(t *testing.T) {
-			ability := assistant.Tool(t, abilityName)
+	for _, toolName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
+		t.Run(toolName, func(t *testing.T) {
+			tool := assistant.Tool(t, toolName)
 
-			marketDataKind, isDeclared := ability.Parameter("marketDataKind")
+			marketDataKind, isDeclared := tool.Parameter("marketDataKind")
 			require.True(t, isDeclared, "沒有這一格，助理建不出合約機器人")
 			// Optional: leaving it out is a spot bot, exactly as before.
 			assert.False(t, marketDataKind.IsRequired)
 			assert.Contains(t, marketDataKind.Description, "建立後不得更換")
 
-			tradingStrategyID, _ := ability.Parameter("tradingStrategyId")
+			tradingStrategyID, _ := tool.Parameter("tradingStrategyId")
 			assert.Contains(t, tradingStrategyID.Description, "行情種類須與機器人相同")
 			// The spot-only sentence would send the assistant away from a bot that works.
 			assert.NotContains(t, tradingStrategyID.Description, "只能是吃 K 線的交易策略")
 			assert.NotContains(t, tradingStrategyID.Description, "目前只跑 K 線")
 
-			symbols, _ := ability.Parameter("symbols")
+			symbols, _ := tool.Parameter("symbols")
 			assert.Contains(t, symbols.Description, "須已在合約追蹤名單上")
 		})
 	}
@@ -82,9 +82,9 @@ func TestWritingAStrategyBotSaysWhichKindItIs(t *testing.T) {
 // filled in for it — a contract bot's rename must not arrive as a request to be spot.
 func TestWritingAStrategyBotForwardsTheKindOnlyWhenGiven(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
-		t.Run(abilityName+" given", func(t *testing.T) {
-			request, err := assistant.RequestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
+	for _, toolName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
+		t.Run(toolName+" given", func(t *testing.T) {
+			request, err := assistant.RequestOf(t, toolName, aBotWriteForm(map[string]json.RawMessage{
 				"marketDataKind": json.RawMessage(`"contractKCandle"`),
 			}))
 
@@ -92,8 +92,8 @@ func TestWritingAStrategyBotForwardsTheKindOnlyWhenGiven(t *testing.T) {
 			assert.Contains(t, string(request.Body), `"marketDataKind":"contractKCandle"`)
 		})
 
-		t.Run(abilityName+" left out", func(t *testing.T) {
-			request, err := assistant.RequestOf(t, abilityName, aBotWriteForm(nil))
+		t.Run(toolName+" left out", func(t *testing.T) {
+			request, err := assistant.RequestOf(t, toolName, aBotWriteForm(nil))
 
 			require.NoError(t, err)
 			assert.NotContains(t, string(request.Body), "marketDataKind")
@@ -126,9 +126,9 @@ func TestAContractBotsLeverageTravelsInsideItsPlan(t *testing.T) {
 // Listing can ask for one kind only, and asks for nothing when no kind is given.
 func TestListingStrategyBotsCanAskForOneKind(t *testing.T) {
 	assistant := newAssistant(t)
-	ability := assistant.Tool(t, "trading_list_strategy_bots")
+	tool := assistant.Tool(t, "trading_list_strategy_bots")
 
-	marketDataKind, isDeclared := ability.Parameter("marketDataKind")
+	marketDataKind, isDeclared := tool.Parameter("marketDataKind")
 	require.True(t, isDeclared)
 	assert.False(t, marketDataKind.IsRequired)
 	assert.Contains(t, marketDataKind.Description, "只列其中一種")

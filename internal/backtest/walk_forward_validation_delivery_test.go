@@ -14,15 +14,15 @@ const aWalkForwardValidation = `{"tuningStretchDays":180,"validationStretchDays"
 
 func TestEveryBacktestCanSendAWalkForwardValidation(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range backtestAbilityNames {
-		t.Run(abilityName, func(t *testing.T) {
-			box, isDeclared := assistant.Tool(t, abilityName).Parameter("walkForwardValidation")
+	for _, toolName := range backtestToolNames {
+		t.Run(toolName, func(t *testing.T) {
+			parameter, isDeclared := assistant.Tool(t, toolName).Parameter("walkForwardValidation")
 			require.True(t, isDeclared)
-			assert.False(t, box.IsRequired)
-			assert.Equal(t, string(apitool.ToolParameterKindObject), box.Kind)
-			assert.Contains(t, box.Description, "trading_get_backtest_run")
+			assert.False(t, parameter.IsRequired)
+			assert.Equal(t, string(apitool.ToolParameterKindObject), parameter.Kind)
+			assert.Contains(t, parameter.Description, "trading_get_backtest_run")
 
-			walking, err := assistant.RequestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{
+			walking, err := assistant.RequestOf(t, toolName, backtestArgumentsWith(map[string]json.RawMessage{
 				"parameterSweep":        json.RawMessage(aTwoAxisSweep),
 				"walkForwardValidation": json.RawMessage(aWalkForwardValidation),
 			}))
@@ -61,12 +61,12 @@ func TestARefusedWalkForwardValidationReachesTheAssistantInTheTradingServicesOwn
 	assistant := newAssistant(t)
 	refusal := `{"message":"walk-forward validation invalid: 滾動驗證最多 24 個窗格，這次是 25 個"}`
 
-	for _, abilityName := range backtestAbilityNames {
-		relayed := assistant.ReplyOf(t, abilityName, apitool.TradingServiceResponseVo{
+	for _, toolName := range backtestToolNames {
+		relayed := assistant.ReplyOf(t, toolName, apitool.TradingServiceResponseVo{
 			Outcome: apitool.TradingServiceRefused, Content: refusal,
 		})
 
-		assert.Equal(t, refusal, relayed.Content, abilityName)
+		assert.Equal(t, refusal, relayed.Content, toolName)
 	}
 }
 
@@ -76,11 +76,11 @@ func TestAnAcceptedWalkForwardValidationRunReachesTheAssistantAsTheTradingServic
 		`"walkForwardValidation":{"tuningStretchDays":180,"validationStretchDays":30,"selectionMetric":"totalReturnRate","windowCount":6,` +
 		`"walkForwardEfficiency":null,"combinedValidationReturnRate":null}}`
 
-	for _, abilityName := range backtestAbilityNames {
-		relayed := assistant.ReplyOf(t, abilityName, apitool.TradingServiceResponseVo{
+	for _, toolName := range backtestToolNames {
+		relayed := assistant.ReplyOf(t, toolName, apitool.TradingServiceResponseVo{
 			Outcome: apitool.TradingServiceSucceeded, Content: accepted,
 		})
 
-		assert.Equal(t, accepted, relayed.Content, abilityName)
+		assert.Equal(t, accepted, relayed.Content, toolName)
 	}
 }

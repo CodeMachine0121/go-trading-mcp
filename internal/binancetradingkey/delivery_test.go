@@ -21,14 +21,14 @@ func newAssistant(t *testing.T) *apitooltest.Assistant {
 }
 
 func TestReadingTheBinanceTradingKeyStatusAsksTheStatusViewOnly(t *testing.T) {
-	ability := newAssistant(t).Tool(t, "trading_get_binance_trading_key_status")
+	tool := newAssistant(t).Tool(t, "trading_get_binance_trading_key_status")
 
-	request, err := ability.RequestFrom(t, nil)
+	request, err := tool.RequestFrom(t, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, apitool.RequestVerbRead, request.Verb)
 	assert.Equal(t, "/users/me/binance-trading-key/status", request.Path)
-	assert.Empty(t, ability.Parameters)
+	assert.Empty(t, tool.Parameters)
 }
 
 func TestReadingTheBinanceTradingKeyStatusSaysHowToReportEachAnswer(t *testing.T) {

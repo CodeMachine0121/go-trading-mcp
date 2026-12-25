@@ -11,8 +11,8 @@ import (
 // A bot's direction and notifications are forwarded exactly as given.
 func TestWritingAStrategyBotForwardsItsDirectionAndNotificationsAsGiven(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range bothStrategyBotWrites {
-		for _, given := range []struct{ box, value string }{
+	for _, toolName := range bothStrategyBotWrites {
+		for _, given := range []struct{ parameter, value string }{
 			{"tradingDirections", `["long"]`},
 			{"tradingDirections", `["short"]`},
 			{"tradingDirections", `["long","short"]`},
@@ -20,14 +20,14 @@ func TestWritingAStrategyBotForwardsItsDirectionAndNotificationsAsGiven(t *testi
 			{"notifications", `{"buy":false}`},
 			{"notifications", `{"buy":true,"sell":true,"hold":true}`},
 		} {
-			t.Run(abilityName+" "+given.box+" "+given.value, func(t *testing.T) {
-				request, err := assistant.RequestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
+			t.Run(toolName+" "+given.parameter+" "+given.value, func(t *testing.T) {
+				request, err := assistant.RequestOf(t, toolName, aBotWriteForm(map[string]json.RawMessage{
 					"marketDataKind": json.RawMessage(`"contractKCandle"`),
-					given.box:        json.RawMessage(given.value),
+					given.parameter:  json.RawMessage(given.value),
 				}))
 
 				require.NoError(t, err)
-				assert.Contains(t, string(request.Body), `"`+given.box+`":`+given.value)
+				assert.Contains(t, string(request.Body), `"`+given.parameter+`":`+given.value)
 			})
 		}
 	}
@@ -37,9 +37,9 @@ func TestWritingAStrategyBotForwardsItsDirectionAndNotificationsAsGiven(t *testi
 // notifications on a create, and keeps what is stored on a rewrite.
 func TestWritingAStrategyBotWithoutDirectionOrNotificationsSendsNeither(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range bothStrategyBotWrites {
-		t.Run(abilityName, func(t *testing.T) {
-			request, err := assistant.RequestOf(t, abilityName, aBotWriteForm(nil))
+	for _, toolName := range bothStrategyBotWrites {
+		t.Run(toolName, func(t *testing.T) {
+			request, err := assistant.RequestOf(t, toolName, aBotWriteForm(nil))
 
 			require.NoError(t, err)
 			assert.NotContains(t, string(request.Body), "tradingDirections")
@@ -50,11 +50,11 @@ func TestWritingAStrategyBotWithoutDirectionOrNotificationsSendsNeither(t *testi
 
 func TestWritingAStrategyBotDeclaresItsDirectionAndNotifications(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range bothStrategyBotWrites {
-		t.Run(abilityName, func(t *testing.T) {
-			ability := assistant.Tool(t, abilityName)
+	for _, toolName := range bothStrategyBotWrites {
+		t.Run(toolName, func(t *testing.T) {
+			tool := assistant.Tool(t, toolName)
 
-			tradingDirections, isDeclared := ability.Parameter("tradingDirections")
+			tradingDirections, isDeclared := tool.Parameter("tradingDirections")
 			require.True(t, isDeclared)
 			assert.False(t, tradingDirections.IsRequired)
 			for _, phrase := range []string{
@@ -69,7 +69,7 @@ func TestWritingAStrategyBotDeclaresItsDirectionAndNotifications(t *testing.T) {
 			assert.NotContains(t, tradingDirections.Description, `["long"]`)
 			assert.NotContains(t, tradingDirections.Description, `["short"]`)
 
-			notifications, isDeclared := ability.Parameter("notifications")
+			notifications, isDeclared := tool.Parameter("notifications")
 			require.True(t, isDeclared)
 			assert.False(t, notifications.IsRequired)
 			for _, phrase := range []string{
@@ -130,9 +130,9 @@ func TestRewritingAStrategyBotSaysTheDirectionAndNotificationsAreKept(t *testing
 
 func TestEveryAbilityAnsweringWithABotSaysHowToReadItsDirectionAndNotifications(t *testing.T) {
 	assistant := newAssistant(t)
-	for _, abilityName := range everyAbilityThatExplainsAStrategyBot {
-		t.Run(abilityName, func(t *testing.T) {
-			hint := assistant.ReadingHintOf(t, abilityName, aStrategyBotReply)
+	for _, toolName := range everyToolThatExplainsAStrategyBot {
+		t.Run(toolName, func(t *testing.T) {
+			hint := assistant.ReadingHintOf(t, toolName, aStrategyBotReply)
 
 			assert.Contains(t, hint, "tradingDirections 是交易方向（只有合約有）")
 			assert.Contains(t, hint, "notifications 只管寄不寄訊息")

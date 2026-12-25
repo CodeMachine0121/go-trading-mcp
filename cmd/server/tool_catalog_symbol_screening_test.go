@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-var symbolScreeningAbilityNames = []string{
+var symbolScreeningToolNames = []string{
 	"trading_list_symbol_screening_profiles",
 	"trading_get_symbol_screening_profile",
 	"trading_create_symbol_screening_profile",
@@ -23,11 +23,11 @@ func TestEveryScreeningAbilitySaysOnlyAdministratorsMayUseItAndNotToRetry(t *tes
 	assert.Contains(t, serverInstructions(t),
 		"**標【管理員】的能力**：被拒絕時照原話轉達、不要重試，也不要教使用者怎麼變成管理員")
 
-	markedAbilityNames := []string{}
+	markedToolNames := []string{}
 	for _, definition := range newAssistant(t).Tools() {
 		if strings.HasPrefix(definition.Description, "【管理員】") {
-			markedAbilityNames = append(markedAbilityNames, definition.Name)
+			markedToolNames = append(markedToolNames, definition.Name)
 		}
 	}
-	assert.ElementsMatch(t, symbolScreeningAbilityNames, markedAbilityNames)
+	assert.ElementsMatch(t, symbolScreeningToolNames, markedToolNames)
 }

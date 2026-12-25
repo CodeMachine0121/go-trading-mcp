@@ -21,24 +21,24 @@ const (
 func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		abilityName string
-		reply       string
-		isInResult  bool
+		toolName   string
+		reply      string
+		isInResult bool
 	}{
-		{abilityName: "trading_create_strategy_bot", reply: aStrategyBotReply},
-		{abilityName: "trading_get_strategy_bot", reply: aStrategyBotReply},
-		{abilityName: "trading_update_strategy_bot", reply: aStrategyBotReply},
-		{abilityName: "trading_run_strategy_bot_now", reply: aStrategyBotReply},
-		{abilityName: "trading_get_symbol_screening_run", reply: aFinishedScreeningReply},
-		{abilityName: "trading_get_backtest_run", reply: aSpotReportReply, isInResult: true},
-		{abilityName: "trading_get_backtest_run", reply: aContractReportReply, isInResult: true},
+		{toolName: "trading_create_strategy_bot", reply: aStrategyBotReply},
+		{toolName: "trading_get_strategy_bot", reply: aStrategyBotReply},
+		{toolName: "trading_update_strategy_bot", reply: aStrategyBotReply},
+		{toolName: "trading_run_strategy_bot_now", reply: aStrategyBotReply},
+		{toolName: "trading_get_symbol_screening_run", reply: aFinishedScreeningReply},
+		{toolName: "trading_get_backtest_run", reply: aSpotReportReply, isInResult: true},
+		{toolName: "trading_get_backtest_run", reply: aContractReportReply, isInResult: true},
 	}
 
 	for _, testCase := range testCases {
-		t.Run(testCase.abilityName, func(t *testing.T) {
+		t.Run(testCase.toolName, func(t *testing.T) {
 			explained := map[string]json.RawMessage{}
 			require.NoError(t, json.Unmarshal([]byte(
-				assistant.ReplyOf(t, testCase.abilityName,
+				assistant.ReplyOf(t, testCase.toolName,
 					apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: testCase.reply}).Content), &explained))
 			if testCase.isInResult {
 				result := map[string]json.RawMessage{}
@@ -53,7 +53,7 @@ func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
 			require.NoError(t, err)
 
 			assert.JSONEq(t, testCase.reply, string(unexplained))
-			assert.LessOrEqual(t, utf8.RuneCountInString(assistant.ReadingHintOf(t, testCase.abilityName, testCase.reply)), maximumReadingHintCharacters)
+			assert.LessOrEqual(t, utf8.RuneCountInString(assistant.ReadingHintOf(t, testCase.toolName, testCase.reply)), maximumReadingHintCharacters)
 		})
 	}
 }
@@ -61,10 +61,10 @@ func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
 func TestAnswersWithNothingToExplainAreHandedOnUntouched(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {
-		name        string
-		abilityName string
-		outcome     apitool.TradingServiceOutcome
-		reply       string
+		name     string
+		toolName string
+		outcome  apitool.TradingServiceOutcome
+		reply    string
 	}{
 		{"a refused bot", "trading_get_strategy_bot", apitool.TradingServiceRefused, aStrategyBotReply},
 		{"a refused screening", "trading_get_symbol_screening_run", apitool.TradingServiceRefused, `{"message":"這是管理員功能"}`},
@@ -80,7 +80,7 @@ func TestAnswersWithNothingToExplainAreHandedOnUntouched(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			assert.Equal(t, testCase.reply, assistant.ReplyOf(t, testCase.abilityName,
+			assert.Equal(t, testCase.reply, assistant.ReplyOf(t, testCase.toolName,
 				apitool.TradingServiceResponseVo{Outcome: testCase.outcome, Content: testCase.reply}).Content)
 		})
 	}
