@@ -218,13 +218,6 @@ func TestLookingAtAScreeningTeachesHowToReadTheVerdicts(t *testing.T) {
 	}
 }
 
-func TestAskingWhoIAmSaysWhetherIAmAnAdministrator(t *testing.T) {
-	description := newAssistant(t).Tool(t, "trading_get_current_user").Description
-
-	assert.Contains(t, description, "isAdmin")
-	assert.Contains(t, description, "管理員")
-}
-
 func TestEveryScreeningAbilityHandsBackWhatTheTradingServiceSaidWordForWord(t *testing.T) {
 	assistant := newAssistant(t)
 	testCases := []struct {

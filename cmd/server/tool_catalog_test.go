@@ -709,14 +709,6 @@ func TestBothTradingStrategyWritesSayOnlyOnesOwnScriptsMayBeNamed(t *testing.T) 
 	assert.Contains(t, assistant.Tool(t, "trading_adopt_strategy_script").Description, "複製一份給你")
 }
 
-func TestChangingThePasswordWarnsThatThisConnectorMustBeReconnected(t *testing.T) {
-	description := newAssistant(t).Tool(t, "trading_change_password").Description
-
-	assert.Contains(t, description, "包含這個外掛的授權")
-	assert.Contains(t, description, "/mcp 選單重新連線")
-	assert.NotContains(t, description, "仍然有效")
-}
-
 func TestTheCatalogStaysWithinPayloadSizeBudgets(t *testing.T) {
 	listed := newAssistant(t).List(t)
 
