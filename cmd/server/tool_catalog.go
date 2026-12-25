@@ -73,7 +73,6 @@ var backtestParameters = []apitool.ToolParameterVo{
 // connector cutting the ask off and having it read as a retryable outage.
 func apiToolCatalog() []apitool.ApiToolVo {
 	return slices.Concat(
-		tradingStrategyApiTools,
 		backtestApiTools,
 		contractBacktestApiTools,
 		backtestRunApiTools,
