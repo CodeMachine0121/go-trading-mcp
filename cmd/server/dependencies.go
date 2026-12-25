@@ -17,6 +17,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/tradingsymbol"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/user"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/httpgzip"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/watchlist"
 )
 
 func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
@@ -117,6 +118,7 @@ func buildMcpServer(
 	})
 	contractmarketdata.Register(server, contractmarketdata.Deps{ToolHandler: toolHandler})
 	tradingsymbol.Register(server, tradingsymbol.Deps{ToolHandler: toolHandler})
+	watchlist.Register(server, watchlist.Deps{ToolHandler: toolHandler})
 
 	return server
 }

@@ -6,29 +6,6 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-var tradingSymbolApiTools = []apitool.ApiToolVo{
-	{
-		Name:        "trading_add_to_watchlist",
-		Description: "把現貨標的加進觀察清單並補齊歷史。",
-		Verb:        apitool.RequestVerbSubmit,
-		Path:        "/watchlist",
-		Parameters: []apitool.ToolParameterVo{
-			apitool.NewRequiredBodyParameterVo("symbol", apitool.ToolParameterKindString, "交易標的代號"),
-			apitool.NewRequiredBodyParameterVo("market", apitool.ToolParameterKindString, "taiwanStock（台股）或 crypto（加密貨幣）"),
-		},
-		WaitTier: apitool.WaitTierLong,
-	},
-	{
-		Name:        "trading_remove_from_watchlist",
-		Description: "把現貨標的移出觀察清單（已存 K 線不刪）。",
-		Verb:        apitool.RequestVerbRemove,
-		Path:        "/watchlist/{symbol}",
-		Parameters: []apitool.ToolParameterVo{
-			apitool.NewPathParameterVo("symbol", "交易標的"),
-		},
-	},
-}
-
 var indicatorCalculationParameters = []apitool.ToolParameterVo{
 	apitool.NewOptionalBodyParameterVo("strategyScriptId", apitool.ToolParameterKindInteger,
 		"既有策略腳本（與 script 擇一，兩種用途都能算）"),
