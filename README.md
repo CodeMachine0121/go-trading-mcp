@@ -335,7 +335,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
 
 - **`trading_get_backtest_run`**（`GET /backtest-runs/{id}`）：狀態（`queued`／`running`／`succeeded`／`failed`／`cancelled`）、進度、完成時的成績單、失敗時的原因。
   可帶 `waitSeconds`（最多 60）順便等：輪次提前結束就提前回。**它等比較久**（`TRADING_SERVICE_REPLAY_TIMEOUT_SECONDS`），
-  而且**成績單交給助理前會先精簡**（`ReplayResultDomain`，精簡的是回覆裡的 `result`）：資金曲線超過 200 點時平均取 200 點（頭尾必留）並加
+  而且**成績單交給助理前會先精簡**（`BacktestResultDomain`，精簡的是回覆裡的 `result`）：資金曲線超過 200 點時平均取 200 點（頭尾必留）並加
   `equityCurvePointTotalCount`；交易明細、定期入金（`deposits`）與買進紀錄（`orders`）超過 100 筆時各只留最近 100 筆，並加 `closedTradeTotalCount`、`depositTotalCount`、`orderTotalCount`；`inSample`／`validation` 各自照做。
   **成績單一個數字都不動**；還沒有成績單的輪次、被拒絕的回覆與看不懂的回覆原封轉交。
 - **`trading_list_backtest_runs`**（`GET /backtest-runs`）：新到舊，可依 `status`、`strategyScriptId`、`tradingStrategyId` 篩，`limit` 預設 20、最多 200，回覆帶 `totalCount`。每一列的 `executionMode` 原樣轉交，看得出哪幾筆是定期定額累積；投資組合的 `symbol` 是各標的以逗號相連。
@@ -377,7 +377,7 @@ curl localhost:8090/health   # {"status":"Healthy"}
 給了 `portfolio` 可以不給 `symbol`，定期定額累積不能給 `initialCapital`，所以現貨重演這兩格不再是必填；少了什麼由交易服務判，拒絕原話（含 `field`）轉給助理。
 沒說的設定不送、也不代填預設值。寫法集中寫在 `trading_get_backtest_run` 的說明裡，並要助理在使用者沒說金額或權重時**先問**。
 
-成績單的讀法由 `ReplayReadingHintDomain` 挑：有 `twr` 的是定期定額累積，有 `symbolResults` 的是投資組合，兩個都有就兩段都附。數字一個不動，
+成績單的讀法由 `BacktestReadingHintDomain` 挑：有 `twr` 的是定期定額累積，有 `symbolResults` 的是投資組合，兩個都有就兩段都附。數字一個不動，
 只有太長的 `deposits` 與 `orders` 會精簡；每月結算、相關性矩陣與各標的成績不裁切。
 
 ## 可以開好幾份

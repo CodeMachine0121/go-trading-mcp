@@ -48,19 +48,19 @@ func refusedWith(content string) apitool.TradingServiceResponseVo {
 	return apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceRefused, Content: content}
 }
 
-// replayStrategyScript is a replay ability, which waits longer and condenses.
-func replayStrategyScript() apitool.ApiToolVo {
+// backtestStrategyScript is a backtest ability, which waits longer and condenses.
+func backtestStrategyScript() apitool.ApiToolVo {
 	return apitool.ApiToolVo{
 		Name: "trading_backtest_strategy_script", Description: "重演",
 		Verb: apitool.RequestVerbSubmit, Path: "/backtests",
 		WaitTier: apitool.WaitTierBacktest,
 		Condense: func(content string) string {
-			return NewReplayResultDomain(content).ToCondensedContent()
+			return NewBacktestResultDomain(content).ToCondensedContent()
 		},
 	}
 }
 
-func aLongReplayResult() string {
+func aLongBacktestResult() string {
 	equityPoints := make([]string, 0, 1000)
 	for pointIndex := range 1000 {
 		equityPoints = append(equityPoints, fmt.Sprintf(`{"equity":"%d"}`, pointIndex))
@@ -69,14 +69,14 @@ func aLongReplayResult() string {
 	return `{"summary":{"finalEquity":"1"},"equityCurve":[` + strings.Join(equityPoints, ",") + `]}`
 }
 
-func TestAReplayWaitsLongerAndReachesTheAssistantCondensed(t *testing.T) {
-	connector := newConnector(t, replayStrategyScript())
+func TestABacktestWaitsLongerAndReachesTheAssistantCondensed(t *testing.T) {
+	connector := newConnector(t, backtestStrategyScript())
 	connector.tradingService.EXPECT().
 		Send(gomock.Any(), gomock.Any(), "james-token").
 		DoAndReturn(func(_ context.Context, request apitool.TradingServiceRequestVo, _ string) (apitool.TradingServiceResponseVo, error) {
 			assert.Equal(t, 120*time.Second, request.ResponseWaitLimit)
 
-			return succeededWith(aLongReplayResult()), nil
+			return succeededWith(aLongBacktestResult()), nil
 		})
 
 	resultDto := connector.call("trading_backtest_strategy_script", jamesAccessToken)
@@ -86,8 +86,8 @@ func TestAReplayWaitsLongerAndReachesTheAssistantCondensed(t *testing.T) {
 	assert.Contains(t, resultDto.Content, `"summary":{"finalEquity":"1"}`)
 }
 
-func TestARefusedReplayReachesTheAssistantInTheTradingServicesWords(t *testing.T) {
-	connector := newConnector(t, replayStrategyScript())
+func TestARefusedBacktestReachesTheAssistantInTheTradingServicesWords(t *testing.T) {
+	connector := newConnector(t, backtestStrategyScript())
 	connector.tradingService.EXPECT().
 		Send(gomock.Any(), gomock.Any(), "james-token").
 		Return(refusedWith(`{"message":"驗證起點必須落在期間之內","field":"validationStartTime"}`), nil)
@@ -103,7 +103,7 @@ func TestARefusedReplayReachesTheAssistantInTheTradingServicesWords(t *testing.T
 func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing.T) {
 	const refusal = `{"message":"backtest validation failed: 滑點不得為負——負的滑點等於每一筆都成交得比市價好","field":"slippage"}`
 
-	for _, spotReplay := range []apitool.ApiToolVo{
+	for _, spotBacktest := range []apitool.ApiToolVo{
 		{
 			Name: "trading_backtest_strategy_script", Description: "重演",
 			Verb: apitool.RequestVerbSubmit, Path: "/backtests",
@@ -120,8 +120,8 @@ func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing
 			},
 		},
 	} {
-		t.Run(spotReplay.Name, func(t *testing.T) {
-			connector := newConnector(t, spotReplay)
+		t.Run(spotBacktest.Name, func(t *testing.T) {
+			connector := newConnector(t, spotBacktest)
 			connector.tradingService.EXPECT().
 				Send(gomock.Any(), gomock.Any(), "james-token").
 				DoAndReturn(func(_ context.Context, request apitool.TradingServiceRequestVo, _ string) (apitool.TradingServiceResponseVo, error) {
@@ -131,7 +131,7 @@ func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing
 				})
 
 			resultDto := connector.apiTools.CallApiTool(context.Background(), apitool.ToolCallDto{
-				ToolName: spotReplay.Name,
+				ToolName: spotBacktest.Name,
 				Arguments: map[string]json.RawMessage{
 					"id":                 json.RawMessage(`11`),
 					"slippagePercentage": json.RawMessage(`"-1"`),
@@ -145,31 +145,31 @@ func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing
 	}
 }
 
-func TestAReplayAbilityWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) {
-	longContent := aReplayResultWith(500, 0, "")
-	replay := apitool.ApiToolVo{
+func TestABacktestAbilityWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) {
+	longContent := aBacktestResultWith(500, 0, "")
+	backtest := apitool.ApiToolVo{
 		Name: "trading_backtest_strategy_script", Description: "重演",
 		Verb: apitool.RequestVerbSubmit, Path: "/backtests",
 		WaitTier: apitool.WaitTierBacktest,
 		Condense: func(content string) string {
-			return NewReplayResultDomain(content).ToCondensedContent()
+			return NewBacktestResultDomain(content).ToCondensedContent()
 		},
 	}.ToDomain(apitool.WaitLimitsVo{Backtest: 120 * time.Second})
 
-	request, buildError := replay.BuildRequest(apitool.NewToolArgumentsDomain(nil))
+	request, buildError := backtest.BuildRequest(apitool.NewToolArgumentsDomain(nil))
 	require.NoError(t, buildError)
 	assert.Equal(t, 120*time.Second, request.ResponseWaitLimit)
 
-	succeeded := replay.Relayed(apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: longContent})
+	succeeded := backtest.Relayed(apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: longContent})
 	assert.NotEqual(t, longContent, succeeded.Content)
 	assert.Contains(t, succeeded.Content, `"equityCurvePointTotalCount":500`)
 
-	refused := replay.Relayed(apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceRefused, Content: longContent})
+	refused := backtest.Relayed(apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceRefused, Content: longContent})
 	assert.Equal(t, longContent, refused.Content)
 }
 
 func TestAnOrdinaryAbilityNeitherWaitsLongerNorCondenses(t *testing.T) {
-	longContent := aReplayResultWith(500, 0, "")
+	longContent := aBacktestResultWith(500, 0, "")
 	ordinary := apitool.ApiToolVo{
 		Name: "trading_list_k_candles", Description: "查 K 線",
 		Verb: apitool.RequestVerbRead, Path: "/k-candles",

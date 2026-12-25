@@ -13,16 +13,16 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-// replayAbilityNames are the four abilities that replay, spot and contract, a script
+// backtestAbilityNames are the four abilities that backtest, spot and contract, a script
 // and a trading strategy.
-var replayAbilityNames = []string{
+var backtestAbilityNames = []string{
 	"trading_backtest_strategy_script",
 	"trading_backtest_trading_strategy",
 	"trading_backtest_contract_strategy_script",
 	"trading_backtest_contract_trading_strategy",
 }
 
-func replayArgumentsWith(extra map[string]json.RawMessage) map[string]json.RawMessage {
+func backtestArgumentsWith(extra map[string]json.RawMessage) map[string]json.RawMessage {
 	arguments := map[string]json.RawMessage{
 		"id":             json.RawMessage(`11`),
 		"script":         json.RawMessage(`"package main"`),
@@ -38,10 +38,10 @@ func replayArgumentsWith(extra map[string]json.RawMessage) map[string]json.RawMe
 	return arguments
 }
 
-func TestEveryReplayForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
-	for _, abilityName := range replayAbilityNames {
+func TestEveryBacktestForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
+	for _, abilityName := range backtestAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
-			request, buildError := requestOf(t, abilityName, replayArgumentsWith(map[string]json.RawMessage{
+			request, buildError := requestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{
 				"fillTiming":          json.RawMessage(`"nextOpen"`),
 				"validationStartTime": json.RawMessage(`"2026-01-21T00:00:00Z"`),
 			}))
@@ -53,9 +53,9 @@ func TestEveryReplayForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
 	}
 }
 
-func TestAReplayWithNeitherSendsWhatItSentBefore(t *testing.T) {
-	for _, abilityName := range replayAbilityNames {
-		request, buildError := requestOf(t, abilityName, replayArgumentsWith(nil))
+func TestABacktestWithNeitherSendsWhatItSentBefore(t *testing.T) {
+	for _, abilityName := range backtestAbilityNames {
+		request, buildError := requestOf(t, abilityName, backtestArgumentsWith(nil))
 
 		require.NoError(t, buildError)
 		assert.NotContains(t, string(request.Body), "fillTiming", abilityName)
@@ -73,7 +73,7 @@ func TestEachAbilityWaitsAsLongAsItsTierSaysAndNoLonger(t *testing.T) {
 		"trading_backfill_k_candles":           true,
 		"trading_backfill_contract_k_candles":  true,
 	}
-	replayWaiting := map[string]bool{
+	backtestWaiting := map[string]bool{
 		"trading_compare_contract_trades_with_backtest": true,
 		"trading_compare_spot_trades_with_backtest":     true,
 		"trading_get_backtest_run":                      true,
@@ -81,9 +81,9 @@ func TestEachAbilityWaitsAsLongAsItsTierSaysAndNoLonger(t *testing.T) {
 	}
 
 	foundLong := 0
-	foundReplay := 0
+	foundBacktest := 0
 	for _, apiTool := range everyTool(t) {
-		request, buildError := apiTool.RequestFrom(t, replayArgumentsWith(map[string]json.RawMessage{
+		request, buildError := apiTool.RequestFrom(t, backtestArgumentsWith(map[string]json.RawMessage{
 			"market": json.RawMessage(`"crypto"`),
 		}))
 		if buildError != nil {
@@ -94,8 +94,8 @@ func TestEachAbilityWaitsAsLongAsItsTierSaysAndNoLonger(t *testing.T) {
 		case longWaiting[apiTool.Name]:
 			foundLong++
 			assert.Equal(t, 210*time.Second, request.ResponseWaitLimit, apiTool.Name)
-		case replayWaiting[apiTool.Name]:
-			foundReplay++
+		case backtestWaiting[apiTool.Name]:
+			foundBacktest++
 			assert.Equal(t, 300*time.Second, request.ResponseWaitLimit, apiTool.Name)
 		default:
 			assert.Zero(t, request.ResponseWaitLimit,
@@ -104,7 +104,7 @@ func TestEachAbilityWaitsAsLongAsItsTierSaysAndNoLonger(t *testing.T) {
 	}
 
 	assert.Equal(t, len(longWaiting), foundLong, "七件長耗時能力都要在清單上且套用較長等待")
-	assert.Equal(t, len(replayWaiting), foundReplay, "四件重演等待能力都要在清單上")
+	assert.Equal(t, len(backtestWaiting), foundBacktest, "四件重演等待能力都要在清單上")
 }
 
 func TestOnlyLookingAtABacktestRunCondensesWhatItHandsOn(t *testing.T) {
@@ -125,10 +125,10 @@ func TestOnlyLookingAtABacktestRunCondensesWhatItHandsOn(t *testing.T) {
 	}
 }
 
-func TestEveryReplayTeachesShortTermReplaying(t *testing.T) {
+func TestEveryBacktestTeachesShortTermBacktesting(t *testing.T) {
 	assert.Contains(t, toolNamed(t, "trading_backtest_strategy_script").Description,
 		"研發策略時給 validationStartTime：只拿調參段調參數，只拿驗證段判斷好壞")
-	for _, abilityName := range replayAbilityNames {
+	for _, abilityName := range backtestAbilityNames {
 		assert.Contains(t, boxDescription(t, abilityName, "fillTiming"), "研發短線策略請用 nextOpen", abilityName)
 		assert.Contains(t, boxDescription(t, abilityName, "validationStartTime"), "兩段各自空手重演", abilityName)
 	}
@@ -145,13 +145,13 @@ func TestEveryReplayTeachesShortTermReplaying(t *testing.T) {
 	}
 }
 
-func TestTheSpotScriptReplayNoLongerSaysItHasNoEquityCurve(t *testing.T) {
+func TestTheSpotScriptBacktestNoLongerSaysItHasNoEquityCurve(t *testing.T) {
 	description := toolNamed(t, "trading_backtest_strategy_script").Description
 
 	assert.NotContains(t, description, "沒有資金曲線")
 }
 
-func TestTheSpotScriptReplayTeachesRiskAdjustedReturns(t *testing.T) {
+func TestTheSpotScriptBacktestTeachesRiskAdjustedReturns(t *testing.T) {
 	hint := readingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
 	for _, taught := range []string{
@@ -164,8 +164,8 @@ func TestTheSpotScriptReplayTeachesRiskAdjustedReturns(t *testing.T) {
 	}
 }
 
-func TestTheOtherReplaysPointBackToTheRiskAdjustedReturnRules(t *testing.T) {
-	// Every kind of replay is read at the same place, so the contract one gets the same rules.
+func TestTheOtherBacktestsPointBackToTheRiskAdjustedReturnRules(t *testing.T) {
+	// Every kind of backtest is read at the same place, so the contract one gets the same rules.
 	assert.Contains(t, readingHintOf(t, "trading_get_backtest_run", aContractReportReply),
 		readingHintOf(t, "trading_get_backtest_run", aSpotReportReply))
 	assert.Contains(t, toolNamed(t, "trading_get_backtest_run").Description, "怎麼讀成績單寫在 result.readingHint")
@@ -218,7 +218,7 @@ func TestCondensingABacktestRunLeavesTheRiskAdjustedReturnsAlone(t *testing.T) {
 	}
 }
 
-func TestTheSpotScriptReplayTeachesTheBuyAndHoldBenchmark(t *testing.T) {
+func TestTheSpotScriptBacktestTeachesTheBuyAndHoldBenchmark(t *testing.T) {
 	hint := readingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
 	for _, taught := range []string{

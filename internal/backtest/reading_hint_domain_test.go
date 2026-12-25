@@ -43,7 +43,7 @@ func withoutReadingHint(t *testing.T, content string) (explainedRun, string) {
 	}, explained.ReadingHint
 }
 
-func TestEachKindOfReplayResultCarriesItsOwnGuide(t *testing.T) {
+func TestEachKindOfBacktestResultCarriesItsOwnGuide(t *testing.T) {
 	testCases := []struct {
 		name        string
 		content     string
@@ -105,7 +105,7 @@ func TestEachKindOfReplayResultCarriesItsOwnGuide(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			hint, isRecognised := NewReplayReadingHintDomain([]byte(testCase.content)).Hint()
+			hint, isRecognised := NewBacktestReadingHintDomain([]byte(testCase.content)).Hint()
 
 			require.True(t, isRecognised)
 			for _, expected := range testCase.contains {
@@ -124,7 +124,7 @@ func TestAResultItDoesNotRecogniseHasNoGuide(t *testing.T) {
 		`null`, `[]`, `"done"`, `not json`, `{"symbol":"BTCUSDT"}`, `{"summary":null}`,
 		`{"axes":[],"cells":[]}`, `{"windows":"later"}`,
 	} {
-		_, isRecognised := NewReplayReadingHintDomain([]byte(content)).Hint()
+		_, isRecognised := NewBacktestReadingHintDomain([]byte(content)).Hint()
 
 		assert.False(t, isRecognised, content)
 	}
@@ -143,14 +143,14 @@ func TestABacktestRunThatIsNotFinishedOrNotRecognisedIsHandedOnWithoutAGuide(t *
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			assert.Equal(t, testCase.content, NewReplayResultDomain(testCase.content).ToCondensedContent())
+			assert.Equal(t, testCase.content, NewBacktestResultDomain(testCase.content).ToCondensedContent())
 		})
 	}
 }
 
 func TestOnlyTheWholeResultCarriesTheGuide(t *testing.T) {
-	content := NewReplayResultDomain(`{"id":1,"status":"succeeded","result":` +
-		aReplayResultWith(500, 1, `,"inSample":`+aReplayResultWith(500, 1, "")+`,"validation":`+aReplayResultWith(500, 1, "")) + `}`).
+	content := NewBacktestResultDomain(`{"id":1,"status":"succeeded","result":` +
+		aBacktestResultWith(500, 1, `,"inSample":`+aBacktestResultWith(500, 1, "")+`,"validation":`+aBacktestResultWith(500, 1, "")) + `}`).
 		ToCondensedContent()
 
 	detail := struct {

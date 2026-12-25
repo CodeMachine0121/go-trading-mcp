@@ -150,7 +150,7 @@ func TestBothTradingStrategyWritesSayOnlyCalculationScriptsMayBeSignalSources(t 
 	}
 }
 
-func TestBothScriptReplaysSayTheNamedScriptMustBeACalculationOne(t *testing.T) {
+func TestBothScriptBacktestsSayTheNamedScriptMustBeACalculationOne(t *testing.T) {
 	for _, abilityName := range []string{"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script"} {
 		t.Run(abilityName, func(t *testing.T) {
 			strategyScriptID, isDeclared := boxNamed(toolNamed(t, abilityName), "strategyScriptId")

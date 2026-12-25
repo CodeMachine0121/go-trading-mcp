@@ -29,9 +29,9 @@ type serverSettings struct {
 	// calculation, run-a-bot-now, watchlist adds, manual backfills); it must outlast the
 	// trading service's own limits (script/order-flow download 180s, one bot round 120s).
 	TradingServiceLongRequestTimeout time.Duration
-	// TradingServiceReplayTimeout covers the on-the-spot comparisons and a run looked at with a wait; it must outlast the trading service's own limits.
-	TradingServiceReplayTimeout time.Duration
-	LiveUpdateWaitLimit         time.Duration
+	// TradingServiceBacktestTimeout covers the on-the-spot comparisons and a run looked at with a wait; it must outlast the trading service's own limits.
+	TradingServiceBacktestTimeout time.Duration
+	LiveUpdateWaitLimit           time.Duration
 }
 
 // newServerSettings reads the environment.
@@ -48,7 +48,7 @@ func newServerSettings() serverSettings {
 			wholeNumberWithDefault("TRADING_SERVICE_REQUEST_TIMEOUT_SECONDS", 30)) * time.Second,
 		TradingServiceLongRequestTimeout: time.Duration(
 			wholeNumberWithDefault("TRADING_SERVICE_LONG_REQUEST_TIMEOUT_SECONDS", 210)) * time.Second,
-		TradingServiceReplayTimeout: time.Duration(
+		TradingServiceBacktestTimeout: time.Duration(
 			wholeNumberWithDefault("TRADING_SERVICE_REPLAY_TIMEOUT_SECONDS", 300)) * time.Second,
 		LiveUpdateWaitLimit: time.Duration(
 			wholeNumberWithDefault("LIVE_UPDATE_WAIT_LIMIT_SECONDS", 10)) * time.Second,
@@ -68,7 +68,7 @@ func (settings serverSettings) ResourceMetadataUrl() string {
 func (settings serverSettings) WaitLimits() apitool.WaitLimitsVo {
 	return apitool.WaitLimitsVo{
 		Long:       settings.TradingServiceLongRequestTimeout,
-		Backtest:   settings.TradingServiceReplayTimeout,
+		Backtest:   settings.TradingServiceBacktestTimeout,
 		LiveUpdate: settings.LiveUpdateWaitLimit,
 	}
 }

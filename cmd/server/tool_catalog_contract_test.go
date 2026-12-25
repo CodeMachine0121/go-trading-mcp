@@ -97,8 +97,8 @@ func TestContractAbilitiesOnlyEverReachTheContractLine(t *testing.T) {
 		request, buildError := apiTool.RequestFrom(t, filledIn)
 		require.NoError(t, buildError, apiTool.Name)
 
-		// A contract trading strategy's replay hangs under the trading strategy it
-		// replays, so "contract" may be the last segment rather than the first.
+		// A contract trading strategy's backtest hangs under the trading strategy it
+		// backtests, so "contract" may be the last segment rather than the first.
 		assert.Equal(t, isContractAbility[apiTool.Name], strings.Contains(request.Path, "/contract-"),
 			"%s 走到了 %s", apiTool.Name, request.Path)
 		assert.Equal(t, isContractAbility[apiTool.Name], strings.Contains(apiTool.Name, "contract"),

@@ -25,7 +25,7 @@ import (
 // process running out of memory.
 //
 // Sixteen mebibytes is far above the largest honest answer here (a thousand candles
-// is a few hundred kilobytes; a replay with its trade detail, a few megabytes).
+// is a few hundred kilobytes; a backtest with its trade detail, a few megabytes).
 const answerSizeCeiling = 16 << 20
 
 // bodyDrainCeiling is the most residual response body drained before closing so
@@ -54,7 +54,7 @@ var methodsPerVerbs = map[apitool.RequestVerb]string{
 //
 // How long an ask waits is decided per ask rather than once for the whole client: the
 // usual wait for most abilities, and a longer one for those the request says take
-// longer. A single client-wide timeout would cut every replay off at the usual wait.
+// longer. A single client-wide timeout would cut every backtest off at the usual wait.
 type TradingServiceProxy struct {
 	baseUrl        string
 	httpClient     *http.Client

@@ -44,7 +44,7 @@ var sharedAssembledServer = sync.OnceValues(func() (*assembledServer, error) {
 	waitLimits := serverSettings{
 		LiveUpdateWaitLimit:              10 * time.Second,
 		TradingServiceLongRequestTimeout: 210 * time.Second,
-		TradingServiceReplayTimeout:      300 * time.Second,
+		TradingServiceBacktestTimeout:    300 * time.Second,
 	}.WaitLimits()
 	server := mcp.NewServer(&mcp.Implementation{Name: "connector", Version: "test"}, nil)
 	registerFeatures(server, http.NewServeMux(),
@@ -77,7 +77,7 @@ func (panicOnMisuse) Fatalf(format string, args ...any) {
 }
 
 // connectedServer is the assembled server, which waits 10, 210 and 300 seconds for a live update, a long answer and a
-// replay.
+// backtest.
 func connectedServer(t *testing.T) *assembledServer {
 	t.Helper()
 

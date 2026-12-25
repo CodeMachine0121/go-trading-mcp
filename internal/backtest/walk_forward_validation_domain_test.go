@@ -151,9 +151,9 @@ func TestABacktestRunDetailLaysOutAWalkForwardValidationAndLeavesASweepToItsTabl
 		aSweepCell(`"2"`, aSweepSummary("a")) + `,` + aSweepCell(`"3"`, aSweepSummary("b")) + `]}}`
 
 	walking := map[string]json.RawMessage{}
-	require.NoError(t, json.Unmarshal([]byte(NewReplayResultDomain(walkingDetail).ToCondensedContent()), &walking))
+	require.NoError(t, json.Unmarshal([]byte(NewBacktestResultDomain(walkingDetail).ToCondensedContent()), &walking))
 	swept := map[string]json.RawMessage{}
-	require.NoError(t, json.Unmarshal([]byte(NewReplayResultDomain(sweptDetail).ToCondensedContent()), &swept))
+	require.NoError(t, json.Unmarshal([]byte(NewBacktestResultDomain(sweptDetail).ToCondensedContent()), &swept))
 
 	walkingResult := condensedWalkForward{}
 	require.NoError(t, json.Unmarshal(walking["result"], &walkingResult))
@@ -163,9 +163,9 @@ func TestABacktestRunDetailLaysOutAWalkForwardValidationAndLeavesASweepToItsTabl
 	assert.Contains(t, string(swept["result"]), `"segments"`)
 	assert.NotContains(t, string(swept["result"]), `"windows"`)
 
-	_, walkingHint := withoutReadingHint(t, NewReplayResultDomain(walkingDetail).ToCondensedContent())
+	_, walkingHint := withoutReadingHint(t, NewBacktestResultDomain(walkingDetail).ToCondensedContent())
 	assert.Contains(t, walkingHint, "walkForwardEfficiency")
-	_, sweptHint := withoutReadingHint(t, NewReplayResultDomain(sweptDetail).ToCondensedContent())
+	_, sweptHint := withoutReadingHint(t, NewBacktestResultDomain(sweptDetail).ToCondensedContent())
 	assert.NotContains(t, sweptHint, "walkForwardEfficiency")
 }
 

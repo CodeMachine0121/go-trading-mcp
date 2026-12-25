@@ -12,9 +12,9 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-// aReplayResultWith is a replay result with that many equity points and trades, point
+// aBacktestResultWith is a backtest result with that many equity points and trades, point
 // and trade n carrying n so a test can see which ones were kept.
-func aReplayResultWith(equityPointCount int, closedTradeCount int, extraFields string) string {
+func aBacktestResultWith(equityPointCount int, closedTradeCount int, extraFields string) string {
 	equityPoints := make([]string, 0, equityPointCount)
 	for pointIndex := range equityPointCount {
 		equityPoints = append(equityPoints, fmt.Sprintf(`{"openTime":"t%d","equity":"%d"}`, pointIndex, pointIndex))
@@ -30,28 +30,28 @@ func aReplayResultWith(equityPointCount int, closedTradeCount int, extraFields s
 		`,"equityCurve":[` + strings.Join(equityPoints, ",") + `]` + extraFields + `}`
 }
 
-type condensedReplay struct {
-	Summary                    json.RawMessage   `json:"summary"`
-	EquityCurve                []json.RawMessage `json:"equityCurve"`
-	EquityCurvePointTotalCount *int              `json:"equityCurvePointTotalCount"`
-	ClosedTrades               []json.RawMessage `json:"closedTrades"`
-	ClosedTradeTotalCount      *int              `json:"closedTradeTotalCount"`
-	InSample                   *condensedReplay  `json:"inSample"`
-	Validation                 *condensedReplay  `json:"validation"`
+type condensedBacktest struct {
+	Summary                    json.RawMessage    `json:"summary"`
+	EquityCurve                []json.RawMessage  `json:"equityCurve"`
+	EquityCurvePointTotalCount *int               `json:"equityCurvePointTotalCount"`
+	ClosedTrades               []json.RawMessage  `json:"closedTrades"`
+	ClosedTradeTotalCount      *int               `json:"closedTradeTotalCount"`
+	InSample                   *condensedBacktest `json:"inSample"`
+	Validation                 *condensedBacktest `json:"validation"`
 }
 
-func condensedOf(t *testing.T, content string) condensedReplay {
+func condensedOf(t *testing.T, content string) condensedBacktest {
 	t.Helper()
 
-	condensed := condensedReplay{}
+	condensed := condensedBacktest{}
 	require.NoError(t, json.Unmarshal(
-		[]byte(NewReplayResultDomain(content).ToCondensedContent()), &condensed))
+		[]byte(NewBacktestResultDomain(content).ToCondensedContent()), &condensed))
 
 	return condensed
 }
 
 func TestALongEquityCurveIsSampledKeepingBothEnds(t *testing.T) {
-	condensed := condensedOf(t, aReplayResultWith(5000, 0, ""))
+	condensed := condensedOf(t, aBacktestResultWith(5000, 0, ""))
 
 	require.Len(t, condensed.EquityCurve, 200)
 	assert.JSONEq(t, `{"openTime":"t0","equity":"0"}`, string(condensed.EquityCurve[0]))
@@ -60,17 +60,17 @@ func TestALongEquityCurveIsSampledKeepingBothEnds(t *testing.T) {
 	assert.Equal(t, 5000, *condensed.EquityCurvePointTotalCount)
 }
 
-func TestAShortReplayResultIsHandedOnExactlyAsItArrived(t *testing.T) {
+func TestAShortBacktestResultIsHandedOnExactlyAsItArrived(t *testing.T) {
 	for _, content := range []string{
-		aReplayResultWith(200, 100, ""),
-		aReplayResultWith(3, 1, ""),
+		aBacktestResultWith(200, 100, ""),
+		aBacktestResultWith(3, 1, ""),
 	} {
-		assert.Equal(t, content, NewReplayResultDomain(content).ToCondensedContent())
+		assert.Equal(t, content, NewBacktestResultDomain(content).ToCondensedContent())
 	}
 }
 
 func TestOnlyTheMostRecentTradesAreKeptAndTheTotalIsSaid(t *testing.T) {
-	condensed := condensedOf(t, aReplayResultWith(10, 350, ""))
+	condensed := condensedOf(t, aBacktestResultWith(10, 350, ""))
 
 	require.Len(t, condensed.ClosedTrades, 100)
 	assert.JSONEq(t, `{"profit":"250"}`, string(condensed.ClosedTrades[0]))
@@ -114,7 +114,7 @@ func TestOnlyTheMostRecentDepositsAndPurchasesAreKeptAndTheTotalIsSaid(t *testin
 			detail := struct {
 				Result map[string]json.RawMessage `json:"result"`
 			}{}
-			require.NoError(t, json.Unmarshal([]byte(NewReplayResultDomain(
+			require.NoError(t, json.Unmarshal([]byte(NewBacktestResultDomain(
 				`{"id":40,"status":"succeeded","result":{"twr":0.1425,"deposits":[`+strings.Join(deposits, ",")+
 					`],"orders":[`+strings.Join(orders, ",")+`]}}`).ToCondensedContent()), &detail))
 
@@ -132,8 +132,8 @@ func TestOnlyTheMostRecentDepositsAndPurchasesAreKeptAndTheTotalIsSaid(t *testin
 }
 
 func TestTheInSampleAndValidationPartsAreCondensedByTheSameRules(t *testing.T) {
-	condensed := condensedOf(t, aReplayResultWith(10, 1,
-		`,"inSample":`+aReplayResultWith(50, 1, "")+`,"validation":`+aReplayResultWith(1000, 120, "")))
+	condensed := condensedOf(t, aBacktestResultWith(10, 1,
+		`,"inSample":`+aBacktestResultWith(50, 1, "")+`,"validation":`+aBacktestResultWith(1000, 120, "")))
 
 	require.NotNil(t, condensed.Validation)
 	assert.Len(t, condensed.Validation.EquityCurve, 200)
@@ -144,28 +144,28 @@ func TestTheInSampleAndValidationPartsAreCondensedByTheSameRules(t *testing.T) {
 }
 
 func TestTheReportCardIsNeverTouched(t *testing.T) {
-	condensed := condensedOf(t, aReplayResultWith(5000, 350, ""))
+	condensed := condensedOf(t, aBacktestResultWith(5000, 350, ""))
 
 	assert.Equal(t, `{"finalEquity":"10123.456789012345678901","profitFactor":2.5}`, string(condensed.Summary))
 }
 
-func TestWhatIsNotAReplayResultIsHandedOnUntouched(t *testing.T) {
+func TestWhatIsNotABacktestResultIsHandedOnUntouched(t *testing.T) {
 	for _, content := range []string{"已完成（交易服務沒有回傳內容）", "[1,2,3]", `{"message":"驗證起點必須落在期間之內"}`} {
-		assert.Equal(t, content, NewReplayResultDomain(content).ToCondensedContent())
+		assert.Equal(t, content, NewBacktestResultDomain(content).ToCondensedContent())
 	}
 }
 
 func TestCondensingDoesNotEscapeWhatTheTradingServiceWrote(t *testing.T) {
-	content := NewReplayResultDomain(
-		aReplayResultWith(300, 0, `,"note":"<短線> & 合約"`)).ToCondensedContent()
+	content := NewBacktestResultDomain(
+		aBacktestResultWith(300, 0, `,"note":"<短線> & 合約"`)).ToCondensedContent()
 
 	assert.Contains(t, content, `"note":"<短線> & 合約"`)
 }
 
 type condensedRunDetail struct {
-	ID     int              `json:"id"`
-	Status string           `json:"status"`
-	Result *condensedReplay `json:"result"`
+	ID     int                `json:"id"`
+	Status string             `json:"status"`
+	Result *condensedBacktest `json:"result"`
 }
 
 func condensedDetailOf(t *testing.T, content string) condensedRunDetail {
@@ -173,13 +173,13 @@ func condensedDetailOf(t *testing.T, content string) condensedRunDetail {
 
 	detail := condensedRunDetail{}
 	require.NoError(t, json.Unmarshal(
-		[]byte(NewReplayResultDomain(content).ToCondensedContent()), &detail))
+		[]byte(NewBacktestResultDomain(content).ToCondensedContent()), &detail))
 
 	return detail
 }
 
 func TestABacktestRunDetailIsCondensedInsideItsResult(t *testing.T) {
-	detail := condensedDetailOf(t, `{"id":40,"status":"succeeded","result":`+aReplayResultWith(300, 1, "")+`}`)
+	detail := condensedDetailOf(t, `{"id":40,"status":"succeeded","result":`+aBacktestResultWith(300, 1, "")+`}`)
 
 	assert.Equal(t, 40, detail.ID)
 	assert.Equal(t, "succeeded", detail.Status)
@@ -191,7 +191,7 @@ func TestABacktestRunDetailIsCondensedInsideItsResult(t *testing.T) {
 
 func TestABacktestRunDetailsPartsAreCondensedByTheSameRules(t *testing.T) {
 	detail := condensedDetailOf(t, `{"id":40,"status":"succeeded","result":`+
-		aReplayResultWith(10, 1, `,"validation":`+aReplayResultWith(1000, 1, ""))+`}`)
+		aBacktestResultWith(10, 1, `,"validation":`+aBacktestResultWith(1000, 1, ""))+`}`)
 
 	require.NotNil(t, detail.Result)
 	require.NotNil(t, detail.Result.Validation)
@@ -204,21 +204,21 @@ func TestABacktestRunWithoutAResultIsHandedOnUntouched(t *testing.T) {
 		`{"id":41,"status":"queued"}`,
 		`{"id":42,"status":"failed","failureReason":"超過時間上限","result":null}`,
 	} {
-		assert.Equal(t, content, NewReplayResultDomain(content).ToCondensedContent())
+		assert.Equal(t, content, NewBacktestResultDomain(content).ToCondensedContent())
 	}
 }
 
-func TestNestedReplayResultCondensationPreservesExactDecimalsAndReturnsUntouchedWhenShort(t *testing.T) {
-	shortNestedResult := aReplayResultWith(50, 20,
-		`,"inSample":`+aReplayResultWith(30, 10, "")+`,"validation":`+aReplayResultWith(40, 15, ""))
+func TestNestedBacktestResultCondensationPreservesExactDecimalsAndReturnsUntouchedWhenShort(t *testing.T) {
+	shortNestedResult := aBacktestResultWith(50, 20,
+		`,"inSample":`+aBacktestResultWith(30, 10, "")+`,"validation":`+aBacktestResultWith(40, 15, ""))
 	shortNested := `{"id":40,"status":"succeeded","result":` + shortNestedResult + `}`
-	content, hint := withoutReadingHint(t, NewReplayResultDomain(shortNested).ToCondensedContent())
+	content, hint := withoutReadingHint(t, NewBacktestResultDomain(shortNested).ToCondensedContent())
 	assert.NotEmpty(t, hint)
 	assert.JSONEq(t, `{"id":40,"status":"succeeded"}`, content.runWithoutResult)
 	assert.Equal(t, shortNestedResult, content.result)
 
 	longNested := `{"id":41,"status":"succeeded","result":` +
-		aReplayResultWith(500, 200, `,"inSample":`+aReplayResultWith(400, 150, "")+`,"validation":`+aReplayResultWith(300, 120, "")) + `}`
+		aBacktestResultWith(500, 200, `,"inSample":`+aBacktestResultWith(400, 150, "")+`,"validation":`+aBacktestResultWith(300, 120, "")) + `}`
 	detail := condensedDetailOf(t, longNested)
 	require.NotNil(t, detail.Result)
 	assert.Len(t, detail.Result.EquityCurve, 200)
@@ -245,7 +245,7 @@ func TestCondensingLeavesEveryPartsBuyAndHoldBenchmarkAlone(t *testing.T) {
 		expectedSegments []string
 	}{
 		{
-			name: "a split replay hands on the whole's, tuning part's and validation part's three figures exactly",
+			name: "a split backtest hands on the whole's, tuning part's and validation part's three figures exactly",
 			content: benchmarked("0.2", "-0.05") +
 				`,"inSample":` + benchmarked("0.1", "0.0333333333333333") + `}` +
 				`,"validation":` + benchmarked("-0.25", "0.4") + `}}`,
@@ -257,7 +257,7 @@ func TestCondensingLeavesEveryPartsBuyAndHoldBenchmarkAlone(t *testing.T) {
 		},
 		{
 			name:            "a report card stored before the benchmark is not given one",
-			content:         aReplayResultWith(300, 0, ""),
+			content:         aBacktestResultWith(300, 0, ""),
 			expectedSummary: `{"finalEquity":"10123.456789012345678901","profitFactor":2.5}`,
 		},
 	}
@@ -282,13 +282,13 @@ func TestCondensingLeavesEveryPartsBuyAndHoldBenchmarkAlone(t *testing.T) {
 	}
 }
 
-func TestReplayResultIsCondensedOnlyWhenSucceeded(t *testing.T) {
-	largePayload := aReplayResultWith(300, 0, "")
+func TestBacktestResultIsCondensedOnlyWhenSucceeded(t *testing.T) {
+	largePayload := aBacktestResultWith(300, 0, "")
 	tool := apitool.ApiToolVo{
-		Name: "replay", Description: "重演",
+		Name: "backtest", Description: "重演",
 		Verb: apitool.RequestVerbRead, Path: "/r",
 		Condense: func(content string) string {
-			return NewReplayResultDomain(content).ToCondensedContent()
+			return NewBacktestResultDomain(content).ToCondensedContent()
 		},
 	}.ToDomain(apitool.WaitLimitsVo{})
 

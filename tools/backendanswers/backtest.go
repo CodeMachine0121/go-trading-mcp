@@ -1,7 +1,7 @@
 package main
 
-// replayVo is a backtest that is submitted and then read as an assistant reads it.
-type replayVo struct {
+// backtestVo is a backtest that is submitted and then read as an assistant reads it.
+type backtestVo struct {
 	route   string
 	body    string
 	keepsAs string
@@ -15,7 +15,7 @@ type replayVo struct {
 }
 
 // Steps submit the backtest and keep the answer.
-func (r replayVo) Steps() []stepVo {
+func (r backtestVo) Steps() []stepVo {
 	steps := []stepVo{{user: "reader", method: "POST", route: r.route, body: r.body, remembersID: "run"}}
 	if r.between != "" {
 		steps = append(steps, stepVo{statements: r.between})

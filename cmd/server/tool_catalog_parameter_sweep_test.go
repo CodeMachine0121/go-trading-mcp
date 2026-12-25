@@ -13,8 +13,8 @@ import (
 const aTwoAxisSweep = `{"axes":[{"field":"strategyScriptParameter","strategyScriptParameterName":"均線週期","from":"10","to":"30","step":"10"},` +
 	`{"field":"stopLossPercentage","values":["1","2"]}]}`
 
-func TestEveryReplayCanSendAParameterSweep(t *testing.T) {
-	for _, abilityName := range replayAbilityNames {
+func TestEveryBacktestCanSendAParameterSweep(t *testing.T) {
+	for _, abilityName := range backtestAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
 			box, isDeclared := boxNamed(toolNamed(t, abilityName), "parameterSweep")
 			require.True(t, isDeclared)
@@ -22,8 +22,8 @@ func TestEveryReplayCanSendAParameterSweep(t *testing.T) {
 			assert.Equal(t, string(apitool.ToolParameterKindObject), box.Kind)
 			assert.Contains(t, box.Description, "trading_get_backtest_run")
 
-			swept, sweptError := requestOf(t, abilityName, replayArgumentsWith(map[string]json.RawMessage{"parameterSweep": json.RawMessage(aTwoAxisSweep)}))
-			single, singleError := requestOf(t, abilityName, replayArgumentsWith(nil))
+			swept, sweptError := requestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{"parameterSweep": json.RawMessage(aTwoAxisSweep)}))
+			single, singleError := requestOf(t, abilityName, backtestArgumentsWith(nil))
 
 			require.NoError(t, sweptError)
 			require.NoError(t, singleError)
@@ -67,7 +67,7 @@ func TestLookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest(t *testin
 func TestARefusedSweepReachesTheAssistantInTheTradingServicesOwnWords(t *testing.T) {
 	refusal := `{"message":"parameter sweep invalid: 一次參數掃描最多 100 格，這次是 110 格"}`
 
-	for _, abilityName := range replayAbilityNames {
+	for _, abilityName := range backtestAbilityNames {
 		relayed := answerOf(t, abilityName, apitool.TradingServiceResponseVo{
 			Outcome: apitool.TradingServiceRefused, Content: refusal,
 		})
@@ -80,7 +80,7 @@ func TestAnAcceptedSweepRunReachesTheAssistantAsTheTradingServiceAnswered(t *tes
 	accepted := `{"id":40,"kind":"spotScript","status":"queued","parameterSweep":{"axes":[{"label":"均線週期","values":["10","20","30"]},` +
 		`{"label":"回測止損距離","values":["1","2"]}],"cellCount":6}}`
 
-	for _, abilityName := range replayAbilityNames {
+	for _, abilityName := range backtestAbilityNames {
 		relayed := answerOf(t, abilityName, apitool.TradingServiceResponseVo{
 			Outcome: apitool.TradingServiceSucceeded, Content: accepted,
 		})

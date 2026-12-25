@@ -156,8 +156,8 @@ func TestRemovingAContractFromTheWatchlistWarnsOfTheBotsWatchingIt(t *testing.T)
 	}
 }
 
-// Reconciling a contract bot's stops points to the replay that takes contract rules.
-func TestCreatingABotNamesTheReplayEachKindReconcilesWith(t *testing.T) {
+// Reconciling a contract bot's stops points to the backtest that takes contract rules.
+func TestCreatingABotNamesTheBacktestEachKindReconcilesWith(t *testing.T) {
 	description := toolNamed(t, "trading_create_strategy_bot").Description
 
 	assert.Contains(t, description, "止損止盈上線前先用回測對過（帶 stopLossPercentage／takeProfitPercentage）")

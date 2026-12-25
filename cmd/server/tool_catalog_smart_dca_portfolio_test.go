@@ -25,10 +25,10 @@ const (
 		`"symbolResults":[{"symbol":"0050","weight":"1","summary":{},"dcaBaselineComparison":{"costReductionPct":0.02}}]}}`
 )
 
-// spotOnlyReplayBoxes are what a contract replay does not offer, because it is always refused there.
-var spotOnlyReplayBoxes = []string{"executionMode", "recurringDeposit", "orderSizing", "allowScaleIn", "portfolio"}
+// spotOnlyBacktestBoxes are what a contract backtest does not offer, because it is always refused there.
+var spotOnlyBacktestBoxes = []string{"executionMode", "recurringDeposit", "orderSizing", "allowScaleIn", "portfolio"}
 
-var spotReplayPaths = map[string]string{
+var spotBacktestPaths = map[string]string{
 	"trading_backtest_strategy_script":  "/backtests",
 	"trading_backtest_trading_strategy": "/trading-strategies/11/backtests",
 }
@@ -47,7 +47,7 @@ func portfolioSettings() map[string]json.RawMessage {
 	}
 }
 
-func TestTheSpotReplaysSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
+func TestTheSpotBacktestsSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 	stretch := map[string]json.RawMessage{
 		"startTime": json.RawMessage(`"2025-01-01T00:00:00Z"`),
 		"endTime":   json.RawMessage(`"2026-01-01T00:00:00Z"`),
@@ -58,7 +58,7 @@ func TestTheSpotReplaysSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 		name     string
 		settings []map[string]json.RawMessage
 	}{
-		{"an ordinary replay", []map[string]json.RawMessage{oneSymbol, startingCapital}},
+		{"an ordinary backtest", []map[string]json.RawMessage{oneSymbol, startingCapital}},
 		{"a Smart DCA leaving scale-in and fill timing unsaid", []map[string]json.RawMessage{oneSymbol, smartDcaSettings()}},
 		{"a Smart DCA that does not scale in", []map[string]json.RawMessage{oneSymbol, smartDcaSettings(), {"allowScaleIn": json.RawMessage(`false`)}}},
 		{"a portfolio without a single symbol", []map[string]json.RawMessage{startingCapital, portfolioSettings()}},
@@ -67,7 +67,7 @@ func TestTheSpotReplaysSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 	}
 
 	for _, testCase := range testCases {
-		for abilityName, path := range spotReplayPaths {
+		for abilityName, path := range spotBacktestPaths {
 			t.Run(testCase.name+" "+abilityName, func(t *testing.T) {
 				expectedBody := maps.Clone(stretch)
 				for _, settings := range testCase.settings {
@@ -88,7 +88,7 @@ func TestTheSpotReplaysSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 	}
 }
 
-func TestOnlyTheSpotReplaysOfferSmartDcaAndPortfolios(t *testing.T) {
+func TestOnlyTheSpotBacktestsOfferSmartDcaAndPortfolios(t *testing.T) {
 	expectedKinds := map[string]apitool.ToolParameterKind{
 		"executionMode":    apitool.ToolParameterKindString,
 		"recurringDeposit": apitool.ToolParameterKindObject,
@@ -97,9 +97,9 @@ func TestOnlyTheSpotReplaysOfferSmartDcaAndPortfolios(t *testing.T) {
 		"portfolio":        apitool.ToolParameterKindObject,
 	}
 
-	for _, abilityName := range replayAbilityNames {
-		_, isSpot := spotReplayPaths[abilityName]
-		for _, boxName := range spotOnlyReplayBoxes {
+	for _, abilityName := range backtestAbilityNames {
+		_, isSpot := spotBacktestPaths[abilityName]
+		for _, boxName := range spotOnlyBacktestBoxes {
 			t.Run(abilityName+" "+boxName, func(t *testing.T) {
 				box, isDeclared := boxNamed(toolNamed(t, abilityName), boxName)
 
@@ -113,7 +113,7 @@ func TestOnlyTheSpotReplaysOfferSmartDcaAndPortfolios(t *testing.T) {
 	}
 }
 
-func TestAContractReplayWithoutStartingCapitalIsHeldBack(t *testing.T) {
+func TestAContractBacktestWithoutStartingCapitalIsHeldBack(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_contract_strategy_script", "trading_backtest_contract_trading_strategy",
 	} {
@@ -143,7 +143,7 @@ func TestLookingAtABacktestRunTeachesSubmittingASmartDcaAndAPortfolio(t *testing
 		assert.Contains(t, guide, taught)
 	}
 
-	for abilityName := range spotReplayPaths {
+	for abilityName := range spotBacktestPaths {
 		description := toolNamed(t, abilityName).Description
 		assert.Contains(t, description, "定期定額累積", abilityName)
 		assert.Contains(t, description, "投資組合", abilityName)
@@ -207,7 +207,7 @@ func TestASmartDcaThatIsNotFinishedOrOnlySubmittedIsHandedOnUntouched(t *testing
 		reply := `{"id":44,"status":"` + status + `","progressPercent":40,"executionMode":"dcaAccumulation","result":null}`
 		assert.Equal(t, reply, relayedBy(t, "trading_get_backtest_run", apitool.TradingServiceSucceeded, reply))
 
-		for abilityName := range spotReplayPaths {
+		for abilityName := range spotBacktestPaths {
 			assert.Equal(t, reply, relayedBy(t, abilityName, apitool.TradingServiceSucceeded, reply), abilityName)
 		}
 	}
@@ -224,7 +224,7 @@ func TestARefusedSmartDcaOrPortfolioReachesTheAssistantWordForWord(t *testing.T)
 	}
 
 	for _, refusal := range refusals {
-		for abilityName := range spotReplayPaths {
+		for abilityName := range spotBacktestPaths {
 			relayed := answerOf(t, abilityName, apitool.TradingServiceResponseVo{
 				Outcome: apitool.TradingServiceRefused, Content: refusal,
 			})

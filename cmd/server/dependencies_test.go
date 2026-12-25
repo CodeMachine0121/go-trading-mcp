@@ -47,7 +47,7 @@ func assembledConnector(t *testing.T) *httptest.Server {
 		TradingServicePublicUrl:          "https://trading-api.example.com",
 		TradingServiceRequestTimeout:     time.Second,
 		TradingServiceLongRequestTimeout: time.Second,
-		TradingServiceReplayTimeout:      time.Second,
+		TradingServiceBacktestTimeout:    time.Second,
 		LiveUpdateWaitLimit:              time.Second,
 	}).Handler)
 	t.Cleanup(connectorStandIn.Close)

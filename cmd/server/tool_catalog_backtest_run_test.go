@@ -11,7 +11,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-func TestEveryReplayTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
+func TestEveryBacktestTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
 	canonical := toolNamed(t, "trading_backtest_strategy_script").Description
 	for _, taught := range []string{
 		"不等算完", "trading_get_backtest_run", "把輪次編號說給使用者",
@@ -20,14 +20,14 @@ func TestEveryReplayTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
 		assert.Contains(t, canonical, taught)
 	}
 
-	for _, abilityName := range replayAbilityNames {
+	for _, abilityName := range backtestAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
 			description := toolNamed(t, abilityName).Description
 
 			assert.Contains(t, description, "立刻回輪次")
 			assert.Contains(t, description, "不等算完")
 			if abilityName != "trading_backtest_strategy_script" {
-				// Reached directly, or by way of the contract script replay it points to.
+				// Reached directly, or by way of the contract script backtest it points to.
 				assert.Contains(t, description, "_strategy_script")
 			}
 			for _, noLongerSaid := range []string{"整體的時間上限", "交到你手上之前會先精簡", "回來的是成績單"} {
@@ -37,7 +37,7 @@ func TestEveryReplayTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
 	}
 }
 
-func TestEveryReplayStillSendsWhatItSentBefore(t *testing.T) {
+func TestEveryBacktestStillSendsWhatItSentBefore(t *testing.T) {
 	expectedPaths := map[string]string{
 		"trading_backtest_strategy_script":           "/backtests",
 		"trading_backtest_trading_strategy":          "/trading-strategies/11/backtests",
@@ -45,7 +45,7 @@ func TestEveryReplayStillSendsWhatItSentBefore(t *testing.T) {
 		"trading_backtest_contract_trading_strategy": "/trading-strategies/11/contract-backtests",
 	}
 
-	for _, abilityName := range replayAbilityNames {
+	for _, abilityName := range backtestAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
 			ability := toolNamed(t, abilityName)
 			for _, requiredName := range []string{"startTime", "endTime"} {
@@ -53,14 +53,14 @@ func TestEveryReplayStillSendsWhatItSentBefore(t *testing.T) {
 				require.True(t, isDeclared, requiredName)
 				assert.True(t, box.IsRequired, requiredName)
 			}
-			// A spot replay may accumulate or replay a portfolio, so only a contract one always needs these.
+			// A spot backtest may accumulate or backtest a portfolio, so only a contract one always needs these.
 			for _, contractRequiredName := range []string{"symbol", "initialCapital"} {
 				box, isDeclared := boxNamed(ability, contractRequiredName)
 				require.True(t, isDeclared, contractRequiredName)
 				assert.Equal(t, strings.Contains(abilityName, "contract"), box.IsRequired, contractRequiredName)
 			}
 
-			request, buildError := requestOf(t, abilityName, replayArgumentsWith(nil))
+			request, buildError := requestOf(t, abilityName, backtestArgumentsWith(nil))
 			require.NoError(t, buildError)
 			assert.Equal(t, apitool.RequestVerbSubmit, request.Verb)
 			assert.Equal(t, expectedPaths[abilityName], request.Path)

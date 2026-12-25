@@ -119,7 +119,7 @@ const (
 	WaitTierUsual WaitTier = iota
 	// WaitTierLong is for what the trading service does while the caller waits, such as filling in history.
 	WaitTierLong
-	// WaitTierBacktest is for an answer that replays a stretch of the market, or waits for such a run.
+	// WaitTierBacktest is for an answer that backtests a stretch of the market, or waits for such a run.
 	WaitTierBacktest
 	// WaitTierLiveUpdate stays on the line for the next live update instead of asking once.
 	WaitTierLiveUpdate
@@ -218,7 +218,7 @@ type TradingServiceRequestVo struct {
 	LiveUpdateWaitLimit time.Duration
 	// ResponseWaitLimit is how long to wait for this ask's answer. Zero — the ordinary
 	// case — means the connector's usual wait; only the abilities that can take long
-	// on the trading service's side, like a replay, say a longer one.
+	// on the trading service's side, like a backtest, say a longer one.
 	ResponseWaitLimit time.Duration
 }
 

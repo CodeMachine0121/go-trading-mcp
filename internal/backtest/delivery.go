@@ -8,22 +8,22 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-// backtestParameters are the account rules a replay trades by. Shared by replaying a
-// strategy script and replaying a trading strategy, spot and contract alike.
+// backtestParameters are the account rules a backtest trades by. Shared by backtesting a
+// strategy script and backtesting a trading strategy, spot and contract alike.
 //
 // The test for belonging here is one question: **does that endpoint actually use it?**
-// The two exit distances do — both replays read them, because a trading strategy has
+// The two exit distances do — both backtests read them, because a trading strategy has
 // no opinion about what its owner can sit through — so they are here, and a box added
 // once is a box both abilities get.
 //
 // **Which set of rules to trade by is not here, and neither is borrowing.** A spot
-// replay has one set of rules and lends nothing, so there is nothing to ask. The
-// contract replays extend this list with their own boxes (contractBacktestParameters),
+// backtest has one set of rules and lends nothing, so there is nothing to ask. The
+// contract backtests extend this list with their own boxes (contractBacktestParameters),
 // the way contract candles are their own line rather than a flag on spot ones — a box
-// here would put a choice back on the two replays that cannot honour it. The spot ones
-// extend it too (spotBacktestParameters): only they accumulate or replay a portfolio,
+// here would put a choice back on the two backtests that cannot honour it. The spot ones
+// extend it too (spotBacktestParameters): only they accumulate or backtest a portfolio,
 // which is also why the symbol and the starting capital are not here — a contract
-// replay always needs both, and a spot one does not.
+// backtest always needs both, and a spot one does not.
 var backtestParameters = []apitool.ToolParameterVo{
 	apitool.NewRequiredBodyParameterVo("startTime", apitool.ToolParameterKindString, "起點"),
 	apitool.NewRequiredBodyParameterVo("endTime", apitool.ToolParameterKindString, "終點"),
@@ -49,7 +49,7 @@ var backtestParameters = []apitool.ToolParameterVo{
 	apitool.NewOptionalBodyParameterVo("walkForwardValidation", apitool.ToolParameterKindObject, "滾動驗證，寫法見 trading_get_backtest_run"),
 }
 
-// spotBacktestParameters are the shared ones and what only a spot replay can do. Whether
+// spotBacktestParameters are the shared ones and what only a spot backtest can do. Whether
 // a symbol or starting capital is missing depends on the rest of the request, so neither
 // is demanded here; the trading service says so.
 var spotBacktestParameters = slices.Concat(
@@ -179,7 +179,7 @@ var tools = []apitool.ApiToolVo{
 		},
 		WaitTier: apitool.WaitTierBacktest,
 		Condense: func(content string) string {
-			return NewReplayResultDomain(content).ToCondensedContent()
+			return NewBacktestResultDomain(content).ToCondensedContent()
 		},
 	},
 	{
@@ -211,7 +211,7 @@ type Deps struct {
 	ToolHandler *apitool.Handler
 }
 
-// Register offers the tools that replay a stretch of the market and those that look after such a run on the server.
+// Register offers the tools that backtest a stretch of the market and those that look after such a run on the server.
 func Register(server *mcp.Server, deps Deps) {
 	deps.ToolHandler.Register(server, tools...)
 }

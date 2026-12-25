@@ -291,7 +291,7 @@ func TestNoTradeJournalAbilityLetsTheAssistantNameAnOwner(t *testing.T) {
 	}
 }
 
-func TestOnlyTheBacktestComparisonWaitsLikeAReplay(t *testing.T) {
+func TestOnlyTheBacktestComparisonWaitsLikeABacktest(t *testing.T) {
 	for _, abilityName := range everyTradeJournalAbility {
 		filledIn := everyBoxFilledIn(t)
 		filledIn["id"] = json.RawMessage(`"7"`)

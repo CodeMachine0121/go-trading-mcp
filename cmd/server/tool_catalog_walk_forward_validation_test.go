@@ -12,8 +12,8 @@ import (
 
 const aWalkForwardValidation = `{"tuningStretchDays":180,"validationStretchDays":30,"selectionMetric":"maximumDrawdown"}`
 
-func TestEveryReplayCanSendAWalkForwardValidation(t *testing.T) {
-	for _, abilityName := range replayAbilityNames {
+func TestEveryBacktestCanSendAWalkForwardValidation(t *testing.T) {
+	for _, abilityName := range backtestAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
 			box, isDeclared := boxNamed(toolNamed(t, abilityName), "walkForwardValidation")
 			require.True(t, isDeclared)
@@ -21,7 +21,7 @@ func TestEveryReplayCanSendAWalkForwardValidation(t *testing.T) {
 			assert.Equal(t, string(apitool.ToolParameterKindObject), box.Kind)
 			assert.Contains(t, box.Description, "trading_get_backtest_run")
 
-			walking, walkingError := requestOf(t, abilityName, replayArgumentsWith(map[string]json.RawMessage{
+			walking, walkingError := requestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{
 				"parameterSweep":        json.RawMessage(aTwoAxisSweep),
 				"walkForwardValidation": json.RawMessage(aWalkForwardValidation),
 			}))
@@ -56,7 +56,7 @@ func TestLookingAtABacktestRunTeachesWalkForwardValidation(t *testing.T) {
 func TestARefusedWalkForwardValidationReachesTheAssistantInTheTradingServicesOwnWords(t *testing.T) {
 	refusal := `{"message":"walk-forward validation invalid: 滾動驗證最多 24 個窗格，這次是 25 個"}`
 
-	for _, abilityName := range replayAbilityNames {
+	for _, abilityName := range backtestAbilityNames {
 		relayed := answerOf(t, abilityName, apitool.TradingServiceResponseVo{
 			Outcome: apitool.TradingServiceRefused, Content: refusal,
 		})
@@ -70,7 +70,7 @@ func TestAnAcceptedWalkForwardValidationRunReachesTheAssistantAsTheTradingServic
 		`"walkForwardValidation":{"tuningStretchDays":180,"validationStretchDays":30,"selectionMetric":"totalReturnRate","windowCount":6,` +
 		`"walkForwardEfficiency":null,"combinedValidationReturnRate":null}}`
 
-	for _, abilityName := range replayAbilityNames {
+	for _, abilityName := range backtestAbilityNames {
 		relayed := answerOf(t, abilityName, apitool.TradingServiceResponseVo{
 			Outcome: apitool.TradingServiceSucceeded, Content: accepted,
 		})

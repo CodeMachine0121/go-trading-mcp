@@ -20,7 +20,7 @@ const (
 // **It only rearranges.** Which cell each window chose, the combined validation return and the
 // walk-forward efficiency are all worked out by the trading service; every figure is copied as
 // the raw JSON it wrote, so no decimal moves. A null figure is written as "無法計算", a window
-// with nothing chosen gets the remark "沒有可選的旋鈕值", and a failed validation replay gets its
+// with nothing chosen gets the remark "沒有可選的旋鈕值", and a failed validation backtest gets its
 // own words. Tuning summaries, whole validation summaries, trades and equity curves are left out.
 type WalkForwardValidationResultDomain struct {
 	content []byte

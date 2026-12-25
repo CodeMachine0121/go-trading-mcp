@@ -278,8 +278,8 @@ func filledInArguments(values map[string]string) map[string]json.RawMessage {
 	return arguments
 }
 
-// A spot replay has one set of rules, so neither spot replay offers a box for choosing
-// one. The trading mode lives with both contract replays (and a contract bot says its
+// A spot backtest has one set of rules, so neither spot backtest offers a box for choosing
+// one. The trading mode lives with both contract backtests (and a contract bot says its
 // trading directions instead), which are asserted in their own tests.
 //
 // Asserted as an absence, because a box an assistant can see is a box
@@ -342,27 +342,27 @@ func TestWritingATradingStrategyStillAsksForEverythingItAlwaysDid(t *testing.T) 
 	}
 }
 
-// Everything the two replays want is shared, so there is one list and not two copies
-// of the replay conditions.
-func TestBothReplaysReadTheSameConditionsOutOfOneList(t *testing.T) {
-	scriptReplay := toolNamed(t, "trading_backtest_strategy_script")
-	strategyReplay := toolNamed(t, "trading_backtest_trading_strategy")
+// Everything the two backtests want is shared, so there is one list and not two copies
+// of the backtest conditions.
+func TestBothBacktestsReadTheSameConditionsOutOfOneList(t *testing.T) {
+	scriptBacktest := toolNamed(t, "trading_backtest_strategy_script")
+	strategyBacktest := toolNamed(t, "trading_backtest_trading_strategy")
 
-	// Every condition the trading-strategy replay declares, apart from the identifier
-	// in its address, the script replay declares too — and word for word, because both
+	// Every condition the trading-strategy backtest declares, apart from the identifier
+	// in its address, the script backtest declares too — and word for word, because both
 	// read it out of the same shared list. Matching only the names would pass a second
 	// copy of the list that had drifted a sentence.
-	for _, strategyReplayBox := range strategyReplay.Parameters {
-		if strategyReplayBox.Name == "id" {
+	for _, strategyBacktestBox := range strategyBacktest.Parameters {
+		if strategyBacktestBox.Name == "id" {
 			continue
 		}
 
-		scriptReplayBox, isDeclared := boxNamed(scriptReplay, strategyReplayBox.Name)
+		scriptBacktestBox, isDeclared := boxNamed(scriptBacktest, strategyBacktestBox.Name)
 
 		require.True(t, isDeclared,
-			"這一欄兩支回測都要，應該還是共用的那一份：%s", strategyReplayBox.Name)
-		assert.Equal(t, strategyReplayBox, scriptReplayBox,
-			"這一欄在兩支上不一樣，代表共用的那一份被抄成了兩份：%s", strategyReplayBox.Name)
+			"這一欄兩支回測都要，應該還是共用的那一份：%s", strategyBacktestBox.Name)
+		assert.Equal(t, strategyBacktestBox, scriptBacktestBox,
+			"這一欄在兩支上不一樣，代表共用的那一份被抄成了兩份：%s", strategyBacktestBox.Name)
 	}
 }
 
@@ -417,10 +417,10 @@ func TestWritingAStrategyBotSaysHowToSizeAPosition(t *testing.T) {
 	}
 }
 
-// Both replays take the two exit distances, so they live in the shared list rather
+// Both backtests take the two exit distances, so they live in the shared list rather
 // than being added twice. The test for belonging there is one question: does that
 // endpoint actually use it.
-func TestBothReplaysTakeTheSameTwoExitDistances(t *testing.T) {
+func TestBothBacktestsTakeTheSameTwoExitDistances(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
@@ -431,7 +431,7 @@ func TestBothReplaysTakeTheSameTwoExitDistances(t *testing.T) {
 
 				require.True(t, isDeclared,
 					"沒有這一欄，助手算不出一組停損的代價：%s", boxName)
-				// A replay that simulates no exits is the ordinary one, and was the
+				// A backtest that simulates no exits is the ordinary one, and was the
 				// only one until now.
 				assert.False(t, box.IsRequired)
 				// Money and every other exact decimal in this catalogue travels as a
@@ -451,9 +451,9 @@ func TestBothReplaysTakeTheSameTwoExitDistances(t *testing.T) {
 // the only one of the three that moves the numbers the *worse* way: a surprise in the
 // good direction gets read as good news, one in the bad direction gets read as a bug.
 func TestTheExitDistancesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
-	replay := toolNamed(t, "trading_backtest_strategy_script")
+	backtest := toolNamed(t, "trading_backtest_strategy_script")
 
-	stopLoss, isDeclared := boxNamed(replay, "stopLossPercentage")
+	stopLoss, isDeclared := boxNamed(backtest, "stopLossPercentage")
 	require.True(t, isDeclared)
 
 	assert.Contains(t, stopLoss.Description, "不給就是不模擬止損")
@@ -462,7 +462,7 @@ func TestTheExitDistancesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 	// The range is the trading service's to say.
 	assertRefusalReaches(t, "trading_backtest_strategy_script", "停損距離不得超過 100%——那會讓價格變成負數")
 
-	takeProfit, isDeclared := boxNamed(replay, "takeProfitPercentage")
+	takeProfit, isDeclared := boxNamed(backtest, "takeProfitPercentage")
 	require.True(t, isDeclared)
 
 	assert.Contains(t, takeProfit.Description, "同一根同時碰到止損與止盈算止損")
@@ -470,7 +470,7 @@ func TestTheExitDistancesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 
 // A report card with the exits simulated needs one more number read off it, and the
 // guide that arrives with it is the only place an assistant learns that.
-func TestReplayingAScriptSaysWhyTheStopCountMatters(t *testing.T) {
+func TestBacktestingAScriptSaysWhyTheStopCountMatters(t *testing.T) {
 	hint := readingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 
 	assert.Contains(t, hint, "stopLossExitCount")
@@ -479,10 +479,10 @@ func TestReplayingAScriptSaysWhyTheStopCountMatters(t *testing.T) {
 }
 
 // The cost rates live in the shared list for the same reason the exit distances do:
-// both replays take them, because a set of rules has no opinion about what its
+// both backtests take them, because a set of rules has no opinion about what its
 // owner's broker charges. Sharing the list is what makes "the same on both" a fact
 // rather than a rule somebody has to remember.
-func TestBothReplaysTakeTheSameTwoCostRates(t *testing.T) {
+func TestBothBacktestsTakeTheSameTwoCostRates(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
@@ -493,7 +493,7 @@ func TestBothReplaysTakeTheSameTwoCostRates(t *testing.T) {
 
 				require.True(t, isDeclared,
 					"沒有這一欄，助手每一次重演都在比一個交易免費的世界：%s", boxName)
-				// A replay that pays nothing is the ordinary one, and was the only
+				// A backtest that pays nothing is the ordinary one, and was the only
 				// one until now.
 				assert.False(t, box.IsRequired)
 				assert.Equal(t, string(apitool.ToolParameterKindString), box.Kind)
@@ -511,9 +511,9 @@ func TestBothReplaysTakeTheSameTwoCostRates(t *testing.T) {
 // the assistant is asked to do most, putting two strategies side by side. So the
 // description has to name that job, not merely describe the field.
 func TestTheCostRatesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
-	replay := toolNamed(t, "trading_backtest_strategy_script")
+	backtest := toolNamed(t, "trading_backtest_strategy_script")
 
-	entryCost, isDeclared := boxNamed(replay, "entryCostPercentage")
+	entryCost, isDeclared := boxNamed(backtest, "entryCostPercentage")
 	require.True(t, isDeclared)
 
 	assert.Contains(t, entryCost.Description, "不給就是不計")
@@ -522,7 +522,7 @@ func TestTheCostRatesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 	// The range is the trading service's to say.
 	assertRefusalReaches(t, "trading_backtest_strategy_script", "進場成本率不得超過 100%——成本不會超過成交金額本身")
 
-	exitCost, isDeclared := boxNamed(replay, "exitCostPercentage")
+	exitCost, isDeclared := boxNamed(backtest, "exitCostPercentage")
 	require.True(t, isDeclared)
 
 	// The one rule these two break that the exit distances keep: a blank here is not
@@ -539,24 +539,24 @@ func TestTheCostRatesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 // it already had. The last of those is the expensive one: an assistant still reading
 // profit as the price move will call a round trip that earned less than its fees a
 // winning trade — exactly the misreading this whole change exists to remove.
-func TestBothReplaysSayHowToReadACostedReportCard(t *testing.T) {
+func TestBothBacktestsSayHowToReadACostedReportCard(t *testing.T) {
 	hint := readingHintOf(t, "trading_get_backtest_run", aSpotReportReply)
 	assert.Contains(t, hint, "totalTransactionCost 是總成本")
 	assert.Contains(t, hint, "profit 與勝率都是扣成本後的淨額")
 
-	// Both replays send the assistant to that one report card.
+	// Both backtests send the assistant to that one report card.
 	assert.Contains(t, toolNamed(t, "trading_backtest_strategy_script").Description, "用 trading_get_backtest_run 看結果")
 	assert.Contains(t, toolNamed(t, "trading_backtest_trading_strategy").Description, "看結果與排隊規則同 trading_backtest_strategy_script")
 }
 
-// The assistant's whole loop is build, replay, read the report card, adjust, go live —
+// The assistant's whole loop is build, backtest, read the report card, adjust, go live —
 // so its most natural next step is to take rules that backtested well and hang a stop
-// on them. The replay can now count those exits, but only when asked, so this warning
+// on them. The backtest can now count those exits, but only when asked, so this warning
 // stays and points at how to ask rather than saying it cannot be done.
 func TestPuttingABotLiveSaysHowToReconcileTheExits(t *testing.T) {
 	description := toolNamed(t, "trading_create_strategy_bot").Description
 
-	// What it must no longer claim: that a replay never counts them.
+	// What it must no longer claim: that a backtest never counts them.
 	assert.NotContains(t, description, "從頭到尾不把止損止盈算進去")
 	// What it must still refuse to let the assistant do.
 	assert.Contains(t, description, "止損止盈上線前先用回測對過")
@@ -582,9 +582,9 @@ func TestWritingAStrategyBotStillAsksForEverythingItAlwaysDid(t *testing.T) {
 
 // **This is the mechanical half of the slice.** The connector forwards only the names
 // it declares, so taking the two boxes off the list is what actually stops a borrowed
-// replay leaving here — a description that merely stopped mentioning them would leave
+// backtest leaving here — a description that merely stopped mentioning them would leave
 // an assistant able to send one and watch it work.
-func TestNeitherReplayTakesALeverage(t *testing.T) {
+func TestNeitherBacktestTakesALeverage(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
@@ -634,14 +634,14 @@ func TestTheEntryCostIsTakenOfWhatWasPutDown(t *testing.T) {
 	assert.NotContains(t, entryCost.Description, "槓桿")
 }
 
-// Both spot replays say what they replay — and, just as importantly, where the rest
+// Both spot backtests say what they backtest — and, just as importantly, where the rest
 // went.
 //
 // The second half is the part an assistant cannot work out from the boxes. A missing
 // box reads as "not supported yet, try another way", and the way it tries is bending
 // somebody's spot strategy into a shape that produces a report card for trades they
-// did not mean. So each one names the contract replay to use instead.
-func TestBothReplaysSayTheyOnlyEverTradeSpot(t *testing.T) {
+// did not mean. So each one names the contract backtest to use instead.
+func TestBothBacktestsSayTheyOnlyEverTradeSpot(t *testing.T) {
 	testCases := []struct {
 		abilityName string
 		mustSay     []string
@@ -676,7 +676,7 @@ func TestBothReplaysSayTheyOnlyEverTradeSpot(t *testing.T) {
 //
 // Asserted as an absence, because this is how it would come back: a sentence about a
 // figure the assistant then goes looking for, does not find, and answers around.
-func TestNoReplayPromisesAWipeOutCount(t *testing.T) {
+func TestNoBacktestPromisesAWipeOutCount(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
@@ -769,7 +769,7 @@ func TestOnlyTheSixDesignatedAbilitiesCondenseTheirOwnShapesAndNeverRefusals(t *
 	for index := range 250 {
 		equityPoints = append(equityPoints, fmt.Sprintf(`{"equity":"%d"}`, index))
 	}
-	replayPayload := `{"summary":{},"equityCurve":[` + strings.Join(equityPoints, ",") + `]}`
+	backtestPayload := `{"summary":{},"equityCurve":[` + strings.Join(equityPoints, ",") + `]}`
 
 	scriptListPayload := `{"mine":[{"id":1,"name":"MA","script":"package main"}],"adopted":[]}`
 
@@ -795,7 +795,7 @@ func TestOnlyTheSixDesignatedAbilitiesCondenseTheirOwnShapesAndNeverRefusals(t *
 		payload string
 		marker  string
 	}{
-		"trading_get_backtest_run":             {payload: replayPayload, marker: `"equityCurvePointTotalCount":250`},
+		"trading_get_backtest_run":             {payload: backtestPayload, marker: `"equityCurvePointTotalCount":250`},
 		"trading_list_strategy_scripts":        {payload: scriptListPayload, marker: `"scriptOmitted":true`},
 		"trading_list_strategy_bot_runs":       {payload: botRunsPayload, marker: `"totalCount":60`},
 		"trading_get_k_candle_series":          {payload: kCandleSeriesPayload, marker: `"kCandleTotalCount":250`},
@@ -804,7 +804,7 @@ func TestOnlyTheSixDesignatedAbilitiesCondenseTheirOwnShapesAndNeverRefusals(t *
 	}
 
 	allPayloads := []string{
-		replayPayload, scriptListPayload, botRunsPayload, kCandleSeriesPayload, drawingBoardPayload,
+		backtestPayload, scriptListPayload, botRunsPayload, kCandleSeriesPayload, drawingBoardPayload,
 	}
 
 	foundDesignated := 0
@@ -832,8 +832,8 @@ func TestOnlyTheSixDesignatedAbilitiesCondenseTheirOwnShapesAndNeverRefusals(t *
 	assert.Equal(t, len(expectedCondensers), foundDesignated)
 }
 
-// Both spot replays offer slippage, optional, as a string — the same box a contract replay has.
-func TestBothSpotReplaysOfferSlippageWithoutDemandingIt(t *testing.T) {
+// Both spot backtests offer slippage, optional, as a string — the same box a contract backtest has.
+func TestBothSpotBacktestsOfferSlippageWithoutDemandingIt(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
@@ -862,7 +862,7 @@ func TestTheSlippageBoxSaysWhatCannotBeDiscoveredBySending(t *testing.T) {
 }
 
 // What the assistant gives is sent as it is; what it leaves blank is not sent at all.
-func TestTheSpotReplaysForwardSlippageOnlyWhenGiven(t *testing.T) {
+func TestTheSpotBacktestsForwardSlippageOnlyWhenGiven(t *testing.T) {
 	for abilityName, path := range map[string]string{
 		"trading_backtest_strategy_script":  "/backtests",
 		"trading_backtest_trading_strategy": "/trading-strategies/11/backtests",

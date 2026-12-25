@@ -13,8 +13,8 @@ var everyAbilityThatWritesOrReadsATradingStrategy = []string{
 }
 
 // A trading strategy only says buy, sell or hold; every ability touching one says where
-// the direction went, so an assistant asked for "only long" sets it on a bot or a replay.
-func TestEveryTradingStrategyAbilitySaysTheDirectionMovedToBotsAndReplays(t *testing.T) {
+// the direction went, so an assistant asked for "only long" sets it on a bot or a backtest.
+func TestEveryTradingStrategyAbilitySaysTheDirectionMovedToBotsAndBacktests(t *testing.T) {
 	canonical := toolNamed(t, "trading_create_trading_strategy").Description
 	for _, phrase := range []string{
 		"**交易策略沒有交易方向，送 tradingMode 會整份被拒絕**",

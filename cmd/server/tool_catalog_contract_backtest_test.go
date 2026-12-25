@@ -10,9 +10,9 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
-// A contract script replay goes to the contract replay with the contract conditions
+// A contract script backtest goes to the contract backtest with the contract conditions
 // the assistant filled in, and only those.
-func TestTheContractScriptReplayForwardsTheContractConditions(t *testing.T) {
+func TestTheContractScriptBacktestForwardsTheContractConditions(t *testing.T) {
 	request, buildError := requestOf(t, "trading_backtest_contract_strategy_script", map[string]json.RawMessage{
 		"strategyScriptId":    json.RawMessage(`21`),
 		"symbol":              json.RawMessage(`"BTCUSDT"`),
@@ -39,7 +39,7 @@ func TestTheContractScriptReplayForwardsTheContractConditions(t *testing.T) {
 
 // What the assistant left blank never leaves as a value: the trading service's own
 // defaults decide — one times, long and short, no slippage.
-func TestTheContractScriptReplaySendsNothingForWhatWasLeftBlank(t *testing.T) {
+func TestTheContractScriptBacktestSendsNothingForWhatWasLeftBlank(t *testing.T) {
 	request, buildError := requestOf(t, "trading_backtest_contract_strategy_script", map[string]json.RawMessage{
 		"script":         json.RawMessage(`"package main"`),
 		"symbol":         json.RawMessage(`"BTCUSDT"`),
@@ -54,8 +54,8 @@ func TestTheContractScriptReplaySendsNothingForWhatWasLeftBlank(t *testing.T) {
 	}
 }
 
-// A replay without its symbol is held back before it is sent, naming the box.
-func TestTheContractReplaysHoldBackAMissingSymbol(t *testing.T) {
+// A backtest without its symbol is held back before it is sent, naming the box.
+func TestTheContractBacktestsHoldBackAMissingSymbol(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_contract_strategy_script",
 		"trading_backtest_contract_trading_strategy",
@@ -74,9 +74,9 @@ func TestTheContractReplaysHoldBackAMissingSymbol(t *testing.T) {
 	}
 }
 
-// A contract trading strategy replay goes under the trading strategy it replays, and is
+// A contract trading strategy backtest goes under the trading strategy it backtests, and is
 // told its trading mode by the run: a trading strategy no longer says its own direction.
-func TestTheContractTradingStrategyReplayIsToldItsTradingModeByTheRun(t *testing.T) {
+func TestTheContractTradingStrategyBacktestIsToldItsTradingModeByTheRun(t *testing.T) {
 	ability := toolNamed(t, "trading_backtest_contract_trading_strategy")
 	tradingMode, isDeclared := boxNamed(ability, "tradingMode")
 	assert.True(t, isDeclared)
@@ -97,7 +97,7 @@ func TestTheContractTradingStrategyReplayIsToldItsTradingModeByTheRun(t *testing
 	require.NoError(t, leftOutError)
 	assert.Equal(t, "/trading-strategies/11/contract-backtests", leftOutRequest.Path)
 	assert.Contains(t, string(leftOutRequest.Body), `"leverage":"3"`)
-	// Left out, the trading service replays long and short; the connector fills nothing in.
+	// Left out, the trading service backtests long and short; the connector fills nothing in.
 	assert.NotContains(t, string(leftOutRequest.Body), "tradingMode")
 
 	form["tradingMode"] = json.RawMessage(`"shortOnly"`)
@@ -106,8 +106,8 @@ func TestTheContractTradingStrategyReplayIsToldItsTradingModeByTheRun(t *testing
 	assert.Contains(t, string(givenRequest.Body), `"tradingMode":"shortOnly"`)
 }
 
-// Both contract replays' trading mode names exactly the three spellings there are.
-func TestBothContractReplaysOfferTheThreeTradingModes(t *testing.T) {
+// Both contract backtests' trading mode names exactly the three spellings there are.
+func TestBothContractBacktestsOfferTheThreeTradingModes(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_contract_strategy_script",
 		"trading_backtest_contract_trading_strategy",
@@ -125,55 +125,55 @@ func TestBothContractReplaysOfferTheThreeTradingModes(t *testing.T) {
 	}
 }
 
-// Both contract replays read the account rules out of one list, and that list is the
+// Both contract backtests read the account rules out of one list, and that list is the
 // spot one — word for word — without what only spot can do, and with the leverage and the
 // trading mode. The symbol and the starting capital are its own, because it demands them.
-func TestBothContractReplaysShareOneListExtendingTheSpotOne(t *testing.T) {
-	scriptReplay := toolNamed(t, "trading_backtest_contract_strategy_script")
-	strategyReplay := toolNamed(t, "trading_backtest_contract_trading_strategy")
-	spotReplay := toolNamed(t, "trading_backtest_trading_strategy")
+func TestBothContractBacktestsShareOneListExtendingTheSpotOne(t *testing.T) {
+	scriptBacktest := toolNamed(t, "trading_backtest_contract_strategy_script")
+	strategyBacktest := toolNamed(t, "trading_backtest_contract_trading_strategy")
+	spotBacktest := toolNamed(t, "trading_backtest_trading_strategy")
 
-	for _, strategyReplayBox := range strategyReplay.Parameters {
-		if strategyReplayBox.Name == "id" {
+	for _, strategyBacktestBox := range strategyBacktest.Parameters {
+		if strategyBacktestBox.Name == "id" {
 			continue
 		}
-		scriptReplayBox, isDeclared := boxNamed(scriptReplay, strategyReplayBox.Name)
-		require.Truef(t, isDeclared, "兩支合約重演都要這一格：%s", strategyReplayBox.Name)
-		assert.Equal(t, strategyReplayBox, scriptReplayBox)
+		scriptBacktestBox, isDeclared := boxNamed(scriptBacktest, strategyBacktestBox.Name)
+		require.Truef(t, isDeclared, "兩支合約重演都要這一格：%s", strategyBacktestBox.Name)
+		assert.Equal(t, strategyBacktestBox, scriptBacktestBox)
 	}
 
 	notShared := map[string]bool{"id": true, "symbol": true, "initialCapital": true}
-	for _, spotOnlyBox := range spotOnlyReplayBoxes {
+	for _, spotOnlyBox := range spotOnlyBacktestBoxes {
 		notShared[spotOnlyBox] = true
 	}
-	for _, spotBox := range spotReplay.Parameters {
+	for _, spotBox := range spotBacktest.Parameters {
 		if notShared[spotBox.Name] {
 			continue
 		}
-		contractBox, isDeclared := boxNamed(strategyReplay, spotBox.Name)
+		contractBox, isDeclared := boxNamed(strategyBacktest, spotBox.Name)
 		require.Truef(t, isDeclared, "合約重演少了現貨那一格：%s", spotBox.Name)
 		assert.Equal(t, spotBox, contractBox)
 	}
 
 	for _, contractOnlyBox := range []string{"leverage", "tradingMode"} {
-		box, isDeclared := boxNamed(strategyReplay, contractOnlyBox)
+		box, isDeclared := boxNamed(strategyBacktest, contractOnlyBox)
 		require.Truef(t, isDeclared, "合約重演要有這一格：%s", contractOnlyBox)
 		assert.NotEmpty(t, box.Description)
 	}
 }
 
-// The contract script replay says how a contract account is replayed, the other one points
+// The contract script backtest says how a contract account is backtested, the other one points
 // to it, and the figures an assistant would otherwise misread are explained on the result.
-func TestBothContractReplaysSayHowTheContractAccountIsReplayed(t *testing.T) {
-	scriptReplay := toolNamed(t, "trading_backtest_contract_strategy_script").Description
+func TestBothContractBacktestsSayHowTheContractAccountIsBacktested(t *testing.T) {
+	scriptBacktest := toolNamed(t, "trading_backtest_contract_strategy_script").Description
 	for _, phrase := range []string{
 		"逐倉合約帳戶", "成本照名目（保證金 × 槓桿）收", "資金費率一律計入", "強平看標記價格", "還沒有交易規格的標的會被拒絕",
 	} {
-		assert.Contains(t, scriptReplay, phrase)
+		assert.Contains(t, scriptBacktest, phrase)
 	}
 
-	strategyReplay := toolNamed(t, "trading_backtest_contract_trading_strategy").Description
-	assert.Contains(t, strategyReplay, "合約帳戶規則與訂單流上限見 trading_backtest_contract_strategy_script")
+	strategyBacktest := toolNamed(t, "trading_backtest_contract_trading_strategy").Description
+	assert.Contains(t, strategyBacktest, "合約帳戶規則與訂單流上限見 trading_backtest_contract_strategy_script")
 
 	hint := readingHintOf(t, "trading_get_backtest_run", aContractReportReply)
 	for _, phrase := range []string{
@@ -185,8 +185,8 @@ func TestBothContractReplaysSayHowTheContractAccountIsReplayed(t *testing.T) {
 	assert.NotContains(t, readingHintOf(t, "trading_get_backtest_run", aSpotReportReply), "liquidationExitCount")
 }
 
-// The spot replays still take no leverage; slippage is shared with them, so it is no longer a contract box.
-func TestTheSpotReplaysTakeNoneOfTheContractBoxes(t *testing.T) {
+// The spot backtests still take no leverage; slippage is shared with them, so it is no longer a contract box.
+func TestTheSpotBacktestsTakeNoneOfTheContractBoxes(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_strategy_script",
 		"trading_backtest_trading_strategy",
@@ -198,8 +198,8 @@ func TestTheSpotReplaysTakeNoneOfTheContractBoxes(t *testing.T) {
 	}
 }
 
-// Slippage is one box, declared once and shared word for word by every replay, spot and contract.
-func TestEveryReplayDeclaresTheSameSingleSlippageBox(t *testing.T) {
+// Slippage is one box, declared once and shared word for word by every backtest, spot and contract.
+func TestEveryBacktestDeclaresTheSameSingleSlippageBox(t *testing.T) {
 	spotBox, isDeclared := boxNamed(toolNamed(t, "trading_backtest_strategy_script"), "slippagePercentage")
 	require.True(t, isDeclared)
 
@@ -259,9 +259,9 @@ func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) 
 	assert.NotContains(t, string(request.Body), "marketDataKind")
 }
 
-// Each contract replay says which kind of script or trading strategy gets it refused,
+// Each contract backtest says which kind of script or trading strategy gets it refused,
 // and where that one goes instead.
-func TestTheContractReplaysSayWhatTheyRefuseAndWhereItGoes(t *testing.T) {
+func TestTheContractBacktestsSayWhatTheyRefuseAndWhereItGoes(t *testing.T) {
 	assert.Contains(t, toolNamed(t, "trading_backtest_contract_strategy_script").Description,
 		"吃 K 線的用 trading_backtest_strategy_script")
 	assert.Contains(t, toolNamed(t, "trading_backtest_contract_trading_strategy").Description,
@@ -278,7 +278,7 @@ func TestRewritingATradingStrategySaysOnlyTheKindIsKept(t *testing.T) {
 	assert.NotContains(t, description, "可以換交易模式")
 }
 
-// Sources may read different intervals, and an assistant reading the replay's interval or warm-up
+// Sources may read different intervals, and an assistant reading the backtest's interval or warm-up
 // must know it is the finest one and that coarser sources only hear finished bars.
 func TestTradingStrategyToolsExplainSourcesOnDifferentIntervals(t *testing.T) {
 	for _, abilityName := range []string{"trading_backtest_trading_strategy", "trading_backtest_contract_trading_strategy"} {
@@ -299,7 +299,7 @@ func TestTradingStrategyToolsExplainSourcesOnDifferentIntervals(t *testing.T) {
 	}
 }
 
-func TestReplayToolsSayEachRunSeesOnlyItsLookback(t *testing.T) {
+func TestBacktestToolsSayEachRunSeesOnlyItsLookback(t *testing.T) {
 	assert.Contains(t, toolNamed(t, "trading_backtest_strategy_script").Description,
 		"每一格只看得到腳本宣告的最大回看根數，指標需要幾根就宣告多大")
 }

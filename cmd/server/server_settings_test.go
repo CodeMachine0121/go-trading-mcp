@@ -19,7 +19,7 @@ func TestTheConnectorRunsWithNoSettingsAtAll(t *testing.T) {
 		settings.ResourceMetadataUrl())
 	assert.Equal(t, 30*time.Second, settings.TradingServiceRequestTimeout)
 	assert.Equal(t, 210*time.Second, settings.TradingServiceLongRequestTimeout)
-	assert.Equal(t, 300*time.Second, settings.TradingServiceReplayTimeout)
+	assert.Equal(t, 300*time.Second, settings.TradingServiceBacktestTimeout)
 	assert.Equal(t, 10*time.Second, settings.LiveUpdateWaitLimit)
 }
 
@@ -35,7 +35,7 @@ func TestASettingThatWasActuallySaidIsUsed(t *testing.T) {
 	assert.Equal(t, "http://trading.internal:9000", settings.TradingServiceBaseUrl)
 	assert.Equal(t, "9999", settings.ServerPort)
 	assert.Equal(t, 3*time.Second, settings.LiveUpdateWaitLimit)
-	assert.Equal(t, 400*time.Second, settings.TradingServiceReplayTimeout)
+	assert.Equal(t, 400*time.Second, settings.TradingServiceBacktestTimeout)
 	assert.Equal(t, 250*time.Second, settings.TradingServiceLongRequestTimeout)
 }
 

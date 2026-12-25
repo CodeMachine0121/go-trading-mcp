@@ -174,7 +174,7 @@ func TestAnythingButAReadableMatrixIsNotLaidOut(t *testing.T) {
 		content string
 	}{
 		{name: "not JSON", content: `not json`},
-		{name: "a single replay's report", content: `{"symbol":"BTCUSDT","summary":{"totalReturnRate":0.1}}`},
+		{name: "a single backtest's report", content: `{"symbol":"BTCUSDT","summary":{"totalReturnRate":0.1}}`},
 		{name: "three axes", content: aSweepMatrix(
 			[]string{`{"label":"a","values":["1"]}`, `{"label":"b","values":["1"]}`, `{"label":"c","values":["1"]}`},
 			[]string{aSweepCell(`"1","1","1"`, aSweepSummary("a"))})},
@@ -200,7 +200,7 @@ func TestABacktestRunDetailCarryingAMatrixIsLaidOut(t *testing.T) {
 	detail := `{"id":40,"status":"succeeded","parameterSweep":{"axes":[],"cellCount":6},"result":` + matrix + `}`
 
 	condensed := map[string]json.RawMessage{}
-	require.NoError(t, json.Unmarshal([]byte(NewReplayResultDomain(detail).ToCondensedContent()), &condensed))
+	require.NoError(t, json.Unmarshal([]byte(NewBacktestResultDomain(detail).ToCondensedContent()), &condensed))
 
 	assert.JSONEq(t, `"succeeded"`, string(condensed["status"]))
 	assert.JSONEq(t, `{"axes":[],"cellCount":6}`, string(condensed["parameterSweep"]))
@@ -209,16 +209,16 @@ func TestABacktestRunDetailCarryingAMatrixIsLaidOut(t *testing.T) {
 	assert.Equal(t, 6, result.CellCount)
 	assert.Contains(t, result.Segments["whole"], "totalReturnRate")
 
-	_, hint := withoutReadingHint(t, NewReplayResultDomain(detail).ToCondensedContent())
+	_, hint := withoutReadingHint(t, NewBacktestResultDomain(detail).ToCondensedContent())
 	assert.Contains(t, hint, "不挑最佳一組")
 }
 
 func TestABacktestRunDetailWithoutAMatrixIsPassedOnAsBefore(t *testing.T) {
 	stillRunning := `{"id":40,"status":"running","progressPercent":50,"parameterSweep":{"axes":[],"cellCount":6},"result":null}`
-	assert.Equal(t, stillRunning, NewReplayResultDomain(stillRunning).ToCondensedContent())
+	assert.Equal(t, stillRunning, NewBacktestResultDomain(stillRunning).ToCondensedContent())
 
-	shortReport := aReplayResultWith(3, 2, "")
-	content, hint := withoutReadingHint(t, NewReplayResultDomain(
+	shortReport := aBacktestResultWith(3, 2, "")
+	content, hint := withoutReadingHint(t, NewBacktestResultDomain(
 		`{"id":41,"status":"succeeded","result":`+shortReport+`}`).ToCondensedContent())
 	assert.NotEmpty(t, hint)
 	assert.JSONEq(t, `{"id":41,"status":"succeeded"}`, content.runWithoutResult)

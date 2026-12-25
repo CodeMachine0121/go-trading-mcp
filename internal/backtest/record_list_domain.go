@@ -12,7 +12,7 @@ const (
 	condensedRecordLimit = 100
 )
 
-// recordList is a list of a replay result that gains a line each time something happens, oldest first.
+// recordList is a list of a backtest result that gains a line each time something happens, oldest first.
 type recordList struct {
 	name string
 	// totalCountName is where the result says how long the list was, once it has been shortened.
@@ -22,7 +22,7 @@ type recordList struct {
 	shorten func(records rawjson.List, limit int) rawjson.List
 }
 
-// recordLists are the only parts of a replay result that grow with its length.
+// recordLists are the only parts of a backtest result that grow with its length.
 var recordLists = []recordList{
 	{name: "equityCurve", totalCountName: "equityCurvePointTotalCount",
 		limit: condensedEquityCurvePointLimit, shorten: rawjson.List.Sampled},

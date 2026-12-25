@@ -4,17 +4,17 @@ import (
 	"encoding/json"
 )
 
-// How each kind of finished replay is to be read. What a figure means belongs here and
+// How each kind of finished backtest is to be read. What a figure means belongs here and
 // not in an ability's description: a description is paid for in every conversation, and
 // this only when a result is actually read.
 const (
-	ordinaryReplayReadingHint = "先看交易筆數（幾乎沒交易不等於很穩）與 stopLossExitCount；每筆交易的 exitReason 說它怎麼出場，期末未平倉不計入。筆數與勝率讀 summary，不要數明細。填了成本時 totalTransactionCost 是總成本，profit 與勝率都是扣成本後的淨額。\n" +
+	ordinaryBacktestReadingHint = "先看交易筆數（幾乎沒交易不等於很穩）與 stopLossExitCount；每筆交易的 exitReason 說它怎麼出場，期末未平倉不計入。筆數與勝率讀 summary，不要數明細。填了成本時 totalTransactionCost 是總成本，profit 與勝率都是扣成本後的淨額。\n" +
 		"**判斷好壞先看 excessReturn**（totalReturnRate−buyAndHoldTotalReturnRate，-0.05 即落後 5 個百分點），再與兩邊的最大回撤一起讀。買進持有是同標的同期間全押做多抱到最後，付同樣的進場成本與滑點；合約為一倍做多、不計資金費率、不會強平。有 inSample 與 validation 時，只拿 inSample 調參數，只拿 validation 判斷好壞。\n" +
 		"sharpeRatio／sortinoRatio／calmarRatio 以完整資金曲線的每日報酬年化（台股 252 天、加密貨幣與合約 365 天，無風險利率 0），不要用精簡後的 equityCurve 自己估，期間很短時不可靠。profitFactor 一筆都沒虧時是 null，costToGrossProfitRatio 價差沒賺時是 null。\n" +
 		"**null 是不適用，不是 0**；整個欄位不存在表示當時還沒算，要比較就重跑。"
 
-	// contractReplayReadingHint follows the ordinary one, never stands alone.
-	contractReplayReadingHint = "\n" +
+	// contractBacktestReadingHint follows the ordinary one, never stands alone.
+	contractBacktestReadingHint = "\n" +
 		"合約必看 liquidationExitCount、totalFundingFee（負為淨收入）、longTradeCount／longWinRate、shortTradeCount／shortWinRate 與 blockedOpeningCount（被交易規格擋下的開倉）。conflictedCandleCount 是買賣條件同時成立的格數。成本照名目收；同一格先算資金費率，再算止損與強平（離進場價近的先到），最後止盈與收盤信號。maintenanceMarginBasis 說明維持保證金的來源與時間。"
 
 	smartDcaReadingHint = "**回覆先講 twr、xirr 與 dcaBaselineComparison**。twr 是扣掉入金影響的報酬率（summary.totalReturnRate 等於它），xirr 是把每筆入金的日期算進去的年化報酬率。**入金不是獲利，不要拿 finalEquity 除以 totalDepositedCapital**。這些比率都是小數，0.02 即 2%；**null 是算不出來，不是 0**。\n" +
@@ -37,32 +37,32 @@ const (
 	walkForwardValidationReadingHint = "每窗格一列：在調參段挑中的值，與它在緊接的驗證段的表現。**回覆先講 walkForwardEfficiency 與 combinedValidationReturnRate**；「無法計算」照實說，不是 0。"
 )
 
-// ReplayReadingHintDomain is one finished replay result as it is about to be handed on,
+// BacktestReadingHintDomain is one finished backtest result as it is about to be handed on,
 // and the choice of how it is to be read.
 //
 // It is recognised by the shape it has after being laid out, so a matrix or a set of
 // windows this connector could not lay out gets no guide describing tables that are not
 // there. A new kind of report is one more case in Hint.
-type ReplayReadingHintDomain struct {
+type BacktestReadingHintDomain struct {
 	content []byte
 }
 
-func NewReplayReadingHintDomain(content []byte) ReplayReadingHintDomain {
-	return ReplayReadingHintDomain{content: content}
+func NewBacktestReadingHintDomain(content []byte) BacktestReadingHintDomain {
+	return BacktestReadingHintDomain{content: content}
 }
 
 // Hint is how this result is to be read; false means it is not a kind of result this
 // connector recognises, and the caller passes it on without a guide.
-func (replayReadingHintDomain ReplayReadingHintDomain) Hint() (string, bool) {
+func (backtestReadingHintDomain BacktestReadingHintDomain) Hint() (string, bool) {
 	result := struct {
 		WindowCount *int                       `json:"windowCount"`
 		Segments    map[string]json.RawMessage `json:"segments"`
-		// Only an accumulating replay reports a time-weighted return, and only a portfolio one result per symbol.
+		// Only an accumulating backtest reports a time-weighted return, and only a portfolio one result per symbol.
 		TimeWeightedReturn json.RawMessage            `json:"twr"`
 		SymbolResults      json.RawMessage            `json:"symbolResults"`
 		Summary            map[string]json.RawMessage `json:"summary"`
 	}{}
-	if json.Unmarshal(replayReadingHintDomain.content, &result) != nil {
+	if json.Unmarshal(backtestReadingHintDomain.content, &result) != nil {
 		return "", false
 	}
 
@@ -77,15 +77,15 @@ func (replayReadingHintDomain ReplayReadingHintDomain) Hint() (string, bool) {
 	case isSmartDca:
 		return smartDcaReadingHint + adjustedPriceReadingHint, true
 	case isPortfolio:
-		return ordinaryReplayReadingHint + portfolioReadingHint + adjustedPriceReadingHint, true
+		return ordinaryBacktestReadingHint + portfolioReadingHint + adjustedPriceReadingHint, true
 	case result.Summary == nil:
 		return "", false
 	}
 
 	// Only a contract account can be liquidated, so only its report card counts it.
 	if _, isContract := result.Summary["liquidationExitCount"]; isContract {
-		return ordinaryReplayReadingHint + contractReplayReadingHint, true
+		return ordinaryBacktestReadingHint + contractBacktestReadingHint, true
 	}
 
-	return ordinaryReplayReadingHint, true
+	return ordinaryBacktestReadingHint, true
 }
