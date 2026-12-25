@@ -111,7 +111,8 @@ func (p *backendProgram) Migrate(ctx context.Context, database *throwawayDatabas
 	return nil
 }
 
-// Start returns once the service answers.
+// Start returns once the service is healthy. Any other answer may come from a service that is not ready, or from another
+// program that took the port first.
 func (p *backendProgram) Start(ctx context.Context, setting string) error {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -140,14 +141,17 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 	for {
 		if response, err := http.Get(p.URL + "/health"); err == nil {
 			_, _ = io.Copy(io.Discard, response.Body)
-			return response.Body.Close()
+			_ = response.Body.Close()
+			if response.StatusCode == http.StatusOK {
+				return nil
+			}
 		}
 		select {
 		case <-p.ended:
 			p.running = nil
 			return fmt.Errorf("the trading service ended while starting: %w\n%s", p.endError, p.output.String())
 		case <-deadline:
-			return errors.Join(fmt.Errorf("the trading service did not answer within %s", programStartLimit), p.Stop())
+			return errors.Join(fmt.Errorf("the trading service was not healthy within %s", programStartLimit), p.Stop())
 		case <-ctx.Done():
 			return errors.Join(ctx.Err(), p.Stop())
 		case <-time.After(100 * time.Millisecond):
