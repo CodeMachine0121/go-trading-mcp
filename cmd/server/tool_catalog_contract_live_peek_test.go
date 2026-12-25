@@ -28,34 +28,3 @@ func TestPeekingAtAContractAsksItsOwnLiveLineForTheFirstUpdate(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "/k-candles/live", spotRequest.Path, "現貨的看一眼照舊走現貨那一條")
 }
-
-// A contract peek names the contract it looks at; without one there is nothing to ask.
-func TestPeekingAtAContractNeedsTheContractNamed(t *testing.T) {
-	symbol, isDeclared := newAssistant(t).Tool(t, "trading_peek_live_contract_k_candle").Parameter("symbol")
-
-	require.True(t, isDeclared)
-	assert.True(t, symbol.IsRequired)
-}
-
-// What the assistant reads before it peeks: which market this is, what the figures
-// are, what each status asks of it, and what gets it refused.
-func TestPeekingAtAContractSaysWhatItShowsAndWhatGetsItRefused(t *testing.T) {
-	description := newAssistant(t).Tool(t, "trading_peek_live_contract_k_candle").Description
-
-	for _, phrase := range []string{
-		// Its own market, apart from spot.
-		"**永續合約**",
-		// Last price, not mark.
-		"最新價，不含標記價格",
-		// The three statuses, and what each asks of the assistant.
-		"forming（還在走）", "closed（走完了，一分鐘內存入）", "stalled（重連中，等一下就好）",
-		// Watched contracts only.
-		"只看得到合約追蹤名單上的",
-		// A quiet wait is an answer.
-		"等滿沒有更新是正常結果",
-	} {
-		assert.Contains(t, description, phrase)
-	}
-	assert.NotContains(t, description, "unavailable")
-	assert.NotContains(t, description, "marketClosed")
-}

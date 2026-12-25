@@ -1,13 +1,25 @@
 package contractkcandle
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool/apitooltest"
 )
+
+// newAssistant is offered the tools of this feature.
+func newAssistant(t *testing.T) *apitooltest.Assistant {
+	t.Helper()
+
+	return apitooltest.NewAssistant(t, apitooltest.WaitLimits, func(server *mcp.Server, toolHandler *apitool.Handler) {
+		Register(server, Deps{ToolHandler: toolHandler, CondenseKCandleSeries: func(content string) string { return content }})
+	})
+}
 
 func TestRegister_NeedsTheRuleForALongSeries(t *testing.T) {
 	tests := []struct {
@@ -35,4 +47,162 @@ func TestRegister_NeedsTheRuleForALongSeries(t *testing.T) {
 			assert.NotPanics(t, register)
 		})
 	}
+}
+
+// A contract peek names the contract it looks at; without one there is nothing to ask.
+func TestPeekingAtAContractNeedsTheContractNamed(t *testing.T) {
+	symbol, isDeclared := newAssistant(t).Tool(t, "trading_peek_live_contract_k_candle").Parameter("symbol")
+
+	require.True(t, isDeclared)
+	assert.True(t, symbol.IsRequired)
+}
+
+// What the assistant reads before it peeks: which market this is, what the figures
+// are, what each status asks of it, and what gets it refused.
+func TestPeekingAtAContractSaysWhatItShowsAndWhatGetsItRefused(t *testing.T) {
+	description := newAssistant(t).Tool(t, "trading_peek_live_contract_k_candle").Description
+
+	for _, phrase := range []string{
+		// Its own market, apart from spot.
+		"**永續合約**",
+		// Last price, not mark.
+		"最新價，不含標記價格",
+		// The three statuses, and what each asks of the assistant.
+		"forming（還在走）", "closed（走完了，一分鐘內存入）", "stalled（重連中，等一下就好）",
+		// Watched contracts only.
+		"只看得到合約追蹤名單上的",
+		// A quiet wait is an answer.
+		"等滿沒有更新是正常結果",
+	} {
+		assert.Contains(t, description, phrase)
+	}
+	assert.NotContains(t, description, "unavailable")
+	assert.NotContains(t, description, "marketClosed")
+}
+
+// contractCandleFigureNames are every figure a contract candle carries.
+var contractCandleFigureNames = []string{
+	"open", "high", "low", "close", "volume", "quoteVolume", "takerBuyBaseVolume", "takerBuyQuoteVolume",
+	"tradeCount", "markOpen", "markHigh", "markLow", "markClose",
+	"indexOpen", "indexHigh", "indexLow", "indexClose",
+	"premiumIndexOpen", "premiumIndexHigh", "premiumIndexLow", "premiumIndexClose",
+}
+
+// Writing a contract candle asks for every figure, the three price lines included: a
+// contract candle missing any of them is refused, and an optional parameter is one an
+// assistant leaves out.
+func TestWritingAContractCandleAsksForEveryFigure(t *testing.T) {
+	assistant := newAssistant(t)
+	for _, abilityName := range []string{"trading_create_contract_k_candle", "trading_update_contract_k_candle"} {
+		t.Run(abilityName, func(t *testing.T) {
+			ability := assistant.Tool(t, abilityName)
+			for _, boxName := range contractCandleFigureNames {
+				box, isDeclared := ability.Parameter(boxName)
+
+				require.True(t, isDeclared, boxName)
+				assert.True(t, box.IsRequired, "合約 K 線每一項都必填：%s", boxName)
+			}
+		})
+	}
+}
+
+func filledInContractCandle() map[string]json.RawMessage {
+	filledIn := map[string]json.RawMessage{
+		"symbol":   json.RawMessage(`"BTCUSDT"`),
+		"openTime": json.RawMessage(`"2026-09-23T08:00:00Z"`),
+	}
+	for _, figureName := range contractCandleFigureNames {
+		filledIn[figureName] = json.RawMessage(`"1"`)
+	}
+	filledIn["tradeCount"] = json.RawMessage(`0`)
+	filledIn["premiumIndexClose"] = json.RawMessage(`"-0.0005"`)
+
+	return filledIn
+}
+
+// A filled-in contract candle leaves the connector whole: the negative premium and a
+// trade count of zero go out as they were given.
+func TestAWrittenContractCandleCarriesItsPriceLines(t *testing.T) {
+	request, err := newAssistant(t).RequestOf(t, "trading_create_contract_k_candle", filledInContractCandle())
+
+	require.NoError(t, err)
+	assert.Equal(t, "/contract-k-candles", request.Path)
+	assert.Contains(t, string(request.Body), `"premiumIndexClose":"-0.0005"`)
+	assert.Contains(t, string(request.Body), `"tradeCount":0`)
+	for _, figureName := range contractCandleFigureNames {
+		assert.Contains(t, string(request.Body), `"`+figureName+`":`)
+	}
+}
+
+// A line left out never reaches the trading service: the connector stops it and says
+// which parameter is missing.
+func TestAContractCandleMissingALineNeverLeavesTheConnector(t *testing.T) {
+	assistant := newAssistant(t)
+	testCases := []struct {
+		abilityName string
+		leftOut     string
+	}{
+		{abilityName: "trading_create_contract_k_candle", leftOut: "indexOpen"},
+		{abilityName: "trading_update_contract_k_candle", leftOut: "premiumIndexClose"},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.abilityName, func(t *testing.T) {
+			filledIn := filledInContractCandle()
+			delete(filledIn, testCase.leftOut)
+
+			_, err := assistant.RequestOf(t, testCase.abilityName, filledIn)
+
+			assert.ErrorContains(t, err, testCase.leftOut)
+		})
+	}
+}
+
+// The series takes the spot series' two ways of asking for an interval, and hands
+// on whichever one was given.
+func TestTheContractSeriesAsksForAnIntervalTheWayTheSpotOneDoes(t *testing.T) {
+	assistant := newAssistant(t)
+	request, err := assistant.RequestOf(t, "trading_get_contract_k_candle_series", map[string]json.RawMessage{
+		"symbol":                 json.RawMessage(`"BTCUSDT"`),
+		"startTime":              json.RawMessage(`"2026-09-16T00:00:00Z"`),
+		"endTime":                json.RawMessage(`"2026-09-23T00:00:00Z"`),
+		"displayableCandleCount": json.RawMessage(`100`),
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, "100", request.Query["displayableCandleCount"])
+	for _, boxName := range []string{"interval", "displayableCandleCount"} {
+		box, isDeclared := assistant.Tool(t, "trading_get_contract_k_candle_series").Parameter(boxName)
+		require.True(t, isDeclared, boxName)
+		assert.False(t, box.IsRequired, "兩種說法都不給時由系統挑，所以兩格都不是必填：%s", boxName)
+	}
+}
+
+// Every contract tool that reads data says what will get it refused, so an
+// assistant learns it before sending rather than by being refused.
+func TestEveryContractReadSaysWhatWillGetItRefused(t *testing.T) {
+	assistant := newAssistant(t)
+	// A refusal names its own limit, so the general rule is said once; what the refusal
+	// cannot say is which other tool takes the longer range.
+	assert.Contains(t, assistant.Tool(t, "trading_list_contract_k_candles").Description,
+		"長區間改用 trading_get_contract_k_candle_series")
+	assert.Contains(t, assistant.Tool(t, "trading_get_contract_k_candle_series").Description,
+		"超過 200 根只留最新 200 根")
+}
+
+// A contract history sync now fills in position statistics too, and asks for nothing
+// more to do it: the same two parameters, the same lookback for both.
+func TestSyncingAContractHistoryStillAsksForOnlyTheSymbolAndTheLookback(t *testing.T) {
+	assistant := newAssistant(t)
+	ability := assistant.Tool(t, "trading_sync_contract_k_candle_history")
+
+	boxes := map[string]bool{}
+	for _, parameter := range ability.Parameters {
+		boxes[parameter.Name] = parameter.IsRequired
+	}
+
+	assert.Equal(t, map[string]bool{"symbol": true, "lookbackDays": true}, boxes)
+	progressBoxes := assistant.Tool(t, "trading_get_contract_k_candle_history_sync").Parameters
+	require.Len(t, progressBoxes, 1)
+	assert.Equal(t, "id", progressBoxes[0].Name)
 }
