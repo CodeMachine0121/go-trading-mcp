@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 func TestWritingAStrategyBotAsksForARequiredListOfSymbols(t *testing.T) {
@@ -18,7 +18,7 @@ func TestWritingAStrategyBotAsksForARequiredListOfSymbols(t *testing.T) {
 			symbols, isDeclared := boxNamed(ability, "symbols")
 			require.True(t, isDeclared)
 			assert.True(t, symbols.IsRequired)
-			assert.Equal(t, string(vo.ToolParameterKindArray), symbols.Kind)
+			assert.Equal(t, string(apitool.ToolParameterKindArray), symbols.Kind)
 			for _, phrase := range []string{
 				"1 到 10 個、不得重複",
 				"須已在合約追蹤名單上", "不得超過任何一個標的的上限",

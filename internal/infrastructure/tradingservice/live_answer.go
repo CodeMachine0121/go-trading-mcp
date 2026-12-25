@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
@@ -28,7 +28,7 @@ type liveAnswer struct {
 // nobody waited for. It also stops when the wait limit runs out, with nothing — and
 // nothing is a real answer here: an idle market at three in the morning is not a
 // failure, and calling it one would have people restarting a connector that works.
-func (a liveAnswer) FirstUpdate() (vo.TradingServiceResponseVo, error) {
+func (a liveAnswer) FirstUpdate() (apitool.TradingServiceResponseVo, error) {
 	if a.httpResponse.StatusCode != http.StatusOK {
 		defer drainAndClose(a.httpResponse.Body)
 		content, _ := io.ReadAll(io.LimitReader(a.httpResponse.Body, answerSizeCeiling))
@@ -42,8 +42,8 @@ func (a liveAnswer) FirstUpdate() (vo.TradingServiceResponseVo, error) {
 	lines := bufio.NewScanner(io.LimitReader(a.httpResponse.Body, answerSizeCeiling))
 	for lines.Scan() {
 		if update, isUpdate := strings.CutPrefix(lines.Text(), "data:"); isUpdate {
-			return vo.TradingServiceResponseVo{
-				Outcome: vo.TradingServiceSucceeded,
+			return apitool.TradingServiceResponseVo{
+				Outcome: apitool.TradingServiceSucceeded,
 				Content: strings.TrimSpace(update),
 			}, nil
 		}
@@ -57,12 +57,12 @@ func (a liveAnswer) FirstUpdate() (vo.TradingServiceResponseVo, error) {
 	// came through in ten seconds" — a sentence that is not true, and that sends
 	// somebody to look at the market when they should be looking at the wire.
 	if readError := lines.Err(); readError != nil && !errors.Is(readError, context.DeadlineExceeded) {
-		return vo.TradingServiceResponseVo{}, fmt.Errorf(
+		return apitool.TradingServiceResponseVo{}, fmt.Errorf(
 			"%w：即時更新讀到一半斷了：%s", domainerror.ErrTradingServiceUnreachable, readError.Error())
 	}
 
-	return vo.TradingServiceResponseVo{
-		Outcome: vo.TradingServiceSucceeded,
+	return apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceSucceeded,
 		Content: fmt.Sprintf(
 			"在 %s 之內沒有收到任何即時更新。這不是錯誤——市場安靜、或這一分鐘還沒有成交時本來就是這樣。",
 			a.waitLimit),

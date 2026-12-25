@@ -1,9 +1,7 @@
-package controller
+package apitool
 
 import (
 	"log/slog"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
 )
 
 // recordAttempt leaves a trace of one attempt: which ability, and how it ended.
@@ -18,7 +16,7 @@ import (
 // that is misbehaving: which ability, how often, and which kind of failure. The kind
 // matters more than the message: "refused" is the trading service disagreeing and
 // needs no action here, while "unreachable" is this machine failing to reach that one.
-func recordAttempt(toolName string, resultDto dto.ToolResultDto) {
+func recordAttempt(toolName string, resultDto ToolResultDto) {
 	slog.Info("代辦一件事",
 		slog.String("ability", toolName),
 		slog.Bool("succeeded", resultDto.Succeeded()),

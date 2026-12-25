@@ -7,8 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 // aScriptWriteForm is the least a strategy script can be written with, plus whatever this case adds.
@@ -97,7 +96,7 @@ func TestSwitchingAStrategyScriptsUsageSendsOnlyTheUsage(t *testing.T) {
 			})
 
 			require.NoError(t, buildError)
-			assert.Equal(t, vo.RequestVerbReplace, request.Verb)
+			assert.Equal(t, apitool.RequestVerbReplace, request.Verb)
 			assert.Equal(t, "/strategy-scripts/5/usage", request.Path)
 			assert.JSONEq(t, `{"usage":"`+givenUsage+`"}`, string(request.Body))
 		})
@@ -107,7 +106,7 @@ func TestSwitchingAStrategyScriptsUsageSendsOnlyTheUsage(t *testing.T) {
 func TestSwitchingAStrategyScriptsUsageHoldsBackAMissingUsage(t *testing.T) {
 	_, buildError := requestOf(t, "trading_switch_strategy_script_usage", map[string]json.RawMessage{"id": json.RawMessage(`"5"`)})
 
-	require.ErrorIs(t, buildError, domains.ErrRequiredArgumentMissing)
+	require.ErrorIs(t, buildError, apitool.ErrRequiredArgumentMissing)
 	assert.ErrorContains(t, buildError, "usage")
 }
 

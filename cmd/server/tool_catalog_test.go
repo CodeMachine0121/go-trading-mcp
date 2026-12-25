@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 // everyAbilityTheTradingServiceOffers is this connector's promise written down.
@@ -381,7 +381,7 @@ func TestWritingAStrategyBotSaysHowToSizeAPosition(t *testing.T) {
 
 			require.True(t, isDeclared, "沒有這個欄位，助理組不出一台會建議部位的機器人")
 			// Nested, so that "all of it or none of it" is true of the shape.
-			assert.Equal(t, string(vo.ToolParameterKindObject), positionPlan.Kind)
+			assert.Equal(t, string(apitool.ToolParameterKindObject), positionPlan.Kind)
 			// Not required: a bot that suggests nothing is an ordinary bot.
 			assert.False(t, positionPlan.IsRequired)
 
@@ -436,7 +436,7 @@ func TestBothReplaysTakeTheSameTwoExitDistances(t *testing.T) {
 				assert.False(t, box.IsRequired)
 				// Money and every other exact decimal in this catalogue travels as a
 				// string.
-				assert.Equal(t, string(vo.ToolParameterKindString), box.Kind)
+				assert.Equal(t, string(apitool.ToolParameterKindString), box.Kind)
 			}
 		})
 	}
@@ -496,7 +496,7 @@ func TestBothReplaysTakeTheSameTwoCostRates(t *testing.T) {
 				// A replay that pays nothing is the ordinary one, and was the only
 				// one until now.
 				assert.False(t, box.IsRequired)
-				assert.Equal(t, string(vo.ToolParameterKindString), box.Kind)
+				assert.Equal(t, string(apitool.ToolParameterKindString), box.Kind)
 			}
 		})
 	}
@@ -812,19 +812,19 @@ func TestOnlyTheSixDesignatedAbilitiesCondenseTheirOwnShapesAndNeverRefusals(t *
 		designated, isDesignated := expectedCondensers[apiTool.Name]
 		if isDesignated {
 			foundDesignated++
-			succeeded := apiTool.AnswerTo(t, vo.TradingServiceResponseVo{
-				Outcome: vo.TradingServiceSucceeded, Content: designated.payload})
+			succeeded := apiTool.AnswerTo(t, apitool.TradingServiceResponseVo{
+				Outcome: apitool.TradingServiceSucceeded, Content: designated.payload})
 			assert.Contains(t, succeeded.Content, designated.marker, apiTool.Name)
 
-			refused := apiTool.AnswerTo(t, vo.TradingServiceResponseVo{
-				Outcome: vo.TradingServiceRefused, Content: designated.payload})
+			refused := apiTool.AnswerTo(t, apitool.TradingServiceResponseVo{
+				Outcome: apitool.TradingServiceRefused, Content: designated.payload})
 			assert.Equal(t, designated.payload, refused.Content, "拒絕回覆絕不可精簡：%s", apiTool.Name)
 			continue
 		}
 
 		for _, payload := range allPayloads {
-			relayed := apiTool.AnswerTo(t, vo.TradingServiceResponseVo{
-				Outcome: vo.TradingServiceSucceeded, Content: payload})
+			relayed := apiTool.AnswerTo(t, apitool.TradingServiceResponseVo{
+				Outcome: apitool.TradingServiceSucceeded, Content: payload})
 			assert.Equal(t, payload, relayed.Content, "未宣告精簡的能力應原封回傳：%s", apiTool.Name)
 		}
 	}
@@ -843,7 +843,7 @@ func TestBothSpotReplaysOfferSlippageWithoutDemandingIt(t *testing.T) {
 
 			require.True(t, isDeclared)
 			assert.False(t, box.IsRequired)
-			assert.Equal(t, string(vo.ToolParameterKindString), box.Kind)
+			assert.Equal(t, string(apitool.ToolParameterKindString), box.Kind)
 		})
 	}
 }

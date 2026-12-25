@@ -1,4 +1,6 @@
-package dto
+package apitool
+
+import "encoding/json"
 
 // Distinct failures because each asks for a different fix: reword, reconnect, or retry later.
 type ToolOutcome string
@@ -39,4 +41,26 @@ type ToolResultDto struct {
 // Succeeded reports whether there is an answer here rather than a reason there is not.
 func (toolResultDto ToolResultDto) Succeeded() bool {
 	return toolResultDto.Outcome == ToolOutcomeSucceeded
+}
+
+type ToolCallDto struct {
+	ToolName    string
+	Arguments   map[string]json.RawMessage
+	AccessToken string
+}
+
+// ToolParameterDto is one box of an ability as the assistant is told about it.
+type ToolParameterDto struct {
+	Name        string
+	Kind        string
+	Description string
+	IsRequired  bool
+}
+
+// ToolDefinitionDto is one ability as the assistant is told about it: what it is
+// called, what it does, and what has to be filled in.
+type ToolDefinitionDto struct {
+	Name        string
+	Description string
+	Parameters  []ToolParameterDto
 }

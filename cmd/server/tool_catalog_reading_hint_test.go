@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 const (
@@ -34,13 +34,13 @@ func assertRefusalReaches(t *testing.T, abilityName string, refusal string) {
 	t.Helper()
 
 	reply := `{"message":"` + refusal + `"}`
-	assert.Equal(t, reply, relayedBy(t, abilityName, vo.TradingServiceRefused, reply), abilityName)
+	assert.Equal(t, reply, relayedBy(t, abilityName, apitool.TradingServiceRefused, reply), abilityName)
 }
 
-func relayedBy(t *testing.T, abilityName string, outcome vo.TradingServiceOutcome, reply string) string {
+func relayedBy(t *testing.T, abilityName string, outcome apitool.TradingServiceOutcome, reply string) string {
 	t.Helper()
 
-	return answerOf(t, abilityName, vo.TradingServiceResponseVo{Outcome: outcome, Content: reply}).Content
+	return answerOf(t, abilityName, apitool.TradingServiceResponseVo{Outcome: outcome, Content: reply}).Content
 }
 
 // readingHintOf is the guide that arrives with this ability's answer, wherever it is put.
@@ -54,7 +54,7 @@ func readingHintOf(t *testing.T, abilityName string, reply string) string {
 		} `json:"result"`
 	}{}
 	require.NoError(t, json.Unmarshal(
-		[]byte(relayedBy(t, abilityName, vo.TradingServiceSucceeded, reply)), &explained))
+		[]byte(relayedBy(t, abilityName, apitool.TradingServiceSucceeded, reply)), &explained))
 	hint := explained.ReadingHint + explained.Result.ReadingHint
 	require.NotEmpty(t, hint, abilityName)
 
@@ -80,7 +80,7 @@ func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
 		t.Run(testCase.abilityName, func(t *testing.T) {
 			explained := map[string]json.RawMessage{}
 			require.NoError(t, json.Unmarshal([]byte(
-				relayedBy(t, testCase.abilityName, vo.TradingServiceSucceeded, testCase.reply)), &explained))
+				relayedBy(t, testCase.abilityName, apitool.TradingServiceSucceeded, testCase.reply)), &explained))
 			if testCase.isInResult {
 				result := map[string]json.RawMessage{}
 				require.NoError(t, json.Unmarshal(explained["result"], &result))
@@ -121,19 +121,19 @@ func TestAnswersWithNothingToExplainAreHandedOnUntouched(t *testing.T) {
 	testCases := []struct {
 		name        string
 		abilityName string
-		outcome     vo.TradingServiceOutcome
+		outcome     apitool.TradingServiceOutcome
 		reply       string
 	}{
-		{"a refused bot", "trading_get_strategy_bot", vo.TradingServiceRefused, aStrategyBotReply},
-		{"a refused screening", "trading_get_symbol_screening_run", vo.TradingServiceRefused, `{"message":"這是管理員功能"}`},
-		{"a refused run", "trading_get_backtest_run", vo.TradingServiceRefused, aSpotReportReply},
-		{"a list of bots", "trading_list_strategy_bots", vo.TradingServiceSucceeded, `[` + aStrategyBotReply + `]`},
-		{"starting a bot", "trading_start_strategy_bot", vo.TradingServiceSucceeded, aStrategyBotReply},
-		{"stopping a bot", "trading_stop_strategy_bot", vo.TradingServiceSucceeded, aStrategyBotReply},
-		{"a running screening", "trading_get_symbol_screening_run", vo.TradingServiceSucceeded, `{"id":9,"status":"running","candidates":[{"status":"waiting"}]}`},
-		{"a queued screening", "trading_get_symbol_screening_run", vo.TradingServiceSucceeded, `{"id":9,"status":"queued","candidates":[]}`},
-		{"a running run", "trading_get_backtest_run", vo.TradingServiceSucceeded, `{"id":40,"status":"running","result":null}`},
-		{"a bot in an unknown shape", "trading_get_strategy_bot", vo.TradingServiceSucceeded, `{"id":7}`},
+		{"a refused bot", "trading_get_strategy_bot", apitool.TradingServiceRefused, aStrategyBotReply},
+		{"a refused screening", "trading_get_symbol_screening_run", apitool.TradingServiceRefused, `{"message":"這是管理員功能"}`},
+		{"a refused run", "trading_get_backtest_run", apitool.TradingServiceRefused, aSpotReportReply},
+		{"a list of bots", "trading_list_strategy_bots", apitool.TradingServiceSucceeded, `[` + aStrategyBotReply + `]`},
+		{"starting a bot", "trading_start_strategy_bot", apitool.TradingServiceSucceeded, aStrategyBotReply},
+		{"stopping a bot", "trading_stop_strategy_bot", apitool.TradingServiceSucceeded, aStrategyBotReply},
+		{"a running screening", "trading_get_symbol_screening_run", apitool.TradingServiceSucceeded, `{"id":9,"status":"running","candidates":[{"status":"waiting"}]}`},
+		{"a queued screening", "trading_get_symbol_screening_run", apitool.TradingServiceSucceeded, `{"id":9,"status":"queued","candidates":[]}`},
+		{"a running run", "trading_get_backtest_run", apitool.TradingServiceSucceeded, `{"id":40,"status":"running","result":null}`},
+		{"a bot in an unknown shape", "trading_get_strategy_bot", apitool.TradingServiceSucceeded, `{"id":7}`},
 	}
 
 	for _, testCase := range testCases {

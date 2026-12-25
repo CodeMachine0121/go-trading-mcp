@@ -1,4 +1,4 @@
-package application_test
+package apitool
 
 import (
 	"context"
@@ -10,21 +10,65 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
-func (connector *connector) call(toolName string, accessToken string) dto.ToolResultDto {
-	return connector.apiTools.CallApiTool(context.Background(), dto.ToolCallDto{
+const jamesAccessToken = "james-token"
+
+type connector struct {
+	apiTools       *ApiToolApplication
+	tradingService *MockITradingServiceProxy
+}
+
+func newConnector(t *testing.T, apiTools ...ApiToolDomain) *connector {
+	t.Helper()
+
+	tradingServiceProxy := NewMockITradingServiceProxy(gomock.NewController(t))
+
+	return &connector{
+		apiTools: NewApiToolApplication(
+			NewApiToolService(apiTools, tradingServiceProxy)),
+		tradingService: tradingServiceProxy,
+	}
+}
+
+func listStrategyScripts() ApiToolDomain {
+	return NewApiToolDomain(
+		"trading_list_strategy_scripts", "列出策略腳本",
+		RequestVerbRead, "/strategy-scripts")
+}
+
+func checkHealth() ApiToolDomain {
+	return NewApiToolDomain(
+		"trading_health", "確認活著", RequestVerbRead, "/health")
+}
+
+func noArguments() map[string]json.RawMessage {
+	return map[string]json.RawMessage{}
+}
+
+func succeededWith(content string) TradingServiceResponseVo {
+	return TradingServiceResponseVo{Outcome: TradingServiceSucceeded, Content: content}
+}
+
+func refusedWith(content string) TradingServiceResponseVo {
+	return TradingServiceResponseVo{Outcome: TradingServiceRefused, Content: content}
+}
+
+func notRecognized() TradingServiceResponseVo {
+	return TradingServiceResponseVo{
+		Outcome: TradingServiceIdentityNotRecognized, Content: "請重新登入"}
+}
+
+func (connector *connector) call(toolName string, accessToken string) ToolResultDto {
+	return connector.apiTools.CallApiTool(context.Background(), ToolCallDto{
 		ToolName: toolName, Arguments: noArguments(), AccessToken: accessToken})
 }
 
 func TestEveryAbilityTravelsUnderTheConnectorAuthorizationTheCallerBrought(t *testing.T) {
 	testCases := []struct {
 		name     string
-		apiTool  domains.ApiToolDomain
+		apiTool  ApiToolDomain
 		toolName string
 	}{
 		{"個人資源的事", listStrategyScripts(), "trading_list_strategy_scripts"},
@@ -40,7 +84,7 @@ func TestEveryAbilityTravelsUnderTheConnectorAuthorizationTheCallerBrought(t *te
 
 			resultDto := connector.call(testCase.toolName, jamesAccessToken)
 
-			assert.Equal(t, dto.ToolOutcomeSucceeded, resultDto.Outcome)
+			assert.Equal(t, ToolOutcomeSucceeded, resultDto.Outcome)
 			assert.Equal(t, `[{"id":1}]`, resultDto.Content)
 		})
 	}
@@ -55,7 +99,7 @@ func TestAConnectorAuthorizationTheTradingServiceDoesNotRecognizeAsksToReconnect
 
 	resultDto := connector.call("trading_list_strategy_scripts", jamesAccessToken)
 
-	assert.Equal(t, dto.ToolOutcomeReconnectRequired, resultDto.Outcome)
+	assert.Equal(t, ToolOutcomeReconnectRequired, resultDto.Outcome)
 	assert.Contains(t, resultDto.Content, "/mcp")
 	assert.Contains(t, resultDto.Content, "重新連線")
 }
@@ -68,7 +112,7 @@ func TestARefusalComesBackInTheTradingServicesOwnWords(t *testing.T) {
 
 	resultDto := connector.call("trading_list_strategy_scripts", jamesAccessToken)
 
-	assert.Equal(t, dto.ToolOutcomeRefusedByTradingService, resultDto.Outcome)
+	assert.Equal(t, ToolOutcomeRefusedByTradingService, resultDto.Outcome)
 	assert.Equal(t, "帳號尚未開通，請寄信至 admin@example.com", resultDto.Content)
 }
 
@@ -76,29 +120,29 @@ func TestNotReachingTheTradingServiceIsNotToldAsTheCallersMistake(t *testing.T) 
 	connector := newConnector(t, checkHealth())
 	connector.tradingService.EXPECT().
 		Send(gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(vo.TradingServiceResponseVo{}, errors.New("dial tcp: connection refused"))
+		Return(TradingServiceResponseVo{}, errors.New("dial tcp: connection refused"))
 
 	resultDto := connector.call("trading_health", jamesAccessToken)
 
-	assert.Equal(t, dto.ToolOutcomeTradingServiceUnreachable, resultDto.Outcome)
+	assert.Equal(t, ToolOutcomeTradingServiceUnreachable, resultDto.Outcome)
 	assert.Contains(t, resultDto.Content, domainerror.ErrTradingServiceUnreachable.Error())
 	assert.NotContains(t, resultDto.Content, "重新連線")
 }
 
 func TestAHalfFilledFormNamesTheMissingBoxAndIsNotSent(t *testing.T) {
-	connector := newConnector(t, domains.NewApiToolDomain(
-		"trading_sync_k_candle_history", "同步歷史", vo.RequestVerbSubmit, "/k-candles/history",
-		vo.NewToolParameterVo("symbol", vo.ToolParameterKindString, "標的", true, vo.ToolParameterInBody),
-		vo.NewToolParameterVo("lookbackDays", vo.ToolParameterKindInteger, "天數", true, vo.ToolParameterInBody),
+	connector := newConnector(t, NewApiToolDomain(
+		"trading_sync_k_candle_history", "同步歷史", RequestVerbSubmit, "/k-candles/history",
+		NewToolParameterVo("symbol", ToolParameterKindString, "標的", true, ToolParameterInBody),
+		NewToolParameterVo("lookbackDays", ToolParameterKindInteger, "天數", true, ToolParameterInBody),
 	))
 
-	resultDto := connector.apiTools.CallApiTool(context.Background(), dto.ToolCallDto{
+	resultDto := connector.apiTools.CallApiTool(context.Background(), ToolCallDto{
 		ToolName:    "trading_sync_k_candle_history",
 		Arguments:   map[string]json.RawMessage{"symbol": json.RawMessage(`"BTCUSDT"`)},
 		AccessToken: jamesAccessToken,
 	})
 
-	assert.Equal(t, dto.ToolOutcomeInvalidArguments, resultDto.Outcome)
+	assert.Equal(t, ToolOutcomeInvalidArguments, resultDto.Outcome)
 	assert.Contains(t, resultDto.Content, "lookbackDays")
 }
 
@@ -108,7 +152,7 @@ func TestAnAbilityNeverDeclaredIsRefusedAndNothingIsSent(t *testing.T) {
 
 	resultDto := connector.call("trading_no_such_ability", jamesAccessToken)
 
-	assert.Equal(t, dto.ToolOutcomeInvalidArguments, resultDto.Outcome)
+	assert.Equal(t, ToolOutcomeInvalidArguments, resultDto.Outcome)
 	assert.Equal(t, "外掛沒有這個能力", resultDto.Content)
 }
 

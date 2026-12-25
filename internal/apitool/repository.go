@@ -1,12 +1,10 @@
-package _interface
+package apitool
 
 import (
 	"context"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
-//go:generate go tool mockgen -source=i_trading_service_proxy.go -destination=mocks/mock_i_trading_service_proxy.go -package=mocks
+//go:generate go tool mockgen -source=repository.go -destination=repository_mock.go -package=apitool
 
 // ITradingServiceProxy is the one way out of this connector.
 //
@@ -20,7 +18,7 @@ type ITradingServiceProxy interface {
 	// service at all; a refusal is an answer and comes back as one.
 	Send(
 		ctx context.Context,
-		request vo.TradingServiceRequestVo,
+		request TradingServiceRequestVo,
 		accessToken string,
-	) (vo.TradingServiceResponseVo, error)
+	) (TradingServiceResponseVo, error)
 }

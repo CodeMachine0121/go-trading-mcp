@@ -1,12 +1,10 @@
-package domains_test
+package apitool
 
 import (
 	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 func TestAValueReadsInAnAddressTheWayAPersonWroteIt(t *testing.T) {
@@ -23,7 +21,7 @@ func TestAValueReadsInAnAddressTheWayAPersonWroteIt(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			arguments := domains.NewToolArgumentsDomain(
+			arguments := NewToolArgumentsDomain(
 				map[string]json.RawMessage{"value": json.RawMessage(testCase.rawValue)})
 
 			assert.Equal(t, testCase.expectedText, arguments.PlainTextAt("value"))
@@ -32,14 +30,14 @@ func TestAValueReadsInAnAddressTheWayAPersonWroteIt(t *testing.T) {
 }
 
 func TestABoxNobodyFilledInIsEmptyRatherThanAnything(t *testing.T) {
-	arguments := domains.NewToolArgumentsDomain(nil)
+	arguments := NewToolArgumentsDomain(nil)
 
 	assert.False(t, arguments.Has("symbol"))
 	assert.Equal(t, "", arguments.PlainTextAt("symbol"))
 }
 
 func TestGatheringContentsTakesOnlyWhatWasNamedAndOnlyWhatWasFilledIn(t *testing.T) {
-	arguments := domains.NewToolArgumentsDomain(map[string]json.RawMessage{
+	arguments := NewToolArgumentsDomain(map[string]json.RawMessage{
 		"symbol":       json.RawMessage(`"BTCUSDT"`),
 		"lookbackDays": json.RawMessage(`30`),
 		"interval":     json.RawMessage(`"1h"`),
@@ -51,7 +49,7 @@ func TestGatheringContentsTakesOnlyWhatWasNamedAndOnlyWhatWasFilledIn(t *testing
 }
 
 func TestNothingToGatherIsNothingAtAllRatherThanAnEmptySet(t *testing.T) {
-	arguments := domains.NewToolArgumentsDomain(map[string]json.RawMessage{
+	arguments := NewToolArgumentsDomain(map[string]json.RawMessage{
 		"symbol": json.RawMessage(`"BTCUSDT"`),
 	})
 

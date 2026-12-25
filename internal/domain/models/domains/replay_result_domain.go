@@ -3,6 +3,7 @@ package domains
 import (
 	"encoding/json"
 
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/rawjson"
 )
 
@@ -112,5 +113,5 @@ func (r runResult) Condense() (json.RawMessage, bool) {
 		return condensed, isChanged
 	}
 
-	return rawjson.AppendField(condensed, readingHintFieldName, rawjson.Text(hint)), true
+	return rawjson.AppendField(condensed, apitool.ReadingHintFieldName, rawjson.Text(hint)), true
 }

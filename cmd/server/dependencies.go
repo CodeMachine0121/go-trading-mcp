@@ -6,11 +6,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/controller"
-	_interface "github.com/CodeMachine0121/go-trading-mcp/internal/domain/interface"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/service"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/memory"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/httpgzip"
@@ -90,9 +87,9 @@ const connectorInstructions = "這個外掛讓你代使用者操作交易服務�
 
 func buildMcpServer(
 	applicationConfig ApplicationConfig,
-	tradingServiceProxy _interface.ITradingServiceProxy,
+	tradingServiceProxy apitool.ITradingServiceProxy,
 ) *mcp.Server {
-	apiToolService := service.NewApiToolService(
+	apiToolService := apitool.NewApiToolService(
 		apiToolCatalog(
 			applicationConfig.LiveUpdateWaitLimit,
 			applicationConfig.TradingServiceLongRequestTimeout,
@@ -108,8 +105,8 @@ func buildMcpServer(
 		Instructions: connectorInstructions,
 	})
 
-	controller.NewApiToolController(
-		application.NewApiToolApplication(apiToolService)).RegisterOn(server)
+	apitool.NewApiToolController(
+		apitool.NewApiToolApplication(apiToolService)).RegisterOn(server)
 
 	return server
 }

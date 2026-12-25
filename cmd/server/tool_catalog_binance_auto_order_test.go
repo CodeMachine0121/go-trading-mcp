@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 func TestEveryAbilityThatAnswersWithAStrategyBotSaysAutoOrderReallyTrades(t *testing.T) {
@@ -46,7 +46,7 @@ func TestReadingTheBinanceTradingKeyStatusAsksTheStatusViewOnly(t *testing.T) {
 	request, buildError := ability.RequestFrom(t, nil)
 
 	require.NoError(t, buildError)
-	assert.Equal(t, vo.RequestVerbRead, request.Verb)
+	assert.Equal(t, apitool.RequestVerbRead, request.Verb)
 	assert.Equal(t, "/users/me/binance-trading-key/status", request.Path)
 	assert.Empty(t, ability.Parameters)
 }
@@ -74,7 +74,7 @@ func TestNoAbilityWritesABinanceTradingKeyOrSwitchesAutoOrder(t *testing.T) {
 
 		assert.NotContains(t, request.Path, "/auto-order", apiTool.Name)
 		if strings.HasPrefix(request.Path, "/users/me/binance-trading-key") {
-			assert.Equal(t, vo.RequestVerbRead, request.Verb, apiTool.Name)
+			assert.Equal(t, apitool.RequestVerbRead, request.Verb, apiTool.Name)
 			assert.Equal(t, "/users/me/binance-trading-key/status", request.Path, apiTool.Name)
 		}
 	}

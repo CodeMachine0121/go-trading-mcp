@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 // replayAbilityNames are the four abilities that replay, spot and contract, a script
@@ -113,7 +113,7 @@ func TestOnlyLookingAtABacktestRunCondensesWhatItHandsOn(t *testing.T) {
 		equityPoints = append(equityPoints, fmt.Sprintf(`{"equity":"%d"}`, pointIndex))
 	}
 	longResult := `{"summary":{},"equityCurve":[` + strings.Join(equityPoints, ",") + `]}`
-	succeeded := vo.TradingServiceResponseVo{Outcome: vo.TradingServiceSucceeded, Content: longResult}
+	succeeded := apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: longResult}
 
 	for _, apiTool := range everyTool(t) {
 		relayed := apiTool.AnswerTo(t, succeeded).Content
@@ -205,7 +205,7 @@ func TestCondensingABacktestRunLeavesTheRiskAdjustedReturnsAlone(t *testing.T) {
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			result := `{"summary":` + testCase.summary + `,"equityCurve":[` + strings.Join(equityPoints, ",") + `]}`
-			relayed := answerOf(t, "trading_get_backtest_run", vo.TradingServiceResponseVo{Outcome: vo.TradingServiceSucceeded, Content: result}).Content
+			relayed := answerOf(t, "trading_get_backtest_run", apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: result}).Content
 
 			condensed := struct {
 				Summary     map[string]any    `json:"summary"`

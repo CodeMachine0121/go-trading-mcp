@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
@@ -37,11 +37,11 @@ const bodyDrainCeiling = 64 << 10
 //
 // One place, so that the domain never has to hold an HTTP word, and so that moving to
 // a trading service that speaks something else is a change here and nowhere else.
-var methodsPerVerbs = map[vo.RequestVerb]string{
-	vo.RequestVerbRead:    http.MethodGet,
-	vo.RequestVerbSubmit:  http.MethodPost,
-	vo.RequestVerbReplace: http.MethodPut,
-	vo.RequestVerbRemove:  http.MethodDelete,
+var methodsPerVerbs = map[apitool.RequestVerb]string{
+	apitool.RequestVerbRead:    http.MethodGet,
+	apitool.RequestVerbSubmit:  http.MethodPost,
+	apitool.RequestVerbReplace: http.MethodPut,
+	apitool.RequestVerbRemove:  http.MethodDelete,
 }
 
 // TradingServiceProxy is how this connector talks to the trading service, and the
@@ -77,16 +77,16 @@ func NewTradingServiceProxy(baseUrl string, requestTimeout time.Duration) *Tradi
 // Send carries out one ask.
 func (tradingServiceProxy *TradingServiceProxy) Send(
 	ctx context.Context,
-	request vo.TradingServiceRequestVo,
+	request apitool.TradingServiceRequestVo,
 	accessToken string,
-) (vo.TradingServiceResponseVo, error) {
+) (apitool.TradingServiceResponseVo, error) {
 	if request.LiveUpdateWaitLimit > 0 {
 		watchCtx, stopWatching := context.WithTimeout(ctx, request.LiveUpdateWaitLimit)
 		defer stopWatching()
 
 		httpResponse, sendError := tradingServiceProxy.send(watchCtx, request, accessToken, "text/event-stream") //nolint:bodyclose // closed by FirstUpdate
 		if sendError != nil {
-			return vo.TradingServiceResponseVo{}, sendError
+			return apitool.TradingServiceResponseVo{}, sendError
 		}
 
 		return liveAnswer{httpResponse: httpResponse, waitLimit: request.LiveUpdateWaitLimit}.FirstUpdate()
@@ -103,20 +103,20 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 
 	httpResponse, sendError := tradingServiceProxy.send(askCtx, request, accessToken, "application/json") //nolint:bodyclose // closed by drainAndClose
 	if sendError != nil {
-		return vo.TradingServiceResponseVo{}, sendError
+		return apitool.TradingServiceResponseVo{}, sendError
 	}
 	defer drainAndClose(httpResponse.Body)
 
 	// One byte past the ceiling tells an answer that just fits from one that was cut.
 	content, readError := io.ReadAll(io.LimitReader(httpResponse.Body, answerSizeCeiling+1))
 	if readError != nil {
-		return vo.TradingServiceResponseVo{}, tradingServiceProxy.transportError(askCtx, readError)
+		return apitool.TradingServiceResponseVo{}, tradingServiceProxy.transportError(askCtx, readError)
 	}
 
 	// Decided before the answer becomes a string, which would copy all of it. A refusal that was cut is still a refusal,
 	// and an unknown identity still asks to reconnect.
-	if len(content) > answerSizeCeiling && outcomeOf(httpResponse.StatusCode) == vo.TradingServiceSucceeded {
-		return vo.TradingServiceResponseVo{}, fmt.Errorf(
+	if len(content) > answerSizeCeiling && outcomeOf(httpResponse.StatusCode) == apitool.TradingServiceSucceeded {
+		return apitool.TradingServiceResponseVo{}, fmt.Errorf(
 			"%w：超過 %d MiB", domainerror.ErrTradingServiceAnswerTooLarge, answerSizeCeiling>>20)
 	}
 
@@ -170,7 +170,7 @@ func (tradingServiceProxy *TradingServiceProxy) Inspect(
 // send is the one place a request actually leaves this process.
 func (tradingServiceProxy *TradingServiceProxy) send(
 	ctx context.Context,
-	request vo.TradingServiceRequestVo,
+	request apitool.TradingServiceRequestVo,
 	accessToken string,
 	accepting string,
 ) (*http.Response, error) {
@@ -222,22 +222,22 @@ func drainAndClose(body io.ReadCloser) {
 
 // outcomeOf is the verdict a status stands for. Unauthorized is singled out because it is answered by reconnecting, not
 // rewording.
-func outcomeOf(statusCode int) vo.TradingServiceOutcome {
+func outcomeOf(statusCode int) apitool.TradingServiceOutcome {
 	switch {
 	case statusCode == http.StatusUnauthorized:
-		return vo.TradingServiceIdentityNotRecognized
+		return apitool.TradingServiceIdentityNotRecognized
 	case statusCode < http.StatusOK || statusCode >= http.StatusMultipleChoices:
-		return vo.TradingServiceRefused
+		return apitool.TradingServiceRefused
 	default:
-		return vo.TradingServiceSucceeded
+		return apitool.TradingServiceSucceeded
 	}
 }
 
-func responseOf(statusCode int, content string) vo.TradingServiceResponseVo {
+func responseOf(statusCode int, content string) apitool.TradingServiceResponseVo {
 	outcome := outcomeOf(statusCode)
-	if outcome == vo.TradingServiceSucceeded && strings.TrimSpace(content) == "" {
+	if outcome == apitool.TradingServiceSucceeded && strings.TrimSpace(content) == "" {
 		content = "已完成（交易服務沒有回傳內容）"
 	}
 
-	return vo.TradingServiceResponseVo{Outcome: outcome, Content: content}
+	return apitool.TradingServiceResponseVo{Outcome: outcome, Content: content}
 }

@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 var everySpotTradeJournalAbility = []string{
@@ -31,22 +31,22 @@ var everySpotTradeJournalAbility = []string{
 func TestEverySpotAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 	testCases := []struct {
 		abilityName  string
-		expectedVerb vo.RequestVerb
+		expectedVerb apitool.RequestVerb
 		expectedPath string
 	}{
-		{"trading_record_spot_trade", vo.RequestVerbSubmit, "/spot-trade-records"},
-		{"trading_add_spot_trade_fill", vo.RequestVerbSubmit, "/spot-trade-records/7/fills"},
-		{"trading_update_spot_trade_fill", vo.RequestVerbReplace, "/spot-trade-records/7/fills/3"},
-		{"trading_remove_spot_trade_fill", vo.RequestVerbRemove, "/spot-trade-records/7/fills/3"},
-		{"trading_update_spot_trade_plan", vo.RequestVerbReplace, "/spot-trade-records/7/plan"},
-		{"trading_add_spot_trade_note", vo.RequestVerbSubmit, "/spot-trade-records/7/notes"},
-		{"trading_write_spot_trade_review", vo.RequestVerbReplace, "/spot-trade-records/7/review"},
-		{"trading_set_spot_trade_setup_tags", vo.RequestVerbReplace, "/spot-trade-records/7/setup-tags"},
-		{"trading_list_spot_trades", vo.RequestVerbRead, "/spot-trade-records"},
-		{"trading_get_spot_trade", vo.RequestVerbRead, "/spot-trade-records/7"},
-		{"trading_delete_spot_trade", vo.RequestVerbRemove, "/spot-trade-records/7"},
-		{"trading_get_spot_trade_statistics", vo.RequestVerbRead, "/spot-trade-records/statistics"},
-		{"trading_compare_spot_trades_with_backtest", vo.RequestVerbRead, "/trading-strategies/7/spot-trade-comparison"},
+		{"trading_record_spot_trade", apitool.RequestVerbSubmit, "/spot-trade-records"},
+		{"trading_add_spot_trade_fill", apitool.RequestVerbSubmit, "/spot-trade-records/7/fills"},
+		{"trading_update_spot_trade_fill", apitool.RequestVerbReplace, "/spot-trade-records/7/fills/3"},
+		{"trading_remove_spot_trade_fill", apitool.RequestVerbRemove, "/spot-trade-records/7/fills/3"},
+		{"trading_update_spot_trade_plan", apitool.RequestVerbReplace, "/spot-trade-records/7/plan"},
+		{"trading_add_spot_trade_note", apitool.RequestVerbSubmit, "/spot-trade-records/7/notes"},
+		{"trading_write_spot_trade_review", apitool.RequestVerbReplace, "/spot-trade-records/7/review"},
+		{"trading_set_spot_trade_setup_tags", apitool.RequestVerbReplace, "/spot-trade-records/7/setup-tags"},
+		{"trading_list_spot_trades", apitool.RequestVerbRead, "/spot-trade-records"},
+		{"trading_get_spot_trade", apitool.RequestVerbRead, "/spot-trade-records/7"},
+		{"trading_delete_spot_trade", apitool.RequestVerbRemove, "/spot-trade-records/7"},
+		{"trading_get_spot_trade_statistics", apitool.RequestVerbRead, "/spot-trade-records/statistics"},
+		{"trading_compare_spot_trades_with_backtest", apitool.RequestVerbRead, "/trading-strategies/7/spot-trade-comparison"},
 	}
 	require.Len(t, testCases, len(everySpotTradeJournalAbility))
 

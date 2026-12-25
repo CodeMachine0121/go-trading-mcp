@@ -1,9 +1,7 @@
-package controller
+package apitool
 
 import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
 )
 
 // replyTo is how anything this connector has to say reaches the assistant — and, on
@@ -17,7 +15,7 @@ import (
 // The trace is taken here rather than at each of the four call sites for the same
 // reason: a record written in four places is a record missing from one of them, and
 // the one it is missing from is always the failure nobody can reproduce.
-func replyTo(toolName string, resultDto dto.ToolResultDto) *mcp.CallToolResult {
+func replyTo(toolName string, resultDto ToolResultDto) *mcp.CallToolResult {
 	recordAttempt(toolName, resultDto)
 
 	return &mcp.CallToolResult{

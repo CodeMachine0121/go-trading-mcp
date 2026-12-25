@@ -3,36 +3,36 @@ package main
 import (
 	"time"
 
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
 // pathParameter is a value that names *which* thing, written into the address itself.
 // Naming a thing is never optional, so these are always required and always text.
 
-func pathParameter(name string, description string) vo.ToolParameterVo {
-	return vo.NewToolParameterVo(
-		name, vo.ToolParameterKindString, description, true, vo.ToolParameterInPath)
+func pathParameter(name string, description string) apitool.ToolParameterVo {
+	return apitool.NewToolParameterVo(
+		name, apitool.ToolParameterKindString, description, true, apitool.ToolParameterInPath)
 }
 
 // queryParameter is a value that narrows what comes back.
 func queryParameter(
 	name string,
-	kind vo.ToolParameterKind,
+	kind apitool.ToolParameterKind,
 	description string,
 	isRequired bool,
-) vo.ToolParameterVo {
-	return vo.NewToolParameterVo(name, kind, description, isRequired, vo.ToolParameterInQuery)
+) apitool.ToolParameterVo {
+	return apitool.NewToolParameterVo(name, kind, description, isRequired, apitool.ToolParameterInQuery)
 }
 
 // bodyParameter is a value that is part of what is being submitted.
 func bodyParameter(
 	name string,
-	kind vo.ToolParameterKind,
+	kind apitool.ToolParameterKind,
 	description string,
 	isRequired bool,
-) vo.ToolParameterVo {
-	return vo.NewToolParameterVo(name, kind, description, isRequired, vo.ToolParameterInBody)
+) apitool.ToolParameterVo {
+	return apitool.NewToolParameterVo(name, kind, description, isRequired, apitool.ToolParameterInBody)
 }
 
 // kCandlePriceParameters are the price and volume figures of one K candle.
@@ -40,16 +40,16 @@ func bodyParameter(
 // They are shared by creating one and rewriting one, because they are the same eight
 // figures and the trading service applies the same rules to both. Written twice, one
 // copy would eventually be missing a figure that the other has.
-func kCandlePriceParameters() []vo.ToolParameterVo {
-	return []vo.ToolParameterVo{
-		bodyParameter("open", vo.ToolParameterKindString, "開盤價", true),
-		bodyParameter("high", vo.ToolParameterKindString, "最高價", true),
-		bodyParameter("low", vo.ToolParameterKindString, "最低價", true),
-		bodyParameter("close", vo.ToolParameterKindString, "收盤價", true),
-		bodyParameter("volume", vo.ToolParameterKindString, "成交量", true),
-		bodyParameter("quoteVolume", vo.ToolParameterKindString, "成交額（台股請省略）", false),
-		bodyParameter("takerBuyBaseVolume", vo.ToolParameterKindString, "主動買入量（台股請省略）", false),
-		bodyParameter("takerBuyQuoteVolume", vo.ToolParameterKindString, "主動買入額（台股請省略）", false),
+func kCandlePriceParameters() []apitool.ToolParameterVo {
+	return []apitool.ToolParameterVo{
+		bodyParameter("open", apitool.ToolParameterKindString, "開盤價", true),
+		bodyParameter("high", apitool.ToolParameterKindString, "最高價", true),
+		bodyParameter("low", apitool.ToolParameterKindString, "最低價", true),
+		bodyParameter("close", apitool.ToolParameterKindString, "收盤價", true),
+		bodyParameter("volume", apitool.ToolParameterKindString, "成交量", true),
+		bodyParameter("quoteVolume", apitool.ToolParameterKindString, "成交額（台股請省略）", false),
+		bodyParameter("takerBuyBaseVolume", apitool.ToolParameterKindString, "主動買入量（台股請省略）", false),
+		bodyParameter("takerBuyQuoteVolume", apitool.ToolParameterKindString, "主動買入額（台股請省略）", false),
 	}
 }
 
@@ -58,17 +58,17 @@ func condensedKCandleSeries(content string) string {
 	return domains.NewKCandleSeriesResponseDomain(content).ToCondensedContent()
 }
 
-func strategyScriptWriteParameters() []vo.ToolParameterVo {
-	return []vo.ToolParameterVo{
-		bodyParameter("name", vo.ToolParameterKindString, "策略腳本名稱", true),
-		bodyParameter("description", vo.ToolParameterKindString, "市集讀者唯一看得到的說明", false),
-		bodyParameter("script", vo.ToolParameterKindString,
+func strategyScriptWriteParameters() []apitool.ToolParameterVo {
+	return []apitool.ToolParameterVo{
+		bodyParameter("name", apitool.ToolParameterKindString, "策略腳本名稱", true),
+		bodyParameter("description", apitool.ToolParameterKindString, "市集讀者唯一看得到的說明", false),
+		bodyParameter("script", apitool.ToolParameterKindString,
 			"Go 純運算算式：package main／import \"indicator\"／func Calculate(data []indicator.KCandle) 回傳 resultType；吃合約行情的收 []indicator.ContractKCandle。可用 math／sort，禁 os／net／time／亂數", true),
-		bodyParameter("resultType", vo.ToolParameterKindString,
+		bodyParameter("resultType", apitool.ToolParameterKindString,
 			"float（預設）／floatList／bool／boolList／signal（回測必用）", false),
-		bodyParameter("marketDataKind", vo.ToolParameterKindString,
+		bodyParameter("marketDataKind", apitool.ToolParameterKindString,
 			"行情種類，建立後不得更換", false),
-		bodyParameter("parameters", vo.ToolParameterKindArray,
+		bodyParameter("parameters", apitool.ToolParameterKindArray,
 			"算式宣告的旋鈕（見系統說明）", false),
 	}
 }
@@ -76,8 +76,8 @@ func strategyScriptWriteParameters() []vo.ToolParameterVo {
 // strategyScriptUsageParameter is the one box naming a strategy script's usage, taken by creating a script and by
 // switching one. Rewriting a script deliberately does not take it: the trading service refuses a rewrite carrying a
 // usage, so the box stays off the list the two writes share.
-func strategyScriptUsageParameter(whenLeftOut string, isRequired bool) vo.ToolParameterVo {
-	return bodyParameter("usage", vo.ToolParameterKindString, "chart 或 calculation"+whenLeftOut, isRequired)
+func strategyScriptUsageParameter(whenLeftOut string, isRequired bool) apitool.ToolParameterVo {
+	return bodyParameter("usage", apitool.ToolParameterKindString, "chart 或 calculation"+whenLeftOut, isRequired)
 }
 
 // backtestParameters are the account rules a replay trades by. Shared by replaying a
@@ -96,30 +96,30 @@ func strategyScriptUsageParameter(whenLeftOut string, isRequired bool) vo.ToolPa
 // extend it too (spotBacktestParameters): only they accumulate or replay a portfolio,
 // which is also why the symbol and the starting capital are not here — a contract
 // replay always needs both, and a spot one does not.
-func backtestParameters() []vo.ToolParameterVo {
-	return []vo.ToolParameterVo{
-		bodyParameter("startTime", vo.ToolParameterKindString, "起點", true),
-		bodyParameter("endTime", vo.ToolParameterKindString, "終點", true),
-		bodyParameter("fillTiming", vo.ToolParameterKindString,
+func backtestParameters() []apitool.ToolParameterVo {
+	return []apitool.ToolParameterVo{
+		bodyParameter("startTime", apitool.ToolParameterKindString, "起點", true),
+		bodyParameter("endTime", apitool.ToolParameterKindString, "終點", true),
+		bodyParameter("fillTiming", apitool.ToolParameterKindString,
 			"close（預設，當根收盤價）或 nextOpen（下根開盤價，最後一根不成交）。研發短線策略請用 nextOpen", false),
-		bodyParameter("validationStartTime", vo.ToolParameterKindString,
+		bodyParameter("validationStartTime", apitool.ToolParameterKindString,
 			"切成調參段（inSample）與驗證段（validation）的時刻，兩段各自空手重演；不給則只有整段", false),
-		bodyParameter("positionSizingMode", vo.ToolParameterKindString,
+		bodyParameter("positionSizingMode", apitool.ToolParameterKindString,
 			"allIn（預設）／percentage／fixedAmount", false),
-		bodyParameter("positionSizingValue", vo.ToolParameterKindString,
+		bodyParameter("positionSizingValue", apitool.ToolParameterKindString,
 			"搭配 positionSizingMode 的數字", false),
-		bodyParameter("stopLossPercentage", vo.ToolParameterKindString,
+		bodyParameter("stopLossPercentage", apitool.ToolParameterKindString,
 			"止損距進場價。不給就是不模擬止損。與機器人 positionPlan 同名、不同事", false),
-		bodyParameter("takeProfitPercentage", vo.ToolParameterKindString,
+		bodyParameter("takeProfitPercentage", apitool.ToolParameterKindString,
 			"止盈距進場價，可單獨給。同一根同時碰到止損與止盈算止損", false),
-		bodyParameter("entryCostPercentage", vo.ToolParameterKindString,
+		bodyParameter("entryCostPercentage", apitool.ToolParameterKindString,
 			"開倉手續費，佔押下去的金額（合約為名目）。不給就是不計，成績偏樂觀；比較不同交易頻率時務必填", false),
-		bodyParameter("exitCostPercentage", vo.ToolParameterKindString,
+		bodyParameter("exitCostPercentage", apitool.ToolParameterKindString,
 			"平倉手續費與稅。不給時沿用 entryCostPercentage。參考（先向使用者確認）：台股買 0.0855、賣 0.3855；幣安吃單各 0.1", false),
-		bodyParameter("slippagePercentage", vo.ToolParameterKindString,
+		bodyParameter("slippagePercentage", apitool.ToolParameterKindString,
 			"每次成交的不利滑點（強平不算）。不給就是不計，成績偏樂觀", false),
-		bodyParameter("parameterSweep", vo.ToolParameterKindObject, "參數掃描，寫法見 trading_get_backtest_run", false),
-		bodyParameter("walkForwardValidation", vo.ToolParameterKindObject, "滾動驗證，寫法見 trading_get_backtest_run", false),
+		bodyParameter("parameterSweep", apitool.ToolParameterKindObject, "參數掃描，寫法見 trading_get_backtest_run", false),
+		bodyParameter("walkForwardValidation", apitool.ToolParameterKindObject, "滾動驗證，寫法見 trading_get_backtest_run", false),
 	}
 }
 
@@ -151,8 +151,8 @@ func apiToolCatalog(
 	liveUpdateWaitLimit time.Duration,
 	longRequestWaitLimit time.Duration,
 	replayWaitLimit time.Duration,
-) []domains.ApiToolDomain {
-	catalog := []domains.ApiToolDomain{}
+) []apitool.ApiToolDomain {
+	catalog := []apitool.ApiToolDomain{}
 	catalog = append(catalog, systemApiTools()...)
 	catalog = append(catalog, accountApiTools()...)
 	catalog = append(catalog, kCandleApiTools(liveUpdateWaitLimit, longRequestWaitLimit)...)
@@ -175,29 +175,29 @@ func apiToolCatalog(
 	return catalog
 }
 
-func systemApiTools() []domains.ApiToolDomain {
-	return []domains.ApiToolDomain{
-		domains.NewApiToolDomain(
+func systemApiTools() []apitool.ApiToolDomain {
+	return []apitool.ApiToolDomain{
+		apitool.NewApiToolDomain(
 			"trading_health",
 			"確認交易服務活著。它只檢查行程還在，不檢查任何業務功能。",
-			vo.RequestVerbRead, "/health",
+			apitool.RequestVerbRead, "/health",
 		),
 	}
 }
 
-func accountApiTools() []domains.ApiToolDomain {
-	return []domains.ApiToolDomain{
-		domains.NewApiToolDomain(
+func accountApiTools() []apitool.ApiToolDomain {
+	return []apitool.ApiToolDomain{
+		apitool.NewApiToolDomain(
 			"trading_get_current_user",
 			"查目前帳號的識別碼、電子郵件與是否為管理員（isAdmin）。",
-			vo.RequestVerbRead, "/users/me",
+			apitool.RequestVerbRead, "/users/me",
 		),
-		domains.NewApiToolDomain(
+		apitool.NewApiToolDomain(
 			"trading_change_password",
 			"更換密碼。**改完會收回全部登入，包含這個外掛的授權**，需到 /mcp 選單重新連線；改前先告知使用者。",
-			vo.RequestVerbSubmit, "/users/me/password",
-			bodyParameter("currentPassword", vo.ToolParameterKindString, "目前密碼", true),
-			bodyParameter("newPassword", vo.ToolParameterKindString, "新密碼", true),
+			apitool.RequestVerbSubmit, "/users/me/password",
+			bodyParameter("currentPassword", apitool.ToolParameterKindString, "目前密碼", true),
+			bodyParameter("newPassword", apitool.ToolParameterKindString, "新密碼", true),
 		),
 	}
 }

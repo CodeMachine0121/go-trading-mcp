@@ -7,8 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 // aStrategyScriptWrite is everything writing a strategy script requires, and nothing
@@ -75,7 +74,7 @@ func TestTheMarketKindBoxSaysWhatLeavingItOutMeans(t *testing.T) {
 
 			require.True(t, isDeclared)
 			assert.False(t, box.IsRequired, "不說行情種類的舊寫法要照舊有效")
-			assert.Equal(t, string(vo.ToolParameterKindString), box.Kind)
+			assert.Equal(t, string(apitool.ToolParameterKindString), box.Kind)
 			assert.Contains(t, box.Description, "建立後不得更換")
 		})
 	}
@@ -187,7 +186,7 @@ func TestTheContractIndicatorCalculationAsksTheContractLine(t *testing.T) {
 	request, buildError := requestOf(t, "trading_calculate_contract_indicator", aContractCalculation())
 
 	require.NoError(t, buildError)
-	assert.Equal(t, vo.RequestVerbSubmit, request.Verb)
+	assert.Equal(t, apitool.RequestVerbSubmit, request.Verb)
 	assert.Equal(t, "/contract-indicator-calculations", request.Path)
 	assert.JSONEq(t, `{
 		"strategyScriptId": 7,
@@ -262,7 +261,7 @@ func TestTheContractIndicatorCalculationStopsAMissingBox(t *testing.T) {
 
 			_, buildError := requestOf(t, "trading_calculate_contract_indicator", filledIn)
 
-			assert.ErrorIs(t, buildError, domains.ErrRequiredArgumentMissing)
+			assert.ErrorIs(t, buildError, apitool.ErrRequiredArgumentMissing)
 			assert.ErrorContains(t, buildError, leftOut)
 		})
 	}
@@ -292,23 +291,23 @@ func TestTheSpotCalculationStillAsksWhereItAlwaysDid(t *testing.T) {
 	spot := toolNamed(t, "trading_calculate_indicator")
 
 	type boxShape struct {
-		kind       vo.ToolParameterKind
+		kind       apitool.ToolParameterKind
 		isRequired bool
 	}
 	shapePerBoxNames := map[string]boxShape{}
 	for _, box := range spot.Parameters {
-		shapePerBoxNames[box.Name] = boxShape{kind: vo.ToolParameterKind(box.Kind), isRequired: box.IsRequired}
+		shapePerBoxNames[box.Name] = boxShape{kind: apitool.ToolParameterKind(box.Kind), isRequired: box.IsRequired}
 	}
 	assert.Equal(t, map[string]boxShape{
-		"strategyScriptId":    {vo.ToolParameterKindInteger, false},
-		"symbol":              {vo.ToolParameterKindString, true},
-		"startTime":           {vo.ToolParameterKindString, true},
-		"endTime":             {vo.ToolParameterKindString, false},
-		"aggregationInterval": {vo.ToolParameterKindString, false},
-		"script":              {vo.ToolParameterKindString, false},
-		"resultType":          {vo.ToolParameterKindString, false},
-		"parameters":          {vo.ToolParameterKindArray, false},
-		"parameterValues":     {vo.ToolParameterKindArray, false},
+		"strategyScriptId":    {apitool.ToolParameterKindInteger, false},
+		"symbol":              {apitool.ToolParameterKindString, true},
+		"startTime":           {apitool.ToolParameterKindString, true},
+		"endTime":             {apitool.ToolParameterKindString, false},
+		"aggregationInterval": {apitool.ToolParameterKindString, false},
+		"script":              {apitool.ToolParameterKindString, false},
+		"resultType":          {apitool.ToolParameterKindString, false},
+		"parameters":          {apitool.ToolParameterKindArray, false},
+		"parameterValues":     {apitool.ToolParameterKindArray, false},
 	}, shapePerBoxNames)
 
 	symbol, isDeclared := boxNamed(spot, "symbol")
@@ -318,6 +317,6 @@ func TestTheSpotCalculationStillAsksWhereItAlwaysDid(t *testing.T) {
 	filledIn := aContractCalculation()
 	request, buildError := requestOf(t, "trading_calculate_indicator", filledIn)
 	require.NoError(t, buildError)
-	assert.Equal(t, vo.RequestVerbSubmit, request.Verb)
+	assert.Equal(t, apitool.RequestVerbSubmit, request.Verb)
 	assert.Equal(t, "/indicator-calculations", request.Path)
 }

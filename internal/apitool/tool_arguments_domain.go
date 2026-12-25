@@ -1,4 +1,4 @@
-package domains
+package apitool
 
 import "encoding/json"
 

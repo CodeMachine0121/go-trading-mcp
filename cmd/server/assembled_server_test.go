@@ -15,8 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/interface/mocks"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 // assembledServer is the MCP server as the program puts it together, with an assistant connected to it. Only the trading
@@ -25,17 +24,17 @@ type assembledServer struct {
 	session *mcp.ClientSession
 	tools   []offeredTool
 	// received is what reached the trading service in the last call, nil when nothing did.
-	received *vo.TradingServiceRequestVo
-	response vo.TradingServiceResponseVo
+	received *apitool.TradingServiceRequestVo
+	response apitool.TradingServiceResponseVo
 }
 
 // sharedAssembledServer is put together once for all tests, because the server keeps nothing between two calls. Tests
 // that call it must not run in parallel.
 var sharedAssembledServer = sync.OnceValues(func() (*assembledServer, error) {
 	assembled := &assembledServer{}
-	tradingServiceProxy := mocks.NewMockITradingServiceProxy(gomock.NewController(panicOnMisuse{}))
+	tradingServiceProxy := apitool.NewMockITradingServiceProxy(gomock.NewController(panicOnMisuse{}))
 	tradingServiceProxy.EXPECT().Send(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().DoAndReturn(
-		func(_ context.Context, request vo.TradingServiceRequestVo, _ string) (vo.TradingServiceResponseVo, error) {
+		func(_ context.Context, request apitool.TradingServiceRequestVo, _ string) (apitool.TradingServiceResponseVo, error) {
 			assembled.received = &request
 
 			return assembled.response, nil
@@ -123,7 +122,7 @@ func (s *assembledServer) listTools() error {
 
 // Call calls one tool while the trading service answers with the response.
 func (s *assembledServer) Call(
-	t *testing.T, toolName string, arguments map[string]json.RawMessage, response vo.TradingServiceResponseVo,
+	t *testing.T, toolName string, arguments map[string]json.RawMessage, response apitool.TradingServiceResponseVo,
 ) (content string, isError bool) {
 	t.Helper()
 
@@ -154,29 +153,29 @@ type offeredTool struct {
 
 // RequestFrom is what the trading service is asked when the tool is called with these arguments. When the connector
 // refuses the call itself, the error is what the assistant reads.
-func (o offeredTool) RequestFrom(t *testing.T, arguments map[string]json.RawMessage) (vo.TradingServiceRequestVo, error) {
+func (o offeredTool) RequestFrom(t *testing.T, arguments map[string]json.RawMessage) (apitool.TradingServiceRequestVo, error) {
 	t.Helper()
 
 	content, _ := o.server.Call(t, o.Name, arguments,
-		vo.TradingServiceResponseVo{Outcome: vo.TradingServiceSucceeded, Content: `{}`})
+		apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: `{}`})
 	if o.server.received == nil {
-		return vo.TradingServiceRequestVo{}, refusedCall(content)
+		return apitool.TradingServiceRequestVo{}, refusedCall(content)
 	}
 
 	return *o.server.received, nil
 }
 
 // AnswerTo is what the assistant is given when the trading service answers with the response.
-func (o offeredTool) AnswerTo(t *testing.T, response vo.TradingServiceResponseVo) vo.TradingServiceResponseVo {
+func (o offeredTool) AnswerTo(t *testing.T, response apitool.TradingServiceResponseVo) apitool.TradingServiceResponseVo {
 	t.Helper()
 
 	content, isError := o.server.Call(t, o.Name, o.RequiredArguments(), response)
 	require.NotNil(t, o.server.received, "%s refused the call itself: %s", o.Name, content)
 	if isError {
-		return vo.TradingServiceResponseVo{Outcome: vo.TradingServiceRefused, Content: content}
+		return apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceRefused, Content: content}
 	}
 
-	return vo.TradingServiceResponseVo{Outcome: vo.TradingServiceSucceeded, Content: content}
+	return apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: content}
 }
 
 // RequiredArguments holds a value of the declared kind for every required parameter, and nothing else.
@@ -229,14 +228,14 @@ func toolNamed(t *testing.T, name string) offeredTool {
 }
 
 // requestOf is what the trading service is asked when an assistant calls the tool.
-func requestOf(t *testing.T, toolName string, arguments map[string]json.RawMessage) (vo.TradingServiceRequestVo, error) {
+func requestOf(t *testing.T, toolName string, arguments map[string]json.RawMessage) (apitool.TradingServiceRequestVo, error) {
 	t.Helper()
 
 	return toolNamed(t, toolName).RequestFrom(t, arguments)
 }
 
 // answerOf is what an assistant is given when the trading service answers the tool with the response.
-func answerOf(t *testing.T, toolName string, response vo.TradingServiceResponseVo) vo.TradingServiceResponseVo {
+func answerOf(t *testing.T, toolName string, response apitool.TradingServiceResponseVo) apitool.TradingServiceResponseVo {
 	t.Helper()
 
 	return toolNamed(t, toolName).AnswerTo(t, response)

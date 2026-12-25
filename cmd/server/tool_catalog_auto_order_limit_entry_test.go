@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 const entrySlippageToleranceBox = "autoOrderEntrySlippageTolerancePercentage"
@@ -22,7 +22,7 @@ func TestWritingAStrategyBotOffersAnOptionalEntrySlippageTolerance(t *testing.T)
 
 			require.True(t, isDeclared)
 			assert.False(t, box.IsRequired)
-			assert.Equal(t, string(vo.ToolParameterKindString), box.Kind)
+			assert.Equal(t, string(apitool.ToolParameterKindString), box.Kind)
 		})
 	}
 }

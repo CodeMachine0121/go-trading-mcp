@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 var symbolScreeningAbilityNames = []string{
@@ -42,26 +42,26 @@ func TestEveryScreeningAbilityAsksTheRightPlace(t *testing.T) {
 	testCases := []struct {
 		abilityName  string
 		arguments    map[string]string
-		expectedVerb vo.RequestVerb
+		expectedVerb apitool.RequestVerb
 		expectedPath string
 	}{
-		{"trading_list_symbol_screening_profiles", nil, vo.RequestVerbRead, "/symbol-screening-profiles"},
-		{"trading_get_symbol_screening_profile", map[string]string{"id": `"4"`}, vo.RequestVerbRead,
+		{"trading_list_symbol_screening_profiles", nil, apitool.RequestVerbRead, "/symbol-screening-profiles"},
+		{"trading_get_symbol_screening_profile", map[string]string{"id": `"4"`}, apitool.RequestVerbRead,
 			"/symbol-screening-profiles/4"},
 		{"trading_create_symbol_screening_profile",
 			map[string]string{"name": `"趨勢 V3"`, "strategyScriptId": `108`, "aggregationInterval": `"4h"`},
-			vo.RequestVerbSubmit, "/symbol-screening-profiles"},
+			apitool.RequestVerbSubmit, "/symbol-screening-profiles"},
 		{"trading_update_symbol_screening_profile",
 			map[string]string{"id": `"4"`, "name": `"趨勢 V3"`, "strategyScriptId": `108`, "aggregationInterval": `"4h"`},
-			vo.RequestVerbReplace, "/symbol-screening-profiles/4"},
-		{"trading_delete_symbol_screening_profile", map[string]string{"id": `"4"`}, vo.RequestVerbRemove,
+			apitool.RequestVerbReplace, "/symbol-screening-profiles/4"},
+		{"trading_delete_symbol_screening_profile", map[string]string{"id": `"4"`}, apitool.RequestVerbRemove,
 			"/symbol-screening-profiles/4"},
 		{"trading_submit_symbol_screening_run", map[string]string{"profileId": `4`, "symbols": `"XRPUSDT"`},
-			vo.RequestVerbSubmit, "/symbol-screening-runs"},
-		{"trading_list_symbol_screening_runs", nil, vo.RequestVerbRead, "/symbol-screening-runs"},
-		{"trading_get_symbol_screening_run", map[string]string{"id": `"9"`}, vo.RequestVerbRead,
+			apitool.RequestVerbSubmit, "/symbol-screening-runs"},
+		{"trading_list_symbol_screening_runs", nil, apitool.RequestVerbRead, "/symbol-screening-runs"},
+		{"trading_get_symbol_screening_run", map[string]string{"id": `"9"`}, apitool.RequestVerbRead,
 			"/symbol-screening-runs/9"},
-		{"trading_cancel_symbol_screening_run", map[string]string{"id": `"9"`}, vo.RequestVerbSubmit,
+		{"trading_cancel_symbol_screening_run", map[string]string{"id": `"9"`}, apitool.RequestVerbSubmit,
 			"/symbol-screening-runs/9/cancel"},
 	}
 
@@ -221,16 +221,16 @@ func TestAskingWhoIAmSaysWhetherIAmAnAdministrator(t *testing.T) {
 func TestEveryScreeningAbilityHandsBackWhatTheTradingServiceSaidWordForWord(t *testing.T) {
 	testCases := []struct {
 		name     string
-		response vo.TradingServiceResponseVo
+		response apitool.TradingServiceResponseVo
 	}{
-		{name: "not an administrator", response: vo.TradingServiceResponseVo{
-			Outcome: vo.TradingServiceRefused, Content: `{"message":"這是管理員功能"}`}},
-		{name: "a symbol it cannot read", response: vo.TradingServiceResponseVo{
-			Outcome: vo.TradingServiceRefused, Content: `{"message":"篩選的要求不正確: BTC-USDT 只能有英文字母與數字"}`}},
-		{name: "an interval it cannot screen", response: vo.TradingServiceResponseVo{
-			Outcome: vo.TradingServiceRefused, Content: `{"message":"篩選的要求不正確: 看盤間隔只能是每 4 小時或每天"}`}},
-		{name: "a queued run", response: vo.TradingServiceResponseVo{
-			Outcome: vo.TradingServiceSucceeded, Content: `{"id":9,"status":"queued","candidateCount":2}`}},
+		{name: "not an administrator", response: apitool.TradingServiceResponseVo{
+			Outcome: apitool.TradingServiceRefused, Content: `{"message":"這是管理員功能"}`}},
+		{name: "a symbol it cannot read", response: apitool.TradingServiceResponseVo{
+			Outcome: apitool.TradingServiceRefused, Content: `{"message":"篩選的要求不正確: BTC-USDT 只能有英文字母與數字"}`}},
+		{name: "an interval it cannot screen", response: apitool.TradingServiceResponseVo{
+			Outcome: apitool.TradingServiceRefused, Content: `{"message":"篩選的要求不正確: 看盤間隔只能是每 4 小時或每天"}`}},
+		{name: "a queued run", response: apitool.TradingServiceResponseVo{
+			Outcome: apitool.TradingServiceSucceeded, Content: `{"id":9,"status":"queued","candidateCount":2}`}},
 	}
 
 	for _, abilityName := range symbolScreeningAbilityNames {

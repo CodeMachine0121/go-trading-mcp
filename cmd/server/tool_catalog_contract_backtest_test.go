@@ -7,8 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 // A contract script replay goes to the contract replay with the contract conditions
@@ -27,7 +26,7 @@ func TestTheContractScriptReplayForwardsTheContractConditions(t *testing.T) {
 	})
 
 	require.NoError(t, buildError)
-	assert.Equal(t, vo.RequestVerbSubmit, request.Verb)
+	assert.Equal(t, apitool.RequestVerbSubmit, request.Verb)
 	assert.Equal(t, "/contract-backtests", request.Path)
 	body := string(request.Body)
 	for _, sent := range []string{
@@ -69,7 +68,7 @@ func TestTheContractReplaysHoldBackAMissingSymbol(t *testing.T) {
 				"initialCapital": json.RawMessage(`"10000"`),
 			})
 
-			require.ErrorIs(t, buildError, domains.ErrRequiredArgumentMissing)
+			require.ErrorIs(t, buildError, apitool.ErrRequiredArgumentMissing)
 			assert.ErrorContains(t, buildError, "symbol")
 		})
 	}

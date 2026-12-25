@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 const aWalkForwardValidation = `{"tuningStretchDays":180,"validationStretchDays":30,"selectionMetric":"maximumDrawdown"}`
@@ -18,7 +18,7 @@ func TestEveryReplayCanSendAWalkForwardValidation(t *testing.T) {
 			box, isDeclared := boxNamed(toolNamed(t, abilityName), "walkForwardValidation")
 			require.True(t, isDeclared)
 			assert.False(t, box.IsRequired)
-			assert.Equal(t, string(vo.ToolParameterKindObject), box.Kind)
+			assert.Equal(t, string(apitool.ToolParameterKindObject), box.Kind)
 			assert.Contains(t, box.Description, "trading_get_backtest_run")
 
 			walking, walkingError := requestOf(t, abilityName, replayArgumentsWith(map[string]json.RawMessage{
@@ -57,8 +57,8 @@ func TestARefusedWalkForwardValidationReachesTheAssistantInTheTradingServicesOwn
 	refusal := `{"message":"walk-forward validation invalid: 滾動驗證最多 24 個窗格，這次是 25 個"}`
 
 	for _, abilityName := range replayAbilityNames {
-		relayed := answerOf(t, abilityName, vo.TradingServiceResponseVo{
-			Outcome: vo.TradingServiceRefused, Content: refusal,
+		relayed := answerOf(t, abilityName, apitool.TradingServiceResponseVo{
+			Outcome: apitool.TradingServiceRefused, Content: refusal,
 		})
 
 		assert.Equal(t, refusal, relayed.Content, abilityName)
@@ -71,8 +71,8 @@ func TestAnAcceptedWalkForwardValidationRunReachesTheAssistantAsTheTradingServic
 		`"walkForwardEfficiency":null,"combinedValidationReturnRate":null}}`
 
 	for _, abilityName := range replayAbilityNames {
-		relayed := answerOf(t, abilityName, vo.TradingServiceResponseVo{
-			Outcome: vo.TradingServiceSucceeded, Content: accepted,
+		relayed := answerOf(t, abilityName, apitool.TradingServiceResponseVo{
+			Outcome: apitool.TradingServiceSucceeded, Content: accepted,
 		})
 
 		assert.Equal(t, accepted, relayed.Content, abilityName)

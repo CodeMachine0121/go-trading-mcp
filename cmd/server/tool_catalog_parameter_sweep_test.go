@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 const aTwoAxisSweep = `{"axes":[{"field":"strategyScriptParameter","strategyScriptParameterName":"均線週期","from":"10","to":"30","step":"10"},` +
@@ -19,7 +19,7 @@ func TestEveryReplayCanSendAParameterSweep(t *testing.T) {
 			box, isDeclared := boxNamed(toolNamed(t, abilityName), "parameterSweep")
 			require.True(t, isDeclared)
 			assert.False(t, box.IsRequired)
-			assert.Equal(t, string(vo.ToolParameterKindObject), box.Kind)
+			assert.Equal(t, string(apitool.ToolParameterKindObject), box.Kind)
 			assert.Contains(t, box.Description, "trading_get_backtest_run")
 
 			swept, sweptError := requestOf(t, abilityName, replayArgumentsWith(map[string]json.RawMessage{"parameterSweep": json.RawMessage(aTwoAxisSweep)}))
@@ -68,8 +68,8 @@ func TestARefusedSweepReachesTheAssistantInTheTradingServicesOwnWords(t *testing
 	refusal := `{"message":"parameter sweep invalid: 一次參數掃描最多 100 格，這次是 110 格"}`
 
 	for _, abilityName := range replayAbilityNames {
-		relayed := answerOf(t, abilityName, vo.TradingServiceResponseVo{
-			Outcome: vo.TradingServiceRefused, Content: refusal,
+		relayed := answerOf(t, abilityName, apitool.TradingServiceResponseVo{
+			Outcome: apitool.TradingServiceRefused, Content: refusal,
 		})
 
 		assert.Equal(t, refusal, relayed.Content, abilityName)
@@ -81,8 +81,8 @@ func TestAnAcceptedSweepRunReachesTheAssistantAsTheTradingServiceAnswered(t *tes
 		`{"label":"回測止損距離","values":["1","2"]}],"cellCount":6}}`
 
 	for _, abilityName := range replayAbilityNames {
-		relayed := answerOf(t, abilityName, vo.TradingServiceResponseVo{
-			Outcome: vo.TradingServiceSucceeded, Content: accepted,
+		relayed := answerOf(t, abilityName, apitool.TradingServiceResponseVo{
+			Outcome: apitool.TradingServiceSucceeded, Content: accepted,
 		})
 
 		assert.Equal(t, accepted, relayed.Content, abilityName)

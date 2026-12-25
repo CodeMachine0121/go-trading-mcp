@@ -8,8 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 var chartDrawingAbilityNames = []string{
@@ -25,31 +24,31 @@ func TestEveryChartDrawingAbilityAsksTheRightBoard(t *testing.T) {
 	testCases := []struct {
 		abilityName   string
 		arguments     map[string]string
-		expectedVerb  vo.RequestVerb
+		expectedVerb  apitool.RequestVerb
 		expectedPath  string
 		expectedQuery map[string]string
 	}{
 		{"trading_get_chart_drawings", map[string]string{"market": `"contract"`, "symbol": `"btcusdt"`},
-			vo.RequestVerbRead, "/users/me/chart-drawings/contract/btcusdt", map[string]string{}},
+			apitool.RequestVerbRead, "/users/me/chart-drawings/contract/btcusdt", map[string]string{}},
 		{"trading_get_chart_drawings", map[string]string{"market": `"spot"`, "symbol": `"ETHUSDT"`},
-			vo.RequestVerbRead, "/users/me/chart-drawings/spot/ETHUSDT", map[string]string{}},
+			apitool.RequestVerbRead, "/users/me/chart-drawings/spot/ETHUSDT", map[string]string{}},
 		{"trading_get_chart_drawings", map[string]string{"market": `"期貨"`, "symbol": `"BTCUSDT"`},
-			vo.RequestVerbRead, "/users/me/chart-drawings/%E6%9C%9F%E8%B2%A8/BTCUSDT", map[string]string{}},
+			apitool.RequestVerbRead, "/users/me/chart-drawings/%E6%9C%9F%E8%B2%A8/BTCUSDT", map[string]string{}},
 		{"trading_add_chart_drawings",
 			map[string]string{"market": `"contract"`, "symbol": `"BTCUSDT"`, "interval": `"1h"`,
 				"drawings": "[" + horizontalLineSnappedToLow + "]"},
-			vo.RequestVerbSubmit, "/users/me/chart-drawings/contract/BTCUSDT/assistant-drawings", map[string]string{}},
+			apitool.RequestVerbSubmit, "/users/me/chart-drawings/contract/BTCUSDT/assistant-drawings", map[string]string{}},
 		{"trading_remove_chart_drawings",
 			map[string]string{"market": `"contract"`, "symbol": `"BTCUSDT"`, "ids": `"12"`},
-			vo.RequestVerbRemove, "/users/me/chart-drawings/contract/BTCUSDT/assistant-drawings",
+			apitool.RequestVerbRemove, "/users/me/chart-drawings/contract/BTCUSDT/assistant-drawings",
 			map[string]string{"ids": "12"}},
 		{"trading_remove_chart_drawings",
 			map[string]string{"market": `"spot"`, "symbol": `"BTCUSDT"`, "ids": `"12,15"`},
-			vo.RequestVerbRemove, "/users/me/chart-drawings/spot/BTCUSDT/assistant-drawings",
+			apitool.RequestVerbRemove, "/users/me/chart-drawings/spot/BTCUSDT/assistant-drawings",
 			map[string]string{"ids": "12,15"}},
 		{"trading_remove_chart_drawings",
 			map[string]string{"market": `"spot"`, "symbol": `"BTCUSDT"`},
-			vo.RequestVerbRemove, "/users/me/chart-drawings/spot/BTCUSDT/assistant-drawings", map[string]string{}},
+			apitool.RequestVerbRemove, "/users/me/chart-drawings/spot/BTCUSDT/assistant-drawings", map[string]string{}},
 	}
 
 	for _, testCase := range testCases {
@@ -138,7 +137,7 @@ func TestEveryChartDrawingAbilityNeedsItsBoxesFilledIn(t *testing.T) {
 		t.Run(testCase.abilityName+" without "+testCase.missingName, func(t *testing.T) {
 			_, buildError := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
 
-			require.ErrorIs(t, buildError, domains.ErrRequiredArgumentMissing)
+			require.ErrorIs(t, buildError, apitool.ErrRequiredArgumentMissing)
 			assert.Contains(t, buildError.Error(), testCase.missingName)
 		})
 	}
@@ -149,7 +148,7 @@ func TestRemovingNamesWhichDrawingsAsOptionalText(t *testing.T) {
 
 	require.True(t, isDeclared)
 	assert.False(t, box.IsRequired)
-	assert.Equal(t, string(vo.ToolParameterKindString), box.Kind)
+	assert.Equal(t, string(apitool.ToolParameterKindString), box.Kind)
 	assert.Contains(t, box.Description, "逗號分隔")
 }
 
@@ -166,8 +165,8 @@ func TestNoAbilityCanRewriteAWholeChartDrawingBoard(t *testing.T) {
 			continue
 		}
 
-		isReadingTheBoard := request.Verb == vo.RequestVerbRead && !strings.HasSuffix(request.Path, "/assistant-drawings")
-		isTouchingAssistantDrawings := (request.Verb == vo.RequestVerbSubmit || request.Verb == vo.RequestVerbRemove) &&
+		isReadingTheBoard := request.Verb == apitool.RequestVerbRead && !strings.HasSuffix(request.Path, "/assistant-drawings")
+		isTouchingAssistantDrawings := (request.Verb == apitool.RequestVerbSubmit || request.Verb == apitool.RequestVerbRemove) &&
 			strings.HasSuffix(request.Path, "/assistant-drawings")
 		assert.True(t, isReadingTheBoard || isTouchingAssistantDrawings,
 			"外掛只能讀繪圖板、新增與移除助手繪圖：%s", apiTool.Name)
@@ -231,7 +230,7 @@ func TestAddingDrawingsSpellsOutEveryAllowedValue(t *testing.T) {
 	} {
 		assert.Contains(t, drawingsBox.Description, allowed)
 	}
-	assert.Equal(t, string(vo.ToolParameterKindArray), drawingsBox.Kind)
+	assert.Equal(t, string(apitool.ToolParameterKindArray), drawingsBox.Kind)
 }
 
 func TestEveryChartDrawingAbilityNamesTheBoardByMarketAndSymbol(t *testing.T) {

@@ -1,4 +1,4 @@
-package controller_test
+package apitool_test
 
 import (
 	"bytes"
@@ -15,11 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/controller"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/service"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
 )
 
@@ -37,32 +33,32 @@ func connectedAssistant(
 
 	tradingServiceProxy := tradingservice.NewTradingServiceProxy(
 		tradingServiceStandIn.URL, 5*time.Second)
-	apiToolService := service.NewApiToolService([]domains.ApiToolDomain{
-		domains.NewApiToolDomain(
-			"trading_health", "確認交易服務活著", vo.RequestVerbRead, "/health"),
-		domains.NewApiToolDomain(
+	apiToolService := apitool.NewApiToolService([]apitool.ApiToolDomain{
+		apitool.NewApiToolDomain(
+			"trading_health", "確認交易服務活著", apitool.RequestVerbRead, "/health"),
+		apitool.NewApiToolDomain(
 			"trading_list_strategy_scripts", "列出你的策略腳本",
-			vo.RequestVerbRead, "/strategy-scripts"),
-		domains.NewApiToolDomain(
+			apitool.RequestVerbRead, "/strategy-scripts"),
+		apitool.NewApiToolDomain(
 			"trading_peek_live_k_candle",
 			"看一眼即時更新。unavailable 表示分不到名額，**不會自己好**，要改觀察清單",
-			vo.RequestVerbRead, "/k-candles/live",
-			vo.NewToolParameterVo(
-				"symbol", vo.ToolParameterKindString, "交易標的", true, vo.ToolParameterInQuery),
+			apitool.RequestVerbRead, "/k-candles/live",
+			apitool.NewToolParameterVo(
+				"symbol", apitool.ToolParameterKindString, "交易標的", true, apitool.ToolParameterInQuery),
 		).Watching(time.Second),
-		domains.NewApiToolDomain(
-			"trading_get_k_candle", "讀一根 K 線", vo.RequestVerbRead,
+		apitool.NewApiToolDomain(
+			"trading_get_k_candle", "讀一根 K 線", apitool.RequestVerbRead,
 			"/k-candles/{symbol}/{openTime}",
-			vo.NewToolParameterVo(
-				"symbol", vo.ToolParameterKindString, "交易標的", true, vo.ToolParameterInPath),
-			vo.NewToolParameterVo(
-				"openTime", vo.ToolParameterKindString, "起始時間", true, vo.ToolParameterInPath),
+			apitool.NewToolParameterVo(
+				"symbol", apitool.ToolParameterKindString, "交易標的", true, apitool.ToolParameterInPath),
+			apitool.NewToolParameterVo(
+				"openTime", apitool.ToolParameterKindString, "起始時間", true, apitool.ToolParameterInPath),
 		),
 	}, tradingServiceProxy)
 
 	server := mcp.NewServer(&mcp.Implementation{Name: "go-trading-mcp", Version: "test"}, nil)
-	controller.NewApiToolController(
-		application.NewApiToolApplication(apiToolService)).RegisterOn(server)
+	apitool.NewApiToolController(
+		apitool.NewApiToolApplication(apiToolService)).RegisterOn(server)
 
 	connectorStandIn := httptest.NewServer(mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return server }, nil))

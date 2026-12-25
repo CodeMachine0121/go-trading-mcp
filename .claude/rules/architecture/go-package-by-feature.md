@@ -9,7 +9,7 @@
 
 ## 遷移狀態
 
-> **本檔描述的是目標結構，程式碼正在搬。** `internal/{application,controller,domain}` 與 `cmd/server/tool_catalog*.go`
+> **本檔描述的是目標結構，程式碼正在搬。** `internal/domain/` 與 `cmd/server/tool_catalog*.go`
 > 是搬移前的分層結構：在裡面修改時維持現有的放法與後綴，不要在舊資料夾裡先建立新結構。命名、寫法、測試斷言與
 > 重構規則**現在就適用**於所有新寫的程式碼。每搬完一個 feature，就從這段刪掉它。
 
@@ -18,9 +18,9 @@
 | 規則 | 未搬的資料夾 | 已搬的資料夾 |
 | :--- | :--- | :--- |
 | 能力的宣告 | `cmd/server/tool_catalog*.go` 的 `xxxApiTools` | feature 自己的 `delivery.go` |
-| 角色後綴 | `Service`、`Application`、`Controller` | `UseCase`、`Handler` |
-| 介面 | `internal/domain/interface/`，一介面一檔 | 消費它的 feature 的 `repository.go` |
-| mock | gomock，`internal/domain/interface/mocks/` | gomock，同資料夾的 `repository_mock.go`（Phase 7 改 testify/mock） |
+| 角色後綴 | 只剩 `Domain` | `UseCase`、`Handler` |
+| 介面 | 沒有了，都搬走了 | 消費它的 feature 的 `repository.go` |
+| mock | 沒有了，都搬走了 | gomock，同資料夾的 `repository_mock.go`（Phase 7 改 testify/mock） |
 | 測試 | 該層的 `tests/`，外部 `<pkg>_test` package；能力宣告的測試在 `cmd/server/` | 同資料夾、同一個 package |
 | 其他共用規則（命名、寫法、註解、五件事、`private` 門檻） | 新寫與改到的程式碼照做；沒碰到的舊程式碼不順手改 | 全部照做 |
 
@@ -28,10 +28,7 @@
 
 | 東西 | 位置 |
 | :--- | :--- |
-| Domain Model / DTO / VO | `internal/domain/models/` 的 `domains/` / `dto/` / `vo/` |
-| Domain Service（application 的唯一入口） | `internal/domain/service/` |
-| 用例編排，只拿得到 DTO | `internal/application/` |
-| MCP 的入口 | `internal/controller/` |
+| 精簡回答的 Domain Model | `internal/domain/models/domains/` |
 | 授權確認結果的短暫記憶 | `internal/infrastructure/memory/` |
 | 呼叫交易服務 | `internal/infrastructure/tradingservice/` |
 

@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 // everyContractAbility is the contract line of the catalogue, by name.
@@ -117,41 +117,41 @@ func TestContractAbilitiesOnlyEverReachTheContractLine(t *testing.T) {
 func TestEveryContractAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 	testCases := []struct {
 		abilityName  string
-		expectedVerb vo.RequestVerb
+		expectedVerb apitool.RequestVerb
 		expectedPath string
 	}{
-		{"trading_create_contract_k_candle", vo.RequestVerbSubmit, "/contract-k-candles"},
-		{"trading_list_contract_k_candles", vo.RequestVerbRead, "/contract-k-candles"},
-		{"trading_get_contract_k_candle_series", vo.RequestVerbRead, "/contract-k-candles/series"},
-		{"trading_get_contract_k_candle", vo.RequestVerbRead, "/contract-k-candles/BTCUSDT/2026-09-23T08:00:00Z"},
-		{"trading_update_contract_k_candle", vo.RequestVerbReplace, "/contract-k-candles/BTCUSDT/2026-09-23T08:00:00Z"},
-		{"trading_delete_contract_k_candle", vo.RequestVerbRemove, "/contract-k-candles/BTCUSDT/2026-09-23T08:00:00Z"},
-		{"trading_backfill_contract_k_candles", vo.RequestVerbSubmit, "/contract-k-candles/backfill"},
-		{"trading_sync_contract_k_candle_history", vo.RequestVerbSubmit, "/contract-k-candles/history"},
-		{"trading_get_contract_k_candle_history_sync", vo.RequestVerbRead, "/contract-k-candles/history/7"},
-		{"trading_peek_live_contract_k_candle", vo.RequestVerbRead, "/contract-k-candles/live"},
-		{"trading_list_contract_trading_symbols", vo.RequestVerbRead, "/contract-trading-symbols"},
-		{"trading_add_to_contract_watchlist", vo.RequestVerbSubmit, "/contract-watchlist"},
-		{"trading_remove_from_contract_watchlist", vo.RequestVerbRemove, "/contract-watchlist/BTCUSDT"},
-		{"trading_list_contract_funding_rate_settlements", vo.RequestVerbRead, "/contract-funding-rate-settlements"},
-		{"trading_list_contract_position_statistics", vo.RequestVerbRead, "/contract-position-statistics"},
-		{"trading_get_contract_maintenance_margin_tiers", vo.RequestVerbRead, "/contract-maintenance-margin-tiers"},
-		{"trading_calculate_contract_indicator", vo.RequestVerbSubmit, "/contract-indicator-calculations"},
-		{"trading_backtest_contract_strategy_script", vo.RequestVerbSubmit, "/contract-backtests"},
-		{"trading_backtest_contract_trading_strategy", vo.RequestVerbSubmit, "/trading-strategies/7/contract-backtests"},
-		{"trading_record_contract_trade", vo.RequestVerbSubmit, "/contract-trade-records"},
-		{"trading_add_contract_trade_fill", vo.RequestVerbSubmit, "/contract-trade-records/7/fills"},
-		{"trading_update_contract_trade_fill", vo.RequestVerbReplace, "/contract-trade-records/7/fills/1"},
-		{"trading_remove_contract_trade_fill", vo.RequestVerbRemove, "/contract-trade-records/7/fills/1"},
-		{"trading_update_contract_trade_plan", vo.RequestVerbReplace, "/contract-trade-records/7/plan"},
-		{"trading_add_contract_trade_note", vo.RequestVerbSubmit, "/contract-trade-records/7/notes"},
-		{"trading_write_contract_trade_review", vo.RequestVerbReplace, "/contract-trade-records/7/review"},
-		{"trading_set_contract_trade_setup_tags", vo.RequestVerbReplace, "/contract-trade-records/7/setup-tags"},
-		{"trading_list_contract_trades", vo.RequestVerbRead, "/contract-trade-records"},
-		{"trading_get_contract_trade", vo.RequestVerbRead, "/contract-trade-records/7"},
-		{"trading_delete_contract_trade", vo.RequestVerbRemove, "/contract-trade-records/7"},
-		{"trading_get_contract_trade_statistics", vo.RequestVerbRead, "/contract-trade-records/statistics"},
-		{"trading_compare_contract_trades_with_backtest", vo.RequestVerbRead, "/trading-strategies/7/contract-trade-comparison"},
+		{"trading_create_contract_k_candle", apitool.RequestVerbSubmit, "/contract-k-candles"},
+		{"trading_list_contract_k_candles", apitool.RequestVerbRead, "/contract-k-candles"},
+		{"trading_get_contract_k_candle_series", apitool.RequestVerbRead, "/contract-k-candles/series"},
+		{"trading_get_contract_k_candle", apitool.RequestVerbRead, "/contract-k-candles/BTCUSDT/2026-09-23T08:00:00Z"},
+		{"trading_update_contract_k_candle", apitool.RequestVerbReplace, "/contract-k-candles/BTCUSDT/2026-09-23T08:00:00Z"},
+		{"trading_delete_contract_k_candle", apitool.RequestVerbRemove, "/contract-k-candles/BTCUSDT/2026-09-23T08:00:00Z"},
+		{"trading_backfill_contract_k_candles", apitool.RequestVerbSubmit, "/contract-k-candles/backfill"},
+		{"trading_sync_contract_k_candle_history", apitool.RequestVerbSubmit, "/contract-k-candles/history"},
+		{"trading_get_contract_k_candle_history_sync", apitool.RequestVerbRead, "/contract-k-candles/history/7"},
+		{"trading_peek_live_contract_k_candle", apitool.RequestVerbRead, "/contract-k-candles/live"},
+		{"trading_list_contract_trading_symbols", apitool.RequestVerbRead, "/contract-trading-symbols"},
+		{"trading_add_to_contract_watchlist", apitool.RequestVerbSubmit, "/contract-watchlist"},
+		{"trading_remove_from_contract_watchlist", apitool.RequestVerbRemove, "/contract-watchlist/BTCUSDT"},
+		{"trading_list_contract_funding_rate_settlements", apitool.RequestVerbRead, "/contract-funding-rate-settlements"},
+		{"trading_list_contract_position_statistics", apitool.RequestVerbRead, "/contract-position-statistics"},
+		{"trading_get_contract_maintenance_margin_tiers", apitool.RequestVerbRead, "/contract-maintenance-margin-tiers"},
+		{"trading_calculate_contract_indicator", apitool.RequestVerbSubmit, "/contract-indicator-calculations"},
+		{"trading_backtest_contract_strategy_script", apitool.RequestVerbSubmit, "/contract-backtests"},
+		{"trading_backtest_contract_trading_strategy", apitool.RequestVerbSubmit, "/trading-strategies/7/contract-backtests"},
+		{"trading_record_contract_trade", apitool.RequestVerbSubmit, "/contract-trade-records"},
+		{"trading_add_contract_trade_fill", apitool.RequestVerbSubmit, "/contract-trade-records/7/fills"},
+		{"trading_update_contract_trade_fill", apitool.RequestVerbReplace, "/contract-trade-records/7/fills/1"},
+		{"trading_remove_contract_trade_fill", apitool.RequestVerbRemove, "/contract-trade-records/7/fills/1"},
+		{"trading_update_contract_trade_plan", apitool.RequestVerbReplace, "/contract-trade-records/7/plan"},
+		{"trading_add_contract_trade_note", apitool.RequestVerbSubmit, "/contract-trade-records/7/notes"},
+		{"trading_write_contract_trade_review", apitool.RequestVerbReplace, "/contract-trade-records/7/review"},
+		{"trading_set_contract_trade_setup_tags", apitool.RequestVerbReplace, "/contract-trade-records/7/setup-tags"},
+		{"trading_list_contract_trades", apitool.RequestVerbRead, "/contract-trade-records"},
+		{"trading_get_contract_trade", apitool.RequestVerbRead, "/contract-trade-records/7"},
+		{"trading_delete_contract_trade", apitool.RequestVerbRemove, "/contract-trade-records/7"},
+		{"trading_get_contract_trade_statistics", apitool.RequestVerbRead, "/contract-trade-records/statistics"},
+		{"trading_compare_contract_trades_with_backtest", apitool.RequestVerbRead, "/trading-strategies/7/contract-trade-comparison"},
 	}
 	require.Len(t, testCases, len(everyContractAbility))
 

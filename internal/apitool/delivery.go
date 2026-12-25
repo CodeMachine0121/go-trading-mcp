@@ -1,13 +1,10 @@
-package controller
+package apitool
 
 import (
 	"context"
 	"encoding/json"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
 )
 
 // ApiToolController puts every ability in front of the assistant and turns one call
@@ -18,10 +15,10 @@ import (
 // the assistant sees is computed from the same declaration that will later build the
 // request. Split apart, a box could be described one way and placed another.
 type ApiToolController struct {
-	apiToolApplication *application.ApiToolApplication
+	apiToolApplication *ApiToolApplication
 }
 
-func NewApiToolController(apiToolApplication *application.ApiToolApplication) *ApiToolController {
+func NewApiToolController(apiToolApplication *ApiToolApplication) *ApiToolController {
 	return &ApiToolController{apiToolApplication: apiToolApplication}
 }
 
@@ -44,15 +41,15 @@ func (apiToolController *ApiToolController) handle(
 	arguments := map[string]json.RawMessage{}
 	if len(request.Params.Arguments) > 0 {
 		if decodeError := json.Unmarshal(request.Params.Arguments, &arguments); decodeError != nil {
-			return replyTo(request.Params.Name, dto.ToolResultDto{
-				Outcome: dto.ToolOutcomeInvalidArguments,
+			return replyTo(request.Params.Name, ToolResultDto{
+				Outcome: ToolOutcomeInvalidArguments,
 				Content: "送來的欄位不是一組可以讀的資料：" + decodeError.Error(),
 			}), nil
 		}
 	}
 
 	return replyTo(request.Params.Name,
-		apiToolController.apiToolApplication.CallApiTool(ctx, dto.ToolCallDto{
+		apiToolController.apiToolApplication.CallApiTool(ctx, ToolCallDto{
 			ToolName:    request.Params.Name,
 			Arguments:   arguments,
 			AccessToken: callerOn(request).AccessToken(),
@@ -66,7 +63,7 @@ func (apiToolController *ApiToolController) handle(
 // declaration that will later place the values, so what the assistant is shown and
 // what is accepted cannot drift apart.
 func (apiToolController *ApiToolController) toMcpTool(
-	definitionDto dto.ToolDefinitionDto,
+	definitionDto ToolDefinitionDto,
 ) *mcp.Tool {
 	properties := map[string]any{}
 	required := make([]string, 0, len(definitionDto.Parameters))

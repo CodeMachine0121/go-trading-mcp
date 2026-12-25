@@ -1,9 +1,9 @@
-package domains
+package apitool
 
 import "github.com/CodeMachine0121/go-trading-mcp/internal/utilities/rawjson"
 
-// readingHintFieldName is where every reply says how it is to be read.
-const readingHintFieldName = "readingHint"
+// ReadingHintFieldName is where every reply says how it is to be read.
+const ReadingHintFieldName = "readingHint"
 
 // ReadingHintDomain is one reply together with how it is to be read, so that the guide
 // arrives with the figures instead of being paid for in every conversation.
@@ -43,5 +43,5 @@ func (readingHintDomain ReadingHintDomain) ExplainsFinishedReplyWith(fieldName s
 // ToExplainedContent is the reply with its guide as the last key.
 func (readingHintDomain ReadingHintDomain) ToExplainedContent() string {
 	return string(rawjson.AppendField(
-		[]byte(readingHintDomain.content), readingHintFieldName, rawjson.Text(readingHintDomain.hint)))
+		[]byte(readingHintDomain.content), ReadingHintFieldName, rawjson.Text(readingHintDomain.hint)))
 }

@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 func TestEveryReplayTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
@@ -62,7 +62,7 @@ func TestEveryReplayStillSendsWhatItSentBefore(t *testing.T) {
 
 			request, buildError := requestOf(t, abilityName, replayArgumentsWith(nil))
 			require.NoError(t, buildError)
-			assert.Equal(t, vo.RequestVerbSubmit, request.Verb)
+			assert.Equal(t, apitool.RequestVerbSubmit, request.Verb)
 			assert.Equal(t, expectedPaths[abilityName], request.Path)
 		})
 	}
@@ -83,7 +83,7 @@ func TestLookingAtABacktestRunCanWaitAWhile(t *testing.T) {
 	})
 
 	require.NoError(t, buildError)
-	assert.Equal(t, vo.RequestVerbRead, request.Verb)
+	assert.Equal(t, apitool.RequestVerbRead, request.Verb)
 	assert.Equal(t, "/backtest-runs/40", request.Path)
 	assert.Equal(t, map[string]string{"waitSeconds": "30"}, request.Query)
 	assert.Empty(t, request.Body)
@@ -122,7 +122,7 @@ func TestListingBacktestRunsFiltersOnlyWhatWasAsked(t *testing.T) {
 	})
 
 	require.NoError(t, buildError)
-	assert.Equal(t, vo.RequestVerbRead, request.Verb)
+	assert.Equal(t, apitool.RequestVerbRead, request.Verb)
 	assert.Equal(t, "/backtest-runs", request.Path)
 	assert.Equal(t, map[string]string{"status": "failed", "limit": "20"}, request.Query)
 
@@ -143,7 +143,7 @@ func TestCancellingABacktestRunNamesTheRun(t *testing.T) {
 	request, buildError := requestOf(t, "trading_cancel_backtest_run", map[string]json.RawMessage{"id": json.RawMessage(`42`)})
 
 	require.NoError(t, buildError)
-	assert.Equal(t, vo.RequestVerbSubmit, request.Verb)
+	assert.Equal(t, apitool.RequestVerbSubmit, request.Verb)
 	assert.Equal(t, "/backtest-runs/42/cancel", request.Path)
 
 	for _, taught := range []string{"排隊中", "進行中", "已經結束"} {

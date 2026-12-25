@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 var everyTradeJournalAbility = []string{
@@ -38,7 +38,7 @@ func buildTradeJournalRequest(
 	t *testing.T,
 	abilityName string,
 	boxes map[string]json.RawMessage,
-) vo.TradingServiceRequestVo {
+) apitool.TradingServiceRequestVo {
 	t.Helper()
 
 	request, buildError := requestOf(t, abilityName, boxes)
@@ -50,15 +50,15 @@ func buildTradeJournalRequest(
 func TestTheTagAndFeeRateAbilitiesAskTheRightWayAtTheRightAddress(t *testing.T) {
 	testCases := []struct {
 		abilityName  string
-		expectedVerb vo.RequestVerb
+		expectedVerb apitool.RequestVerb
 		expectedPath string
 	}{
-		{"trading_get_trade_journal_settings", vo.RequestVerbRead, "/users/me/trade-journal-settings"},
-		{"trading_save_trade_journal_settings", vo.RequestVerbReplace, "/users/me/trade-journal-settings"},
-		{"trading_list_trade_tags", vo.RequestVerbRead, "/users/me/trade-tags"},
-		{"trading_create_trade_tag", vo.RequestVerbSubmit, "/users/me/trade-tags"},
-		{"trading_rename_trade_tag", vo.RequestVerbReplace, "/users/me/trade-tags/7"},
-		{"trading_delete_trade_tag", vo.RequestVerbRemove, "/users/me/trade-tags/7"},
+		{"trading_get_trade_journal_settings", apitool.RequestVerbRead, "/users/me/trade-journal-settings"},
+		{"trading_save_trade_journal_settings", apitool.RequestVerbReplace, "/users/me/trade-journal-settings"},
+		{"trading_list_trade_tags", apitool.RequestVerbRead, "/users/me/trade-tags"},
+		{"trading_create_trade_tag", apitool.RequestVerbSubmit, "/users/me/trade-tags"},
+		{"trading_rename_trade_tag", apitool.RequestVerbReplace, "/users/me/trade-tags/7"},
+		{"trading_delete_trade_tag", apitool.RequestVerbRemove, "/users/me/trade-tags/7"},
 	}
 
 	for _, testCase := range testCases {

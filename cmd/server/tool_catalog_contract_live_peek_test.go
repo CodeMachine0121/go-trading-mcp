@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 // Peeking at a contract asks the contract line's live address for that contract, needs
@@ -18,7 +18,7 @@ func TestPeekingAtAContractAsksItsOwnLiveLineForTheFirstUpdate(t *testing.T) {
 	request, buildError := requestOf(t, "trading_peek_live_contract_k_candle", map[string]json.RawMessage{"symbol": json.RawMessage(`"BTCUSDT"`)})
 
 	require.NoError(t, buildError)
-	assert.Equal(t, vo.RequestVerbRead, request.Verb)
+	assert.Equal(t, apitool.RequestVerbRead, request.Verb)
 	assert.Equal(t, "/contract-k-candles/live", request.Path)
 	assert.Equal(t, "BTCUSDT", request.Query["symbol"])
 	assert.Equal(t, 10*time.Second, request.LiveUpdateWaitLimit)

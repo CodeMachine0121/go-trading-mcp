@@ -42,7 +42,7 @@
 | UseCase / Service 要收一組參數 | [naming.md](.claude/rules/naming.md)（封裝成 DTO） |
 | 想開 `XxxHelper`、`XxxUtils`、`XxxManager` | [code-style.md](.claude/rules/code-style.md)（原則禁止；不得已才放 `utilities/`） |
 | 呼叫交易服務或別的外部服務 | [naming.md](.claude/rules/naming.md)（一律 `Proxy`，介面以能力命名；一個外部資源一個 Proxy） |
-| 定義介面 | 架構檔（已搬：消費它的 feature 的 `repository.go`；未搬：`internal/domain/interface/`，一介面一檔） |
+| 定義介面 | 架構檔（消費它的 feature 的 `repository.go`） |
 | 一個 feature 要用另一個 feature 的能力 | [naming.md](.claude/rules/naming.md)（跨 feature 的消費端介面）；引擎 `*apitool.Handler` 可以直接收 |
 | 寫單元測試、需要 mock | [testing.md](.claude/rules/testing.md) → [testing/go-package-by-feature.md](.claude/rules/testing/go-package-by-feature.md)（gomock，`make mock`） |
 | 寫驗收測試 | [testing/go-package-by-feature.md](.claude/rules/testing/go-package-by-feature.md)（從外部驅動編譯好的程式） |

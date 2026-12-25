@@ -8,8 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 const (
@@ -90,12 +89,12 @@ func TestTheSpotReplaysSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 }
 
 func TestOnlyTheSpotReplaysOfferSmartDcaAndPortfolios(t *testing.T) {
-	expectedKinds := map[string]vo.ToolParameterKind{
-		"executionMode":    vo.ToolParameterKindString,
-		"recurringDeposit": vo.ToolParameterKindObject,
-		"orderSizing":      vo.ToolParameterKindObject,
-		"allowScaleIn":     vo.ToolParameterKindBoolean,
-		"portfolio":        vo.ToolParameterKindObject,
+	expectedKinds := map[string]apitool.ToolParameterKind{
+		"executionMode":    apitool.ToolParameterKindString,
+		"recurringDeposit": apitool.ToolParameterKindObject,
+		"orderSizing":      apitool.ToolParameterKindObject,
+		"allowScaleIn":     apitool.ToolParameterKindBoolean,
+		"portfolio":        apitool.ToolParameterKindObject,
 	}
 
 	for _, abilityName := range replayAbilityNames {
@@ -126,7 +125,7 @@ func TestAContractReplayWithoutStartingCapitalIsHeldBack(t *testing.T) {
 				"endTime":   json.RawMessage(`"2026-02-01T00:00:00Z"`),
 			})
 
-		require.ErrorIs(t, buildError, domains.ErrRequiredArgumentMissing, abilityName)
+		require.ErrorIs(t, buildError, apitool.ErrRequiredArgumentMissing, abilityName)
 		assert.ErrorContains(t, buildError, "initialCapital", abilityName)
 	}
 }
@@ -161,7 +160,7 @@ func TestListingBacktestRunsTellsASmartDcaAndAPortfolioApart(t *testing.T) {
 
 	rows := `{"runs":[{"id":31,"symbol":"0050,2330","tradingMode":null,"executionMode":"dcaAccumulation","totalReturnRate":0.12},` +
 		`{"id":30,"symbol":"BTCUSDT","tradingMode":null,"executionMode":"singlePosition","totalReturnRate":0.1}],"totalCount":2}`
-	assert.Equal(t, rows, relayedBy(t, "trading_list_backtest_runs", vo.TradingServiceSucceeded, rows))
+	assert.Equal(t, rows, relayedBy(t, "trading_list_backtest_runs", apitool.TradingServiceSucceeded, rows))
 }
 
 func TestAFinishedSmartDcaOrPortfolioKeepsEveryFigureAndGainsItsGuide(t *testing.T) {
@@ -184,7 +183,7 @@ func TestAFinishedSmartDcaOrPortfolioKeepsEveryFigureAndGainsItsGuide(t *testing
 			}
 
 			original, explained := finishedRunFields(t, testCase.reply), finishedRunFields(t,
-				relayedBy(t, "trading_get_backtest_run", vo.TradingServiceSucceeded, testCase.reply))
+				relayedBy(t, "trading_get_backtest_run", apitool.TradingServiceSucceeded, testCase.reply))
 			delete(explained, "readingHint")
 			assert.Equal(t, original, explained)
 		})
@@ -206,10 +205,10 @@ func finishedRunFields(t *testing.T, reply string) map[string]json.RawMessage {
 func TestASmartDcaThatIsNotFinishedOrOnlySubmittedIsHandedOnUntouched(t *testing.T) {
 	for _, status := range []string{"queued", "running"} {
 		reply := `{"id":44,"status":"` + status + `","progressPercent":40,"executionMode":"dcaAccumulation","result":null}`
-		assert.Equal(t, reply, relayedBy(t, "trading_get_backtest_run", vo.TradingServiceSucceeded, reply))
+		assert.Equal(t, reply, relayedBy(t, "trading_get_backtest_run", apitool.TradingServiceSucceeded, reply))
 
 		for abilityName := range spotReplayPaths {
-			assert.Equal(t, reply, relayedBy(t, abilityName, vo.TradingServiceSucceeded, reply), abilityName)
+			assert.Equal(t, reply, relayedBy(t, abilityName, apitool.TradingServiceSucceeded, reply), abilityName)
 		}
 	}
 }
@@ -226,11 +225,11 @@ func TestARefusedSmartDcaOrPortfolioReachesTheAssistantWordForWord(t *testing.T)
 
 	for _, refusal := range refusals {
 		for abilityName := range spotReplayPaths {
-			relayed := answerOf(t, abilityName, vo.TradingServiceResponseVo{
-				Outcome: vo.TradingServiceRefused, Content: refusal,
+			relayed := answerOf(t, abilityName, apitool.TradingServiceResponseVo{
+				Outcome: apitool.TradingServiceRefused, Content: refusal,
 			})
 
-			assert.Equal(t, vo.TradingServiceRefused, relayed.Outcome, abilityName)
+			assert.Equal(t, apitool.TradingServiceRefused, relayed.Outcome, abilityName)
 			assert.Equal(t, refusal, relayed.Content, abilityName)
 		}
 	}

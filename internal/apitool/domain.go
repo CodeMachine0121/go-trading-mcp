@@ -1,4 +1,4 @@
-package domains
+package apitool
 
 import (
 	"errors"
@@ -6,9 +6,6 @@ import (
 	"net/url"
 	"strings"
 	"time"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
 // ErrRequiredArgumentMissing is what a half-filled ask gets. It names the box, so the
@@ -36,9 +33,9 @@ var ErrPathValueNotAllowed = errors.New("放進網址的欄位不能是「.」�
 type ApiToolDomain struct {
 	name         string
 	description  string
-	verb         vo.RequestVerb
+	verb         RequestVerb
 	pathTemplate string
-	parameters   []vo.ToolParameterVo
+	parameters   []ToolParameterVo
 	// liveUpdateWaitLimit is how long to stay on the line for an ability that
 	// watches. Zero for every ordinary one.
 	liveUpdateWaitLimit time.Duration
@@ -62,9 +59,9 @@ type ApiToolDomain struct {
 func NewApiToolDomain(
 	name string,
 	description string,
-	verb vo.RequestVerb,
+	verb RequestVerb,
 	pathTemplate string,
-	parameters ...vo.ToolParameterVo,
+	parameters ...ToolParameterVo,
 ) ApiToolDomain {
 	return ApiToolDomain{
 		name:         name,
@@ -136,9 +133,9 @@ func (apiToolDomain ApiToolDomain) ExplainedOnceFinishedBy(
 // refusal is the trading service's own sentence and always reaches the assistant
 // exactly as it was said.
 func (apiToolDomain ApiToolDomain) Relayed(
-	response vo.TradingServiceResponseVo,
-) vo.TradingServiceResponseVo {
-	if response.Outcome != vo.TradingServiceSucceeded {
+	response TradingServiceResponseVo,
+) TradingServiceResponseVo {
+	if response.Outcome != TradingServiceSucceeded {
 		return response
 	}
 
@@ -165,10 +162,10 @@ func (apiToolDomain ApiToolDomain) Name() string {
 }
 
 // ToDefinitionDto is this ability as the assistant is told about it.
-func (apiToolDomain ApiToolDomain) ToDefinitionDto() dto.ToolDefinitionDto {
-	parameterDtos := make([]dto.ToolParameterDto, 0, len(apiToolDomain.parameters))
+func (apiToolDomain ApiToolDomain) ToDefinitionDto() ToolDefinitionDto {
+	parameterDtos := make([]ToolParameterDto, 0, len(apiToolDomain.parameters))
 	for _, parameter := range apiToolDomain.parameters {
-		parameterDtos = append(parameterDtos, dto.ToolParameterDto{
+		parameterDtos = append(parameterDtos, ToolParameterDto{
 			Name:        parameter.Name,
 			Kind:        string(parameter.Kind),
 			Description: parameter.Description,
@@ -176,7 +173,7 @@ func (apiToolDomain ApiToolDomain) ToDefinitionDto() dto.ToolDefinitionDto {
 		})
 	}
 
-	return dto.ToolDefinitionDto{
+	return ToolDefinitionDto{
 		Name:        apiToolDomain.name,
 		Description: apiToolDomain.description,
 		Parameters:  parameterDtos,
@@ -192,9 +189,9 @@ func (apiToolDomain ApiToolDomain) ToDefinitionDto() dto.ToolDefinitionDto {
 // caller that could sequence them differently for the fifty-first ability.
 func (apiToolDomain ApiToolDomain) BuildRequest(
 	arguments ToolArgumentsDomain,
-) (vo.TradingServiceRequestVo, error) {
+) (TradingServiceRequestVo, error) {
 	if missingName, isMissing := apiToolDomain.firstMissingRequiredName(arguments); isMissing {
-		return vo.TradingServiceRequestVo{},
+		return TradingServiceRequestVo{},
 			fmt.Errorf("%w：%s", ErrRequiredArgumentMissing, missingName)
 	}
 
@@ -208,20 +205,20 @@ func (apiToolDomain ApiToolDomain) BuildRequest(
 		}
 
 		switch parameter.Location {
-		case vo.ToolParameterInPath:
+		case ToolParameterInPath:
 			pathValue := arguments.PlainTextAt(parameter.Name)
 			if pathValue == "." || pathValue == ".." || strings.Contains(pathValue, "/") {
-				return vo.TradingServiceRequestVo{}, fmt.Errorf("%w：%s", ErrPathValueNotAllowed, parameter.Name)
+				return TradingServiceRequestVo{}, fmt.Errorf("%w：%s", ErrPathValueNotAllowed, parameter.Name)
 			}
 			path = strings.ReplaceAll(path, "{"+parameter.Name+"}", url.PathEscape(pathValue))
-		case vo.ToolParameterInQuery:
+		case ToolParameterInQuery:
 			query[parameter.Name] = arguments.PlainTextAt(parameter.Name)
-		case vo.ToolParameterInBody:
+		case ToolParameterInBody:
 			bodyNames = append(bodyNames, parameter.Name)
 		}
 	}
 
-	return vo.TradingServiceRequestVo{
+	return TradingServiceRequestVo{
 		Verb:                apiToolDomain.verb,
 		Path:                path,
 		Query:               query,
@@ -242,7 +239,7 @@ func (apiToolDomain ApiToolDomain) firstMissingRequiredName(
 	arguments ToolArgumentsDomain,
 ) (string, bool) {
 	for _, parameter := range apiToolDomain.parameters {
-		isEmptyInPath := parameter.Location == vo.ToolParameterInPath && arguments.PlainTextAt(parameter.Name) == ""
+		isEmptyInPath := parameter.Location == ToolParameterInPath && arguments.PlainTextAt(parameter.Name) == ""
 		if parameter.IsRequired && (!arguments.Has(parameter.Name) || isEmptyInPath) {
 			return parameter.Name, true
 		}

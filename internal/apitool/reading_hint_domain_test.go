@@ -1,11 +1,9 @@
-package domains_test
+package apitool
 
 import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 func TestAReadingHintIsTheLastKeyAndNothingElseMoves(t *testing.T) {
@@ -25,7 +23,7 @@ func TestAReadingHintIsTheLastKeyAndNothingElseMoves(t *testing.T) {
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.expected,
-				domains.NewReadingHintDomain(testCase.content, "先看 <總數> & \"筆數\"\n再看").ToExplainedContent())
+				NewReadingHintDomain(testCase.content, "先看 <總數> & \"筆數\"\n再看").ToExplainedContent())
 		})
 	}
 }
@@ -48,7 +46,7 @@ func TestAReplyThatIsNotARunIsExplainedInAnyState(t *testing.T) {
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.expected,
-				domains.NewReadingHintDomain(testCase.content, "讀法").ExplainsReplyWith("watchedSymbols"))
+				NewReadingHintDomain(testCase.content, "讀法").ExplainsReplyWith("watchedSymbols"))
 		})
 	}
 }
@@ -73,7 +71,7 @@ func TestOnlyAFinishedReplyOfTheRightKindIsExplained(t *testing.T) {
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.expected,
-				domains.NewReadingHintDomain(testCase.content, "讀法").ExplainsFinishedReplyWith("candidates"))
+				NewReadingHintDomain(testCase.content, "讀法").ExplainsFinishedReplyWith("candidates"))
 		})
 	}
 }
