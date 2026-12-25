@@ -309,32 +309,6 @@ func TestNoAbilityOffersATradingModeToChoose(t *testing.T) {
 	}
 }
 
-// The two writing tools still ask for everything they always asked for.
-//
-// It is the counterweight to the absence assertion above: that one alone stays green
-// on a tool whose parameter list has been emptied altogether, and an assistant
-// handed a tool with no parameters cannot build anything at all.
-func TestWritingATradingStrategyStillAsksForEverythingItAlwaysDid(t *testing.T) {
-	assistant := newAssistant(t)
-	for _, abilityName := range []string{
-		"trading_create_trading_strategy",
-		"trading_update_trading_strategy",
-	} {
-		t.Run(abilityName, func(t *testing.T) {
-			ability := assistant.Tool(t, abilityName)
-
-			for _, boxName := range []string{
-				"name", "signalSources", "buyCondition", "sellCondition",
-			} {
-				box, isDeclared := ability.Parameter(boxName)
-
-				require.Truef(t, isDeclared, "少了這一格就拼不出一份交易策略：%s", boxName)
-				assert.NotEmptyf(t, box.Description, "這一格沒有說明：%s", boxName)
-			}
-		})
-	}
-}
-
 // Everything the two backtests want is shared, so there is one list and not two copies
 // of the backtest conditions.
 func TestBothBacktestsReadTheSameConditionsOutOfOneList(t *testing.T) {

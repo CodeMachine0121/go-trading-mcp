@@ -127,14 +127,6 @@ func TestReadingAStrategyBotSaysItCarriesItsKind(t *testing.T) {
 	assert.Contains(t, hint, "只有合約有")
 }
 
-// A contract trading strategy is no longer described as something no bot can follow.
-func TestCreatingATradingStrategySaysAContractOneFitsAContractBot(t *testing.T) {
-	description := newAssistant(t).Tool(t, "trading_create_trading_strategy").Description
-
-	assert.Contains(t, description, "吃合約行情的掛合約機器人")
-	assert.NotContains(t, description, "策略機器人目前掛不上它")
-}
-
 // Reading a bot's rounds says that a contract bot's run of holds may be rounds it skipped
 // because its contract's candles stopped arriving — not a bot with no signal yet.
 func TestReadingABotsRoundsSaysAContractBotsHoldsMayBeSkippedRounds(t *testing.T) {

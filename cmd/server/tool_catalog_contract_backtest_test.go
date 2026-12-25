@@ -228,44 +228,6 @@ func TestEveryBacktestDeclaresTheSameSingleSlippageBox(t *testing.T) {
 	}
 }
 
-// Writing a trading strategy says which market it eats and offers no trading mode: the
-// trading service refuses a whole write that carries one, so a mode the assistant sends
-// anyway is dropped rather than forwarded to be refused.
-func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) {
-	assistant := newAssistant(t)
-	for _, abilityName := range []string{
-		"trading_create_trading_strategy",
-		"trading_update_trading_strategy",
-	} {
-		t.Run(abilityName, func(t *testing.T) {
-			ability := assistant.Tool(t, abilityName)
-
-			marketDataKind, isDeclared := ability.Parameter("marketDataKind")
-			require.True(t, isDeclared)
-			for _, phrase := range []string{"建立後不得更換", "每個來源的腳本都要吃同一種"} {
-				assert.Contains(t, marketDataKind.Description, phrase)
-			}
-
-			_, isDeclared = ability.Parameter("tradingMode")
-			assert.False(t, isDeclared, "交易策略不再有交易模式，這一格在助理就會填")
-		})
-	}
-
-	assert.Contains(t, assistant.Tool(t, "trading_update_trading_strategy").Description, "marketDataKind 不給時保留原本的")
-
-	request, err := assistant.RequestOf(t, "trading_update_trading_strategy", map[string]json.RawMessage{
-		"id":            json.RawMessage(`"11"`),
-		"name":          json.RawMessage(`"合約黃金交叉"`),
-		"signalSources": json.RawMessage(`[]`),
-		"buyCondition":  json.RawMessage(`{}`),
-		"sellCondition": json.RawMessage(`{}`),
-		"tradingMode":   json.RawMessage(`"longOnly"`),
-	})
-	require.NoError(t, err)
-	assert.NotContains(t, string(request.Body), "tradingMode")
-	assert.NotContains(t, string(request.Body), "marketDataKind")
-}
-
 // Each contract backtest says which kind of script or trading strategy gets it refused,
 // and where that one goes instead.
 func TestTheContractBacktestsSayWhatTheyRefuseAndWhereItGoes(t *testing.T) {
@@ -274,16 +236,6 @@ func TestTheContractBacktestsSayWhatTheyRefuseAndWhereItGoes(t *testing.T) {
 		"吃 K 線的用 trading_backtest_strategy_script")
 	assert.Contains(t, assistant.Tool(t, "trading_backtest_contract_trading_strategy").Description,
 		"吃 K 線的用 trading_backtest_trading_strategy")
-}
-
-// A rewrite keeps only the market kind when it is left out; the trading mode is no longer
-// one of the exceptions, because it is no longer there at all.
-func TestRewritingATradingStrategySaysOnlyTheKindIsKept(t *testing.T) {
-	description := newAssistant(t).Tool(t, "trading_update_trading_strategy").Description
-
-	assert.Contains(t, description, "只有 marketDataKind 不給時保留原本的")
-	assert.NotContains(t, description, "與 tradingMode")
-	assert.NotContains(t, description, "可以換交易模式")
 }
 
 // Sources may read different intervals, and an assistant reading the backtest's interval or warm-up

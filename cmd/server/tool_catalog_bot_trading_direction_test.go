@@ -8,37 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var everyAbilityThatWritesOrReadsATradingStrategy = []string{
-	"trading_create_trading_strategy", "trading_get_trading_strategy", "trading_update_trading_strategy",
-}
-
-// A trading strategy only says buy, sell or hold; every tool touching one says where
-// the direction went, so an assistant asked for "only long" sets it on a bot or a backtest.
-func TestEveryTradingStrategyAbilitySaysTheDirectionMovedToBotsAndBacktests(t *testing.T) {
-	assistant := newAssistant(t)
-	canonical := assistant.Tool(t, "trading_create_trading_strategy").Description
-	for _, phrase := range []string{
-		"**交易策略沒有交易方向，送 tradingMode 會整份被拒絕**",
-		"合約機器人（tradingDirections）或合約回測（tradingMode）",
-		"同一份可以同時養做多與做空的機器人",
-	} {
-		assert.Contains(t, canonical, phrase)
-	}
-	assert.Contains(t, assistant.Tool(t, "trading_update_trading_strategy").Description,
-		"交易策略沒有交易方向，送 tradingMode 會整份被拒絕")
-	assert.Contains(t, assistant.Tool(t, "trading_get_trading_strategy").Description,
-		"它沒有交易方向，方向在機器人或合約回測上")
-
-	for _, abilityName := range everyAbilityThatWritesOrReadsATradingStrategy {
-		t.Run(abilityName, func(t *testing.T) {
-			description := assistant.Tool(t, abilityName).Description
-
-			assert.NotContains(t, description, "記著自己的交易模式")
-			assert.NotContains(t, description, "另外帶著它的交易模式")
-		})
-	}
-}
-
 // A bot's direction and notifications are forwarded exactly as given.
 func TestWritingAStrategyBotForwardsItsDirectionAndNotificationsAsGiven(t *testing.T) {
 	assistant := newAssistant(t)

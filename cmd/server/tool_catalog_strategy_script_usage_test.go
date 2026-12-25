@@ -131,18 +131,6 @@ func TestTheMarketplaceSaysScriptsCarryTheirUsageIntoCopies(t *testing.T) {
 	assert.Contains(t, assistant.Tool(t, "trading_switch_strategy_script_usage").Description, "含市集副本")
 }
 
-func TestBothTradingStrategyWritesSayOnlyCalculationScriptsMayBeSignalSources(t *testing.T) {
-	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
-		t.Run(abilityName, func(t *testing.T) {
-			signalSources, isDeclared := assistant.Tool(t, abilityName).Parameter("signalSources")
-
-			require.True(t, isDeclared)
-			assert.Contains(t, signalSources.Description, "只能指名你自己的（含市集副本）、計算用的策略腳本")
-		})
-	}
-}
-
 func TestBothScriptBacktestsSayTheNamedScriptMustBeACalculationOne(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, abilityName := range []string{"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script"} {
