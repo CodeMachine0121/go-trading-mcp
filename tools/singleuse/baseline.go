@@ -34,5 +34,4 @@ var baselineExceptions = []exceptionVo{
 	{function: "internal/controller.callerOn", reason: "wave 2 builds the engine: apitool, authorization"},
 	{function: "internal/controller.recordAttempt", reason: "wave 2 builds the engine: apitool, authorization"},
 	{function: "internal/domain/models/domains.ApiToolDomain.firstMissingRequiredName", reason: "wave 2 builds the engine: apitool, authorization"},
-	{function: "internal/infrastructure/tradingservice.TradingServiceProxy.peekLiveUpdates", reason: "wave 1 splits the long functions in place"},
 }

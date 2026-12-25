@@ -1,7 +1,6 @@
 package tradingservice
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -81,7 +80,15 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 	accessToken string,
 ) (vo.TradingServiceResponseVo, error) {
 	if request.LiveUpdateWaitLimit > 0 {
-		return tradingServiceProxy.peekLiveUpdates(ctx, request, accessToken)
+		watchCtx, stopWatching := context.WithTimeout(ctx, request.LiveUpdateWaitLimit)
+		defer stopWatching()
+
+		httpResponse, sendError := tradingServiceProxy.send(watchCtx, request, accessToken, "text/event-stream") //nolint:bodyclose // closed by FirstUpdate
+		if sendError != nil {
+			return vo.TradingServiceResponseVo{}, sendError
+		}
+
+		return liveAnswer{httpResponse: httpResponse, waitLimit: request.LiveUpdateWaitLimit}.FirstUpdate()
 	}
 
 	// The wait covers reading the answer as well as sending the ask, so it is held
@@ -112,7 +119,7 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 			"%w：超過 %d MiB", domains.ErrTradingServiceAnswerTooLarge, answerSizeCeiling>>20)
 	}
 
-	return tradingServiceProxy.responseOf(
+	return responseOf(
 		httpResponse.StatusCode, string(content[:min(len(content), answerSizeCeiling)])), nil
 }
 
@@ -157,68 +164,6 @@ func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
 	}
 
 	return inspection.ToConnectorAuthorizationInspectionVo(), nil
-}
-
-// peekLiveUpdates stays on the line only as long as it is worth staying.
-//
-// It stops at the first update, because one update answers the question that was
-// asked ("what does it look like now"), and everything after it is a second answer
-// nobody waited for. It also stops when the wait limit runs out, with nothing — and
-// nothing is a real answer here: an idle market at three in the morning is not a
-// failure, and calling it one would have people restarting a connector that works.
-func (tradingServiceProxy *TradingServiceProxy) peekLiveUpdates(
-	ctx context.Context,
-	request vo.TradingServiceRequestVo,
-	accessToken string,
-) (vo.TradingServiceResponseVo, error) {
-	watchCtx, stopWatching := context.WithTimeout(ctx, request.LiveUpdateWaitLimit)
-	defer stopWatching()
-
-	httpResponse, sendError := tradingServiceProxy.send(
-		watchCtx, request, accessToken, "text/event-stream")
-	if sendError != nil {
-		return vo.TradingServiceResponseVo{}, sendError
-	}
-
-	if httpResponse.StatusCode != http.StatusOK {
-		defer drainAndClose(httpResponse.Body)
-		content, _ := io.ReadAll(io.LimitReader(httpResponse.Body, answerSizeCeiling))
-
-		return tradingServiceProxy.responseOf(httpResponse.StatusCode, string(content)), nil
-	}
-	// Do not drain 200 SSE streams: closing immediately after the first event keeps
-	// the return instant rather than waiting on a continuous server stream.
-	defer func() { _ = httpResponse.Body.Close() }()
-
-	lines := bufio.NewScanner(io.LimitReader(httpResponse.Body, answerSizeCeiling))
-	for lines.Scan() {
-		update, isUpdate := strings.CutPrefix(lines.Text(), "data:")
-		if isUpdate {
-			return vo.TradingServiceResponseVo{
-				Outcome: vo.TradingServiceSucceeded,
-				Content: strings.TrimSpace(update),
-			}, nil
-		}
-	}
-
-	// Running out of time is the ordinary way to leave this loop, and it is not a
-	// failure: a quiet market at three in the morning has nothing to send.
-	//
-	// Anything *else* that ends the stream is, and has to be told apart. A line too
-	// long to read, or a connection cut mid-event, would otherwise arrive as "nothing
-	// came through in ten seconds" — a sentence that is not true, and that sends
-	// somebody to look at the market when they should be looking at the wire.
-	if readError := lines.Err(); readError != nil && !errors.Is(readError, context.DeadlineExceeded) {
-		return vo.TradingServiceResponseVo{}, fmt.Errorf(
-			"%w：即時更新讀到一半斷了：%s", domains.ErrTradingServiceUnreachable, readError.Error())
-	}
-
-	return vo.TradingServiceResponseVo{
-		Outcome: vo.TradingServiceSucceeded,
-		Content: fmt.Sprintf(
-			"在 %s 之內沒有收到任何即時更新。這不是錯誤——市場安靜、或這一分鐘還沒有成交時本來就是這樣。",
-			request.LiveUpdateWaitLimit),
-	}, nil
 }
 
 // send is the one place a request actually leaves this process.
@@ -287,10 +232,7 @@ func outcomeOf(statusCode int) vo.TradingServiceOutcome {
 	}
 }
 
-func (tradingServiceProxy *TradingServiceProxy) responseOf(
-	statusCode int,
-	content string,
-) vo.TradingServiceResponseVo {
+func responseOf(statusCode int, content string) vo.TradingServiceResponseVo {
 	outcome := outcomeOf(statusCode)
 	if outcome == vo.TradingServiceSucceeded && strings.TrimSpace(content) == "" {
 		content = "已完成（交易服務沒有回傳內容）"

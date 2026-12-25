@@ -67,6 +67,7 @@ be covered by CODEOWNERS (or the platform's equivalent).
 - `internal/domain/models/domains/connector_authorization_domain.go`
 - `internal/infrastructure/persistence/connector_authorization_verdict_repository.go`
 - `internal/infrastructure/tradingservice/connector_authorization_inspection_wire.go`
+- `internal/infrastructure/tradingservice/live_answer.go`
 - `internal/infrastructure/tradingservice/trading_service_proxy.go`
 - `cmd/server/config.go`
 - `cmd/server/tool_catalog_binance_trading_key.go`
