@@ -93,7 +93,7 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 	askCtx, stopWaiting := context.WithTimeout(ctx, responseWaitLimit)
 	defer stopWaiting()
 
-	httpResponse, sendError := tradingServiceProxy.send(askCtx, request, accessToken, "application/json")
+	httpResponse, sendError := tradingServiceProxy.send(askCtx, request, accessToken, "application/json") //nolint:bodyclose // closed by drainAndClose
 	if sendError != nil {
 		return vo.TradingServiceResponseVo{}, sendError
 	}
@@ -125,7 +125,7 @@ func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
 	httpRequest.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	httpRequest.Header.Set("Accept", "application/json")
 
-	httpResponse, sendError := tradingServiceProxy.httpClient.Do(httpRequest)
+	httpResponse, sendError := tradingServiceProxy.httpClient.Do(httpRequest) //nolint:bodyclose // closed by drainAndClose
 	if sendError != nil {
 		return vo.ConnectorAuthorizationInspectionVo{}, tradingServiceProxy.transportError(askCtx, sendError)
 	}
@@ -179,7 +179,7 @@ func (tradingServiceProxy *TradingServiceProxy) peekLiveUpdates(
 	}
 	// Do not drain 200 SSE streams: closing immediately after the first event keeps
 	// the return instant rather than waiting on a continuous server stream.
-	defer httpResponse.Body.Close()
+	defer func() { _ = httpResponse.Body.Close() }()
 
 	lines := bufio.NewScanner(io.LimitReader(httpResponse.Body, answerSizeCeiling))
 	for lines.Scan() {

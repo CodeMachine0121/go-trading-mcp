@@ -55,7 +55,9 @@ type backendProgram struct {
 	environment []string
 	output      bytes.Buffer
 	running     *exec.Cmd
-	ended       chan error
+	// ended is closed once the running program has ended; endError is only read after that.
+	ended    chan struct{}
+	endError error
 }
 
 func newBackendProgram(workFolder string) *backendProgram {
@@ -128,9 +130,11 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 	if err := command.Start(); err != nil {
 		return fmt.Errorf("start the trading service: %w", err)
 	}
-	ended := make(chan error, 1)
-	go func() { ended <- command.Wait() }()
-	p.running, p.ended = command, ended
+	p.running, p.ended = command, make(chan struct{})
+	go func() {
+		p.endError = command.Wait()
+		close(p.ended)
+	}()
 
 	deadline := time.After(programStartLimit)
 	for {
@@ -139,9 +143,9 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 			return response.Body.Close()
 		}
 		select {
-		case err := <-ended:
+		case <-p.ended:
 			p.running = nil
-			return fmt.Errorf("the trading service ended while starting: %w\n%s", err, p.output.String())
+			return fmt.Errorf("the trading service ended while starting: %w\n%s", p.endError, p.output.String())
 		case <-deadline:
 			return errors.Join(fmt.Errorf("the trading service did not answer within %s", programStartLimit), p.Stop())
 		case <-ctx.Done():
