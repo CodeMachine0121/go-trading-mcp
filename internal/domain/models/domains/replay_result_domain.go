@@ -1,31 +1,10 @@
 package domains
 
 import (
-	"bytes"
 	"encoding/json"
-	"strconv"
-)
 
-const (
-	// condensedEquityCurvePointLimit is how many equity curve points an assistant is
-	// handed at most. Two hundred still draws the shape of a curve; fifty thousand
-	// fill the room the assistant has for reading the report card.
-	condensedEquityCurvePointLimit = 200
-	// condensedRecordLimit is how many of the most recent trades, deposits or purchases
-	// an assistant is handed at most.
-	condensedRecordLimit = 100
+	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/rawjson"
 )
-
-// condensedRecordLists are the lists that gain a line each time something happens in a
-// replay, oldest first, and where the result says how long each one was.
-var condensedRecordLists = []struct {
-	name           string
-	totalCountName string
-}{
-	{name: "closedTrades", totalCountName: "closedTradeTotalCount"},
-	{name: "deposits", totalCountName: "depositTotalCount"},
-	{name: "orders", totalCountName: "orderTotalCount"},
-}
 
 // ReplayResultDomain is one replay result as the trading service answered it, and the
 // one thing this connector does to it before an assistant reads it: make a long replay
@@ -60,7 +39,7 @@ func NewReplayResultDomain(content string) ReplayResultDomain {
 // and so does anything that is not a replay result at all — condensing must never be the
 // reason an answer does not reach the assistant.
 func (replayResultDomain ReplayResultDomain) ToCondensedContent() string {
-	condensed, isChanged := replayResultDomain.condense([]byte(replayResultDomain.content))
+	condensed, isChanged := replayPart{content: []byte(replayResultDomain.content)}.Condense()
 	if !isChanged {
 		return replayResultDomain.content
 	}
@@ -68,110 +47,63 @@ func (replayResultDomain ReplayResultDomain) ToCondensedContent() string {
 	return string(condensed)
 }
 
-func (replayResultDomain ReplayResultDomain) condense(raw []byte) ([]byte, bool) {
-	fields := map[string]json.RawMessage{}
-	if decodeError := json.Unmarshal(raw, &fields); decodeError != nil || fields == nil {
-		return raw, false
+// replayPart is a replay result, or a part of one that is read by the same rules: its in-sample and validation parts.
+// A backtest run counts as one too; its lists are missing and its replay is its result.
+type replayPart struct {
+	content json.RawMessage
+}
+
+// Condense is the part with its long lists shortened, also those of the parts in it. False means it stays as it is.
+func (p replayPart) Condense() (json.RawMessage, bool) {
+	fields, isObject := rawjson.ParseObject(p.content)
+	if !isObject {
+		return nil, false
 	}
 
-	// shortenedLists are the lists written back shorter, joined by hand below so that
-	// every element is copied through exactly as the trading service wrote it.
-	shortenedLists := map[string][]json.RawMessage{}
-
-	equityPoints := []json.RawMessage{}
-	if json.Unmarshal(fields["equityCurve"], &equityPoints) == nil &&
-		len(equityPoints) > condensedEquityCurvePointLimit {
-		sampledPoints := make([]json.RawMessage, 0, condensedEquityCurvePointLimit)
-		lastIndex := len(equityPoints) - 1
-		for sampleIndex := range condensedEquityCurvePointLimit {
-			sampledPoints = append(sampledPoints,
-				equityPoints[sampleIndex*lastIndex/(condensedEquityCurvePointLimit-1)])
-		}
-
-		shortenedLists["equityCurve"] = sampledPoints
-		fields["equityCurvePointTotalCount"] = json.RawMessage(strconv.Itoa(len(equityPoints)))
+	isChanged := false
+	for _, list := range recordLists {
+		isChanged = list.ShortenIn(fields) || isChanged
 	}
-
-	for _, recordList := range condensedRecordLists {
-		records := []json.RawMessage{}
-		if json.Unmarshal(fields[recordList.name], &records) == nil && len(records) > condensedRecordLimit {
-			shortenedLists[recordList.name] = records[len(records)-condensedRecordLimit:]
-			fields[recordList.totalCountName] = json.RawMessage(strconv.Itoa(len(records)))
-		}
-	}
-
-	for listName, keptElements := range shortenedLists {
-		estimatedListSize := len(keptElements) + 1
-		for _, element := range keptElements {
-			estimatedListSize += len(element)
-		}
-
-		joined := bytes.Buffer{}
-		joined.Grow(estimatedListSize)
-		joined.WriteByte('[')
-		for elementIndex, element := range keptElements {
-			if elementIndex > 0 {
-				joined.WriteByte(',')
-			}
-			joined.Write(element)
-		}
-		joined.WriteByte(']')
-		fields[listName] = joined.Bytes()
-	}
-	isChanged := len(shortenedLists) > 0
-
-	for _, partName := range []string{"inSample", "validation", "result"} {
-		part, hasPart := fields[partName]
-		if !hasPart {
-			continue
-		}
-
-		condensedPart, isPartChanged := part, false
-		if partName == "result" {
-			// A finished walk-forward validation carries its windows, and a finished parameter sweep a matrix, where a report would be.
-			if condensedWindows, isWalkForward := NewWalkForwardValidationResultDomain(part).ToCondensedContent(); isWalkForward {
-				condensedPart, isPartChanged = []byte(condensedWindows), true
-			} else if condensedMatrix, isMatrix := NewParameterSweepResultDomain(part).ToCondensedContent(); isMatrix {
-				condensedPart, isPartChanged = []byte(condensedMatrix), true
-			}
-		}
-		if !isPartChanged {
-			condensedPart, isPartChanged = replayResultDomain.condense(part)
-		}
-
-		// The guide goes on the whole result once; its in-sample and validation parts are read by the same one.
-		if partName == "result" {
-			hint, isRecognised := NewReplayReadingHintDomain(condensedPart).Hint()
-			if isRecognised && NewReadingHintDomain(string(raw), hint).ExplainsFinishedReplyWith(partName) {
-				condensedPart = []byte(NewReadingHintDomain(string(condensedPart), hint).ToExplainedContent())
-				isPartChanged = true
-			}
-		}
-
-		if isPartChanged {
-			fields[partName] = condensedPart
+	for _, name := range []string{"inSample", "validation"} {
+		if condensed, isCondensed := (replayPart{content: fields[name]}).Condense(); isCondensed {
+			fields[name] = condensed
 			isChanged = true
 		}
 	}
-
+	if condensed, isCondensed := (runResult{content: fields["result"], run: p.content}).Condense(); isCondensed {
+		fields["result"] = condensed
+		isChanged = true
+	}
 	if !isChanged {
-		return raw, false
+		return nil, false
 	}
 
-	// Written back without HTML escaping, the way the trading service wrote it: an
-	// escaped "<" or "&" in a strategy's name would reach the assistant as a literal
-	// escape sequence.
-	estimatedObjectSize := 2
-	for fieldName, fieldValue := range fields {
-		estimatedObjectSize += len(fieldName) + len(fieldValue) + 4
-	}
-	buffer := bytes.Buffer{}
-	buffer.Grow(estimatedObjectSize)
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	// Every field is JSON the trading service wrote or a list joined from its own
-	// elements, so there is nothing here that can fail to encode.
-	_ = encoder.Encode(fields)
+	return fields.Encode(), true
+}
 
-	return bytes.TrimSuffix(buffer.Bytes(), []byte{'\n'}), true
+// runResult is what a backtest run carries under "result": a replay result, or, where that would be, the windows of a
+// walk-forward validation or the matrix of a parameter sweep.
+type runResult struct {
+	content json.RawMessage
+	run     json.RawMessage
+}
+
+// Condense is the result laid out for reading, with how to read it once the run has finished. The guide goes on the
+// whole result once: its in-sample and validation parts are read by the same one. False means it stays as it is.
+func (r runResult) Condense() (json.RawMessage, bool) {
+	condensed, isChanged := r.content, false
+	if windows, isWalkForward := NewWalkForwardValidationResultDomain(r.content).ToCondensedContent(); isWalkForward {
+		condensed, isChanged = json.RawMessage(windows), true
+	} else if matrix, isMatrix := NewParameterSweepResultDomain(r.content).ToCondensedContent(); isMatrix {
+		condensed, isChanged = json.RawMessage(matrix), true
+	} else if replay, isCondensed := (replayPart{content: r.content}).Condense(); isCondensed {
+		condensed, isChanged = replay, true
+	}
+
+	hint, isRecognised := NewReplayReadingHintDomain(condensed).Hint()
+	if !isRecognised || !NewReadingHintDomain(string(r.run), hint).ExplainsFinishedReplyWith("result") {
+		return condensed, isChanged
+	}
+
+	return json.RawMessage(NewReadingHintDomain(string(condensed), hint).ToExplainedContent()), true
 }
