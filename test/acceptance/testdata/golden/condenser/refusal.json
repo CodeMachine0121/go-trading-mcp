@@ -1,0 +1,1 @@
+{ "field":"stopLossPercentage", "message":"must be <less> than 100 & not negative" }

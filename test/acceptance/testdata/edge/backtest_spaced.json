@@ -1,0 +1,3 @@
+{ "id" : 7 , "status" : "succeeded" ,
+  "result" : { "summary" : { "finalEquity" : "11000.10" , "totalReturnRate" : 1.10e-1 } , "closedTrades" : [ ] }
+}

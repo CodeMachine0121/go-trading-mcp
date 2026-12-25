@@ -1,0 +1,1 @@
+{"adopted":[{"id":2,"name":"empty","script":""}],"mine":[{"id":1,"name":"a<b","scriptByteLength":12,"scriptOmitted":true}],"scriptSourceHint":"清單已省略策略腳本原始碼，閱讀或修改完整算式請用 trading_get_strategy_script 依 id 讀取"}
