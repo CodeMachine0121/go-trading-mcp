@@ -1,4 +1,4 @@
-package persistence
+package memory
 
 import (
 	"container/list"

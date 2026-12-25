@@ -1,4 +1,4 @@
-package persistence_test
+package memory
 
 import (
 	"strconv"
@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/persistence"
 )
 
 var savedAt = time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
@@ -31,7 +30,7 @@ func TestAJudgementIsFoundOnlyUntilItsTimeRunsOut(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			repository := persistence.NewConnectorAuthorizationVerdictRepository()
+			repository := NewConnectorAuthorizationVerdictRepository()
 			repository.Save("token-a", aLiveVerdict(), savedAt)
 
 			found, isFound := repository.Find("token-a", testCase.askedAt)
@@ -45,7 +44,7 @@ func TestAJudgementIsFoundOnlyUntilItsTimeRunsOut(t *testing.T) {
 }
 
 func TestAJudgementBelongsOnlyToTheTokenItWasMadeAbout(t *testing.T) {
-	repository := persistence.NewConnectorAuthorizationVerdictRepository()
+	repository := NewConnectorAuthorizationVerdictRepository()
 	repository.Save("token-a", aLiveVerdict(), savedAt)
 
 	_, isFound := repository.Find("token-b", savedAt)
@@ -54,7 +53,7 @@ func TestAJudgementBelongsOnlyToTheTokenItWasMadeAbout(t *testing.T) {
 }
 
 func TestSavingAgainAfterOthersRanOutKeepsTheFreshOne(t *testing.T) {
-	repository := persistence.NewConnectorAuthorizationVerdictRepository()
+	repository := NewConnectorAuthorizationVerdictRepository()
 	repository.Save("token-a", aLiveVerdict(), savedAt)
 	repository.Save("token-b", aLiveVerdict(), savedAt.Add(2*time.Minute))
 
@@ -76,7 +75,7 @@ func TestRanOutJudgementsStayUnfoundWhetherOrNotManyAreRemembered(t *testing.T) 
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			repository := persistence.NewConnectorAuthorizationVerdictRepository()
+			repository := NewConnectorAuthorizationVerdictRepository()
 			for index := range testCase.rememberedCount {
 				repository.Save("stale-"+strconv.Itoa(index), aLiveVerdict(), savedAt)
 			}
@@ -95,7 +94,7 @@ func TestRanOutJudgementsStayUnfoundWhetherOrNotManyAreRemembered(t *testing.T) 
 }
 
 func TestInvalidTokenFloodIsBoundedAndNeverEvictsActiveVerdicts(t *testing.T) {
-	repository := persistence.NewConnectorAuthorizationVerdictRepository()
+	repository := NewConnectorAuthorizationVerdictRepository()
 	inactiveVerdict := connectorauthorization.NewConnectorAuthorizationDomain(connectorauthorization.ConnectorAuthorizationInspectionVo{IsActive: false})
 
 	const activeCount = 50
@@ -127,7 +126,7 @@ func TestInvalidTokenFloodIsBoundedAndNeverEvictsActiveVerdicts(t *testing.T) {
 }
 
 func TestReplacingAVerdictAcrossBucketsDoesNotLeaveAStaleCopyBehind(t *testing.T) {
-	repository := persistence.NewConnectorAuthorizationVerdictRepository()
+	repository := NewConnectorAuthorizationVerdictRepository()
 	inactiveVerdict := connectorauthorization.NewConnectorAuthorizationDomain(connectorauthorization.ConnectorAuthorizationInspectionVo{IsActive: false})
 
 	repository.Save("token-x", aLiveVerdict(), savedAt)
@@ -139,7 +138,7 @@ func TestReplacingAVerdictAcrossBucketsDoesNotLeaveAStaleCopyBehind(t *testing.T
 }
 
 func TestConcurrentFindAndSaveAreRaceFree(t *testing.T) {
-	repository := persistence.NewConnectorAuthorizationVerdictRepository()
+	repository := NewConnectorAuthorizationVerdictRepository()
 	inactiveVerdict := connectorauthorization.NewConnectorAuthorizationDomain(connectorauthorization.ConnectorAuthorizationInspectionVo{IsActive: false})
 
 	var group sync.WaitGroup

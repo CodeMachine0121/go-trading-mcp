@@ -63,7 +63,7 @@ be covered by CODEOWNERS (or the platform's equivalent).
 
 - `internal/connectorauthorization/**`
 - `internal/controller/mcp_caller.go`
-- `internal/infrastructure/persistence/connector_authorization_verdict_repository.go`
+- `internal/infrastructure/memory/**`
 - `internal/infrastructure/tradingservice/connector_authorization_inspection_wire.go`
 - `internal/infrastructure/tradingservice/live_answer.go`
 - `internal/infrastructure/tradingservice/trading_service_proxy.go`

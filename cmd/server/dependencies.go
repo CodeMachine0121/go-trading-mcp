@@ -11,7 +11,7 @@ import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/controller"
 	_interface "github.com/CodeMachine0121/go-trading-mcp/internal/domain/interface"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/service"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/persistence"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/memory"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
 )
 
@@ -21,7 +21,7 @@ func buildHttpHandler(applicationConfig ApplicationConfig) http.Handler {
 	connectorAuthorizationHandler := connectorauthorization.NewHandler(
 		connectorauthorization.NewConnectorAuthorizationUseCase(
 			tradingServiceProxy,
-			persistence.NewConnectorAuthorizationVerdictRepository(),
+			memory.NewConnectorAuthorizationVerdictRepository(),
 			time.Now,
 			applicationConfig.ProtectedResourceUrl(),
 		),

@@ -32,7 +32,7 @@
 | Domain Service（application 的唯一入口） | `internal/domain/service/` |
 | 用例編排，只拿得到 DTO | `internal/application/` |
 | MCP 的入口、gzip | `internal/controller/` |
-| 授權確認結果的短暫記憶 | `internal/infrastructure/persistence/` |
+| 授權確認結果的短暫記憶 | `internal/infrastructure/memory/` |
 | 呼叫交易服務 | `internal/infrastructure/tradingservice/` |
 
 搬遷期間的規則：

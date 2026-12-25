@@ -12,7 +12,7 @@ import (
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/persistence"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/memory"
 )
 
 const jamesAccessToken = "james-token"
@@ -34,7 +34,7 @@ func newGatekeeper(t *testing.T) *gatekeeper {
 	return &gatekeeper{
 		connectorAuthorization: connectorauthorization.NewConnectorAuthorizationUseCase(
 			connectorAuthorizationProxy,
-			persistence.NewConnectorAuthorizationVerdictRepository(),
+			memory.NewConnectorAuthorizationVerdictRepository(),
 			func() time.Time { return now },
 			protectedResourceUrl,
 		),
