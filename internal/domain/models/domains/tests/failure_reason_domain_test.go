@@ -23,6 +23,7 @@ func TestEachWayOfFailingAsksTheReaderForSomethingDifferent(t *testing.T) {
 		{"等待交易服務回覆逾時", domains.ErrTradingServiceTimedOut, dto.ToolOutcomeTradingServiceTimedOut},
 		{"底層截止逾時", context.DeadlineExceeded, dto.ToolOutcomeTradingServiceTimedOut},
 		{"交易服務不在", domains.ErrTradingServiceUnreachable, dto.ToolOutcomeTradingServiceUnreachable},
+		{"交易服務的回答太大", domains.ErrTradingServiceAnswerTooLarge, dto.ToolOutcomeTradingServiceAnswerTooLarge},
 		{"其他沒見過的狀況", errors.New("something else"), dto.ToolOutcomeTradingServiceUnreachable},
 	}
 

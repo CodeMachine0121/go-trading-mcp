@@ -34,6 +34,11 @@ func (failureReasonDomain FailureReasonDomain) ToToolResultDto() dto.ToolResultD
 			Outcome: dto.ToolOutcomeTradingServiceTimedOut,
 			Content: ErrTradingServiceTimedOut.Error() + "：" + failureReasonDomain.cause.Error(),
 		}
+	case errors.Is(failureReasonDomain.cause, ErrTradingServiceAnswerTooLarge):
+		return dto.ToolResultDto{
+			Outcome: dto.ToolOutcomeTradingServiceAnswerTooLarge,
+			Content: failureReasonDomain.cause.Error(),
+		}
 	case errors.Is(failureReasonDomain.cause, ErrTradingServiceUnreachable):
 		return dto.ToolResultDto{
 			Outcome: dto.ToolOutcomeTradingServiceUnreachable,

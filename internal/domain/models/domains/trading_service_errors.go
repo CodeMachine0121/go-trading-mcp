@@ -11,6 +11,13 @@ import "errors"
 // spends its retries rewriting a request that was fine.
 var ErrTradingServiceUnreachable = errors.New("連不到交易服務")
 
+// ErrTradingServiceAnswerTooLarge is what an answer over the most this connector reads
+// gets said about it. Cut short it would be broken JSON that reads as a success.
+//
+// The trading service has already done what was asked, so this must not read as an
+// invitation to send the same thing again.
+var ErrTradingServiceAnswerTooLarge = errors.New("交易服務的回答太大，外掛沒有轉交。交易服務已經處理了這次請求，請勿直接原樣重送；請縮小範圍後再決定下一步")
+
 // ErrTradingServiceTimedOut is what an ask that waited past its limit without a
 // finished answer gets said about it.
 //

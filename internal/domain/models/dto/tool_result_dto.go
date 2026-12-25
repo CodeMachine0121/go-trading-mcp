@@ -16,6 +16,9 @@ const (
 	// (or was in flight) and exceeded this connector's wait limit. The trading
 	// service may still be running it, so callers must not blindly resend verbatim.
 	ToolOutcomeTradingServiceTimedOut ToolOutcome = "tradingServiceTimedOut"
+	// ToolOutcomeTradingServiceAnswerTooLarge means the trading service did it, but its
+	// answer is larger than this connector reads, so none of it is handed on.
+	ToolOutcomeTradingServiceAnswerTooLarge ToolOutcome = "tradingServiceAnswerTooLarge"
 	// ToolOutcomeReconnectRequired means the person must reconnect from Claude Code.
 	ToolOutcomeReconnectRequired ToolOutcome = "reconnectRequired"
 	// ToolOutcomeUnknownTool means this connector does not do that.

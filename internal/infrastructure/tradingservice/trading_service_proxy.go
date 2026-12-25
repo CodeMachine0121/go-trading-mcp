@@ -99,12 +99,21 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 	}
 	defer drainAndClose(httpResponse.Body)
 
-	content, readError := io.ReadAll(io.LimitReader(httpResponse.Body, answerSizeCeiling))
+	// One byte past the ceiling tells an answer that just fits from one that was cut.
+	content, readError := io.ReadAll(io.LimitReader(httpResponse.Body, answerSizeCeiling+1))
 	if readError != nil {
 		return vo.TradingServiceResponseVo{}, tradingServiceProxy.transportError(askCtx, readError)
 	}
 
-	return tradingServiceProxy.responseOf(httpResponse.StatusCode, string(content)), nil
+	response := tradingServiceProxy.responseOf(
+		httpResponse.StatusCode, string(content[:min(len(content), answerSizeCeiling)]))
+	// A refusal that was cut is still a refusal, and an unknown identity still asks to reconnect.
+	if response.Outcome == vo.TradingServiceSucceeded && len(content) > answerSizeCeiling {
+		return vo.TradingServiceResponseVo{}, fmt.Errorf(
+			"%w：超過 %d MiB", domains.ErrTradingServiceAnswerTooLarge, answerSizeCeiling>>20)
+	}
+
+	return response, nil
 }
 
 func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(

@@ -263,20 +263,47 @@ func TestAStreamThatBreaksMidWayIsNotReportedAsAQuietMarket(t *testing.T) {
 		"說成「這段時間沒有更新」會讓人去看市場，而該看的是線路")
 }
 
-func TestAnAnswerIsReadOnlyUpToACeiling(t *testing.T) {
-	proxy, _ := standingInFor(t, func(writer http.ResponseWriter) {
-		writer.Header().Set("Content-Type", "application/json")
-		for range 40 {
-			_, _ = writer.Write([]byte(strings.Repeat("x", 1<<20)))
-		}
-	})
+func TestAnAnswerOverTheCeilingIsNeverHandedOnCutAsASuccess(t *testing.T) {
+	const ceiling = 16 << 20
+	tests := []struct {
+		name        string
+		status      int
+		size        int
+		wantOutcome vo.TradingServiceOutcome
+		wantErr     error
+	}{
+		{name: "Success: an answer of exactly the ceiling is whole", status: http.StatusOK, size: ceiling,
+			wantOutcome: vo.TradingServiceSucceeded},
+		{name: "Failure: one byte more is too large", status: http.StatusOK, size: ceiling + 1,
+			wantErr: domains.ErrTradingServiceAnswerTooLarge},
+		{name: "Failure: a far larger answer is too large", status: http.StatusOK, size: 40 << 20,
+			wantErr: domains.ErrTradingServiceAnswerTooLarge},
+		{name: "Success: a refusal stays a refusal, cut at the ceiling", status: http.StatusBadRequest, size: ceiling + 1,
+			wantOutcome: vo.TradingServiceRefused},
+		{name: "Success: an unknown identity still asks to reconnect", status: http.StatusUnauthorized, size: ceiling + 1,
+			wantOutcome: vo.TradingServiceIdentityNotRecognized},
+	}
 
-	response, sendError := proxy.Send(context.Background(),
-		vo.TradingServiceRequestVo{Verb: vo.RequestVerbRead, Path: "/k-candles"}, "")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			proxy, _ := standingInFor(t, func(writer http.ResponseWriter) {
+				writer.WriteHeader(tt.status)
+				_, _ = writer.Write([]byte(strings.Repeat("x", tt.size)))
+			})
 
-	require.NoError(t, sendError)
-	assert.LessOrEqual(t, len(response.Content), 16<<20,
-		"沒有上限的讀取會讓一個意外的大回應變成整個外掛的死亡——連帶帶走每個人的登入")
+			response, sendError := proxy.Send(context.Background(),
+				vo.TradingServiceRequestVo{Verb: vo.RequestVerbRead, Path: "/k-candles"}, "")
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, sendError, tt.wantErr)
+				assert.Empty(t, response.Content)
+				return
+			}
+			require.NoError(t, sendError)
+			assert.Equal(t, tt.wantOutcome, response.Outcome)
+			assert.Len(t, response.Content, ceiling)
+		})
+	}
 }
 
 func TestAnAskThatWaitsLongerOutlastsTheUsualWait(t *testing.T) {
@@ -523,11 +550,10 @@ func TestAnOversizedAnswerStopsDrainingAtTheCeiling(t *testing.T) {
 	proxy := tradingservice.NewTradingServiceProxy(standIn.URL, 5*time.Second)
 
 	startedAt := time.Now()
-	response, sendError := proxy.Send(context.Background(),
+	_, sendError := proxy.Send(context.Background(),
 		vo.TradingServiceRequestVo{Verb: vo.RequestVerbRead, Path: "/k-candles"}, "")
 
-	require.NoError(t, sendError)
-	assert.Equal(t, 16<<20, len(response.Content))
+	require.ErrorIs(t, sendError, domains.ErrTradingServiceAnswerTooLarge)
 	assert.Less(t, time.Since(startedAt), 2*time.Second,
 		"bounded drain must close after 64 KiB rather than waiting for the rest of a runaway body")
 }

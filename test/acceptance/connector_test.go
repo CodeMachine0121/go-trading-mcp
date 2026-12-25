@@ -88,6 +88,19 @@ func TestConnector_RefusesAnEmptyPathValueWithoutAskingTheTradingService(t *test
 	}
 }
 
+func TestConnector_SaysWhenAnAnswerIsTooLargeToHandOn(t *testing.T) {
+	tooLarge := []byte(`["` + strings.Repeat("x", 16<<20) + `"]`)
+	backend := startBackendStandIn(t, answerWith(http.StatusOK, tooLarge))
+
+	reply := startConnector(t, backend.URL).CallTool(t, readBotTool, readBotArguments)
+
+	assert.True(t, reply.IsError)
+	require.Less(t, len(reply.Text), 1000, "no part of the answer is handed on")
+	assert.Equal(t, "交易服務的回答太大，外掛沒有轉交。交易服務已經處理了這次請求，請勿直接原樣重送；"+
+		"請縮小範圍後再決定下一步：超過 16 MiB", reply.Text)
+	assert.Len(t, backend.Received(), 1)
+}
+
 func TestConnector_GivesUpOnASlowTradingServiceWithoutAskingTwice(t *testing.T) {
 	backend := startBackendStandIn(t, func(_ http.ResponseWriter, request *http.Request) { <-request.Context().Done() })
 
