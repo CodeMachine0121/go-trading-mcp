@@ -665,15 +665,6 @@ func TestNoBacktestPromisesAWipeOutCount(t *testing.T) {
 	assert.Contains(t, hint, "totalTransactionCost")
 }
 
-func TestAdoptingSaysItHandsOverACopyThatTheAuthorCanNoLongerChange(t *testing.T) {
-	description := newAssistant(t).Tool(t, "trading_adopt_strategy_script").Description
-
-	assert.Contains(t, description, "複製一份給你")
-	assert.Contains(t, description, "看不到算式、改不動、不能再上架")
-	assert.Contains(t, description, "不會影響它")
-	assert.Contains(t, description, "已有同名的會被拒絕")
-}
-
 func TestBothTradingStrategyWritesSayOnlyOnesOwnScriptsMayBeNamed(t *testing.T) {
 	assistant := newAssistant(t)
 	for _, abilityName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {

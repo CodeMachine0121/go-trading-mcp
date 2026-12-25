@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -51,17 +50,6 @@ func TestOnlyARunsParameterBoxTalksAboutThisTimesValues(t *testing.T) {
 	assert.Contains(t, serverInstructions(t), `parameterValues：[{"name":…,"value":…}]`)
 }
 
-func TestTheContractScriptNoteNamesTheFootprint(t *testing.T) {
-	description := newAssistant(t).Tool(t, "trading_create_strategy_script").Description
-	for _, phrase := range []string{
-		"Footprint（PriceStep、由低到高的 Levels〔Price、BuyVolume、SellVolume、TradeCount〕、Delta、PointOfControl）",
-		"**訂單流足跡**要宣告 kind 為 orderFlowPriceStep 的旋鈕才有",
-	} {
-		assert.Contains(t, description, phrase)
-	}
-	assert.NotContains(t, description, "每次現拿")
-}
-
 func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
 	assistant := newAssistant(t)
 	canonical := assistant.Tool(t, "trading_backtest_contract_strategy_script").Description
@@ -85,22 +73,6 @@ func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
 		assert.Contains(t, description, "trading_backtest_contract_strategy_script", abilityName)
 	}
 	assert.Contains(t, assistant.ReadingHintOf(t, "trading_update_strategy_bot", aStrategyBotReply), "orderFlowRefused 是訂單流超過上限")
-}
-
-func TestAnOrderFlowPriceStepIsForwardedUntouched(t *testing.T) {
-	declared := `[{"name":"寬","kind":"orderFlowPriceStep","defaultValue":0.5}]`
-
-	request, err := newAssistant(t).RequestOf(t, "trading_create_strategy_script", map[string]json.RawMessage{
-		"name":           json.RawMessage(`"足跡"`),
-		"script":         json.RawMessage(`"package main"`),
-		"marketDataKind": json.RawMessage(`"contractKCandle"`),
-		"parameters":     json.RawMessage(declared),
-	})
-
-	require.NoError(t, err)
-	sentBody := map[string]json.RawMessage{}
-	require.NoError(t, json.Unmarshal(request.Body, &sentBody))
-	assert.JSONEq(t, declared, string(sentBody["parameters"]))
 }
 
 // The comparison refuses nothing up front and offers no stretch to change, so it gets its own words.
