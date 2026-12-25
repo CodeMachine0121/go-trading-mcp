@@ -8,6 +8,7 @@ import (
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/contractkcandle"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/health"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/memory"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
@@ -106,6 +107,12 @@ func buildMcpServer(
 	health.Register(server, router, health.Deps{ToolHandler: toolHandler})
 	user.Register(server, user.Deps{ToolHandler: toolHandler})
 	kcandle.Register(server, kcandle.Deps{ToolHandler: toolHandler})
+	contractkcandle.Register(server, contractkcandle.Deps{
+		ToolHandler: toolHandler,
+		CondenseKCandleSeries: func(content string) string {
+			return kcandle.NewKCandleSeriesResponseDomain(content).ToCondensedContent()
+		},
+	})
 
 	return server
 }
