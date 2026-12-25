@@ -28,17 +28,14 @@ type gatekeeper struct {
 func newGatekeeper(t *testing.T) *gatekeeper {
 	t.Helper()
 
-	controller := gomock.NewController(t)
-	connectorAuthorizationProxy := connectorauthorization.NewMockConnectorAuthorizationProxy(controller)
+	connectorAuthorizationProxy := connectorauthorization.NewMockConnectorAuthorizationProxy(gomock.NewController(t))
 	now := firstCallAt
-	clock := connectorauthorization.NewMockClock(controller)
-	clock.EXPECT().Now().DoAndReturn(func() time.Time { return now }).AnyTimes()
 
 	return &gatekeeper{
 		connectorAuthorization: connectorauthorization.NewConnectorAuthorizationUseCase(
 			connectorAuthorizationProxy,
 			persistence.NewConnectorAuthorizationVerdictRepository(),
-			clock,
+			func() time.Time { return now },
 			protectedResourceUrl,
 		),
 		tradingService: connectorAuthorizationProxy,

@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-//go:generate go tool mockgen -source=repository.go -destination=repository_mock.go -package=connectorauthorization -mock_names=IConnectorAuthorizationProxy=MockConnectorAuthorizationProxy,IConnectorAuthorizationVerdictRepository=MockConnectorAuthorizationVerdictRepository,IClock=MockClock
+//go:generate go tool mockgen -source=repository.go -destination=repository_mock.go -package=connectorauthorization -mock_names=IConnectorAuthorizationProxy=MockConnectorAuthorizationProxy,IConnectorAuthorizationVerdictRepository=MockConnectorAuthorizationVerdictRepository
 
 // IConnectorAuthorizationProxy asks whoever grants the authorizations about one of them.
 type IConnectorAuthorizationProxy interface {
@@ -16,8 +16,4 @@ type IConnectorAuthorizationProxy interface {
 type IConnectorAuthorizationVerdictRepository interface {
 	Find(accessToken string, now time.Time) (ConnectorAuthorizationDomain, bool)
 	Save(accessToken string, verdict ConnectorAuthorizationDomain, now time.Time)
-}
-
-type IClock interface {
-	Now() time.Time
 }

@@ -1,6 +1,9 @@
 package connectorauthorization
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // ConnectorAuthorizationUseCase says whether an authorization was granted to this connector.
 type ConnectorAuthorizationUseCase struct {
@@ -11,14 +14,14 @@ type ConnectorAuthorizationUseCase struct {
 func NewConnectorAuthorizationUseCase(
 	connectorAuthorizationProxy IConnectorAuthorizationProxy,
 	connectorAuthorizationVerdictRepository IConnectorAuthorizationVerdictRepository,
-	clock IClock,
+	now func() time.Time,
 	protectedResourceUrl string,
 ) *ConnectorAuthorizationUseCase {
 	return &ConnectorAuthorizationUseCase{
 		verdictInspections: &verdictInspections{
 			connectorAuthorizationProxy:             connectorAuthorizationProxy,
 			connectorAuthorizationVerdictRepository: connectorAuthorizationVerdictRepository,
-			clock:                                   clock,
+			now:                                     now,
 		},
 		protectedResourceUrl: protectedResourceUrl,
 	}

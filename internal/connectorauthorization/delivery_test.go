@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/clock"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/persistence"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/tradingservice"
 )
@@ -35,7 +34,7 @@ func guardedConnector(t *testing.T, introspectionAnswers http.HandlerFunc) (*htt
 		connectorauthorization.NewConnectorAuthorizationUseCase(
 			tradingservice.NewTradingServiceProxy(tradingServiceStandIn.URL, 5*time.Second),
 			persistence.NewConnectorAuthorizationVerdictRepository(),
-			clock.NewClock(),
+			time.Now,
 			protectedResourceUrl,
 		),
 		protectedResourceUrl, resourceMetadataUrl, authorizationServerUrl)
@@ -198,7 +197,7 @@ func TestATimedOutIntrospectionIsNotAnsweredAsARejectedAuthorizationOrUnreachabl
 		connectorauthorization.NewConnectorAuthorizationUseCase(
 			tradingservice.NewTradingServiceProxy(tradingServiceStandIn.URL, 80*time.Millisecond),
 			persistence.NewConnectorAuthorizationVerdictRepository(),
-			clock.NewClock(),
+			time.Now,
 			protectedResourceUrl,
 		),
 		protectedResourceUrl, resourceMetadataUrl, authorizationServerUrl)

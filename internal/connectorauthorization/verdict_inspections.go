@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"time"
 
 	"golang.org/x/sync/singleflight"
 )
@@ -13,7 +14,7 @@ import (
 type verdictInspections struct {
 	connectorAuthorizationProxy             IConnectorAuthorizationProxy
 	connectorAuthorizationVerdictRepository IConnectorAuthorizationVerdictRepository
-	clock                                   IClock
+	now                                     func() time.Time
 	running                                 singleflight.Group
 }
 
@@ -23,14 +24,14 @@ func (i *verdictInspections) VerdictOn(
 	ctx context.Context,
 	accessToken string,
 ) (ConnectorAuthorizationDomain, error) {
-	if verdict, isRemembered := i.connectorAuthorizationVerdictRepository.Find(accessToken, i.clock.Now()); isRemembered {
+	if verdict, isRemembered := i.connectorAuthorizationVerdictRepository.Find(accessToken, i.now()); isRemembered {
 		return verdict, nil
 	}
 
 	fingerprint := sha256.Sum256([]byte(accessToken))
 	results := i.running.DoChan(hex.EncodeToString(fingerprint[:]), func() (any, error) {
 		// A question that ended just before this one began has already been answered.
-		if verdict, isRemembered := i.connectorAuthorizationVerdictRepository.Find(accessToken, i.clock.Now()); isRemembered {
+		if verdict, isRemembered := i.connectorAuthorizationVerdictRepository.Find(accessToken, i.now()); isRemembered {
 			return verdict, nil
 		}
 
@@ -43,7 +44,7 @@ func (i *verdictInspections) VerdictOn(
 		}
 
 		verdict := NewConnectorAuthorizationDomain(inspection)
-		i.connectorAuthorizationVerdictRepository.Save(accessToken, verdict, i.clock.Now())
+		i.connectorAuthorizationVerdictRepository.Save(accessToken, verdict, i.now())
 
 		return verdict, nil
 	})
