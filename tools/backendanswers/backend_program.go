@@ -111,7 +111,8 @@ func (p *backendProgram) Migrate(ctx context.Context, database *throwawayDatabas
 	return nil
 }
 
-// Start returns once the service answers.
+// Start returns once the service is healthy. Any other answer may come from a service that is not ready, or from another
+// program that took the port first.
 func (p *backendProgram) Start(ctx context.Context, setting string) error {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -140,14 +141,17 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 	for {
 		if response, err := http.Get(p.URL + "/health"); err == nil {
 			_, _ = io.Copy(io.Discard, response.Body)
-			return response.Body.Close()
+			_ = response.Body.Close()
+			if response.StatusCode == http.StatusOK {
+				return nil
+			}
 		}
 		select {
 		case <-p.ended:
 			p.running = nil
 			return fmt.Errorf("the trading service ended while starting: %w\n%s", p.endError, p.output.String())
 		case <-deadline:
-			return errors.Join(fmt.Errorf("the trading service did not answer within %s", programStartLimit), p.Stop())
+			return errors.Join(fmt.Errorf("the trading service was not healthy within %s", programStartLimit), p.Stop())
 		case <-ctx.Done():
 			return errors.Join(ctx.Err(), p.Stop())
 		case <-time.After(100 * time.Millisecond):
@@ -155,23 +159,26 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 	}
 }
 
-// Stop does nothing when the service is not running.
+// Stop does nothing when the service is not running. It returns only once the service has ended, also when the signal
+// fails: until then the service may still write its output.
 func (p *backendProgram) Stop() error {
 	if p.running == nil {
 		return nil
 	}
 	stopping := p.running
 	p.running = nil
-	if err := stopping.Process.Signal(syscall.SIGTERM); err != nil {
-		return fmt.Errorf("stop the trading service: %w", err)
+	signalError := stopping.Process.Signal(syscall.SIGTERM)
+	if signalError != nil {
+		signalError = fmt.Errorf("stop the trading service: %w", signalError)
 	}
 	select {
 	case <-p.ended:
-		return nil
+		return signalError
 	case <-time.After(programStopLimit):
 		_ = stopping.Process.Kill()
 		<-p.ended
-		return fmt.Errorf("the trading service did not stop within %s and was killed", programStopLimit)
+		return errors.Join(signalError,
+			fmt.Errorf("the trading service did not stop within %s and was killed", programStopLimit))
 	}
 }
 

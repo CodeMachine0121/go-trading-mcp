@@ -127,14 +127,25 @@ func tryStartConnector(t *testing.T, backendURL string, settings []string) (*con
 			return nil, false
 		case <-time.After(20 * time.Millisecond):
 		}
-		if response, err := http.Get(started.URL + "/health"); err == nil {
-			_ = response.Body.Close()
+		if started.IsHealthy() {
 			return started, true
 		}
 	}
 	require.FailNow(t, "the connector did not answer in time", started.output.String())
 
 	return nil, false
+}
+
+// IsHealthy reports whether the program itself answers. Any other answer may come from another program that took the
+// port first.
+func (c *connector) IsHealthy() bool {
+	request, err := http.NewRequest(http.MethodGet, c.URL+"/health", nil)
+	if err != nil {
+		return false
+	}
+	answer, err := send(request)
+
+	return err == nil && answer.status == http.StatusOK
 }
 
 // AskToStop sends the signal a deployment stops the program with.

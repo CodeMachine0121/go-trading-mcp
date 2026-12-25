@@ -44,17 +44,13 @@ func (apiToolService *ApiToolService) ListApiTools() []dto.ToolDefinitionDto {
 	return definitionDtos
 }
 
+// CallApiTool expects one of the names ListApiTools lists. The MCP server refuses any other name before it gets here,
+// because those are the only ones registered on it.
 func (apiToolService *ApiToolService) CallApiTool(
 	ctx context.Context,
 	toolCallDto dto.ToolCallDto,
 ) dto.ToolResultDto {
-	apiTool, isKnown := apiToolService.apiToolsPerNames[toolCallDto.ToolName]
-	if !isKnown {
-		return dto.ToolResultDto{
-			Outcome: dto.ToolOutcomeUnknownTool,
-			Content: fmt.Sprintf("這個外掛不會「%s」這件事", toolCallDto.ToolName),
-		}
-	}
+	apiTool := apiToolService.apiToolsPerNames[toolCallDto.ToolName]
 
 	request, buildError := apiTool.BuildRequest(
 		domains.NewToolArgumentsDomain(toolCallDto.Arguments))

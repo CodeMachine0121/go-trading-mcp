@@ -75,6 +75,57 @@ func TestConnector_PassesOnWhatWentWrong(t *testing.T) {
 	}
 }
 
+func TestConnector_RefusesAnEmptyPathValueWithoutAskingTheTradingService(t *testing.T) {
+	backend := startBackendStandIn(t, answerWith(http.StatusOK, []byte(`{}`)))
+	connector := startConnector(t, backend.URL)
+	for _, arguments := range []string{`{"id":null}`, `{"id":""}`, `{}`} {
+		t.Run(arguments, func(t *testing.T) {
+			reply := connector.CallTool(t, "trading_delete_strategy_script", json.RawMessage(arguments))
+
+			assert.Equal(t, toolReply{Text: "必填欄位沒有填：id", IsError: true}, reply)
+			assert.Empty(t, backend.Received())
+		})
+	}
+}
+
+func TestConnector_RefusesAPathValueThatNamesSomethingElseWithoutAskingTheTradingService(t *testing.T) {
+	backend := startBackendStandIn(t, answerWith(http.StatusOK, []byte(`{}`)))
+	connector := startConnector(t, backend.URL)
+	for _, arguments := range []string{`{"id":"."}`, `{"id":".."}`, `{"id":"1/publication"}`} {
+		t.Run(arguments, func(t *testing.T) {
+			reply := connector.CallTool(t, "trading_delete_strategy_script", json.RawMessage(arguments))
+
+			assert.Equal(t, toolReply{Text: "放進網址的欄位不能是「.」或「..」，也不能含有「/」：id", IsError: true}, reply)
+			assert.Empty(t, backend.Received())
+		})
+	}
+}
+
+func TestConnector_RefusesAToolItDoesNotOfferWithoutAskingTheTradingService(t *testing.T) {
+	backend := startBackendStandIn(t, answerWith(http.StatusOK, []byte(`{}`)))
+	connector := startConnector(t, backend.URL)
+
+	answer := connector.Ask(t, callToolMessage(t, "trading_place_an_order", json.RawMessage(`{}`)))
+
+	assert.JSONEq(t, `{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"unknown tool \"trading_place_an_order\""}}`,
+		string(answer.body))
+	assert.Empty(t, backend.Received())
+	assert.NotContains(t, connector.output.String(), "trading_place_an_order", "the call never reaches the code of the connector")
+}
+
+func TestConnector_SaysWhenAnAnswerIsTooLargeToHandOn(t *testing.T) {
+	tooLarge := []byte(`["` + strings.Repeat("x", 16<<20) + `"]`)
+	backend := startBackendStandIn(t, answerWith(http.StatusOK, tooLarge))
+
+	reply := startConnector(t, backend.URL).CallTool(t, readBotTool, readBotArguments)
+
+	assert.True(t, reply.IsError)
+	require.Less(t, len(reply.Text), 1000, "no part of the answer is handed on")
+	assert.Equal(t, "交易服務的回答太大，外掛沒有轉交。交易服務已經處理了這次請求，請勿直接原樣重送；"+
+		"請縮小範圍後再決定下一步：超過 16 MiB", reply.Text)
+	assert.Len(t, backend.Received(), 1)
+}
+
 func TestConnector_GivesUpOnASlowTradingServiceWithoutAskingTwice(t *testing.T) {
 	backend := startBackendStandIn(t, func(_ http.ResponseWriter, request *http.Request) { <-request.Context().Done() })
 

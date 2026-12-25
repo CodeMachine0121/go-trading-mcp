@@ -84,15 +84,6 @@ func TestNotReachingTheTradingServiceIsNotToldAsTheCallersMistake(t *testing.T) 
 	assert.NotContains(t, resultDto.Content, "重新連線")
 }
 
-func TestAnAbilityThisConnectorDoesNotHaveIsSaidSoRatherThanAttempted(t *testing.T) {
-	connector := newConnector(t, checkHealth())
-
-	resultDto := connector.call("trading_place_an_order", jamesAccessToken)
-
-	assert.Equal(t, dto.ToolOutcomeUnknownTool, resultDto.Outcome)
-	assert.Contains(t, resultDto.Content, "trading_place_an_order")
-}
-
 func TestAHalfFilledFormNamesTheMissingBoxAndIsNotSent(t *testing.T) {
 	connector := newConnector(t, domains.NewApiToolDomain(
 		"trading_sync_k_candle_history", "同步歷史", vo.RequestVerbSubmit, "/k-candles/history",
