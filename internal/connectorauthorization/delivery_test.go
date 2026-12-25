@@ -20,6 +20,10 @@ const (
 	protectedResourceURL   = "https://trading-mcp.example.com/mcp"
 	resourceMetadataURL    = "https://trading-mcp.example.com/.well-known/oauth-protected-resource/mcp"
 	authorizationServerURL = "https://trading-api.example.com"
+
+	// callTimeLimit ends a call nobody answers. An unexpected call to a mock ends the goroutine that made it, not the
+	// test, and the caller would wait for as long as go test lets it.
+	callTimeLimit = 5 * time.Second
 )
 
 // guardedConnector remembers no verdict. The trading service expects no call until a test says so.
@@ -60,7 +64,7 @@ func callConnector(t *testing.T, connectorURL string, authorization string) (int
 		request.Header.Set("Authorization", authorization)
 	}
 
-	response, err := http.DefaultClient.Do(request)
+	response, err := (&http.Client{Timeout: callTimeLimit}).Do(request)
 	require.NoError(t, err)
 	defer func() { _ = response.Body.Close() }()
 	body, err := io.ReadAll(response.Body)
