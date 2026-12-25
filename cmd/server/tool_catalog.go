@@ -2,39 +2,10 @@ package main
 
 import (
 	"slices"
-	"time"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
-
-// pathParameter is a value that names *which* thing, written into the address itself.
-// Naming a thing is never optional, so these are always required and always text.
-
-func pathParameter(name string, description string) apitool.ToolParameterVo {
-	return apitool.NewToolParameterVo(
-		name, apitool.ToolParameterKindString, description, true, apitool.ToolParameterInPath)
-}
-
-// queryParameter is a value that narrows what comes back.
-func queryParameter(
-	name string,
-	kind apitool.ToolParameterKind,
-	description string,
-	isRequired bool,
-) apitool.ToolParameterVo {
-	return apitool.NewToolParameterVo(name, kind, description, isRequired, apitool.ToolParameterInQuery)
-}
-
-// bodyParameter is a value that is part of what is being submitted.
-func bodyParameter(
-	name string,
-	kind apitool.ToolParameterKind,
-	description string,
-	isRequired bool,
-) apitool.ToolParameterVo {
-	return apitool.NewToolParameterVo(name, kind, description, isRequired, apitool.ToolParameterInBody)
-}
 
 // kCandlePriceParameters are the price and volume figures of one K candle.
 //
@@ -132,38 +103,32 @@ var backtestParameters = []apitool.ToolParameterVo{
 // kind of explanation goes is in the README. Second, nothing here repeats a rule the
 // trading service enforces — the descriptions explain, they do not validate.
 //
-// Three wait tiers exist beyond the usual one: the live peek, the long synchronous
-// abilities (indicator calculation, run-a-bot-now, watchlist adds, manual backfills)
-// and replays. The longer two are deliberately longer than the trading service's own
-// limits, so the trading service answers or refuses first rather than this connector
-// cutting the ask off and having it read as a retryable outage.
-func apiToolCatalog(
-	replayWaitLimit time.Duration,
-) (declared []apitool.ApiToolVo, built []apitool.ApiToolDomain) {
-	declared = slices.Concat(
+// Three wait tiers exist beyond the usual one: WaitTierLiveUpdate for the live peek, WaitTierLong
+// for the long synchronous abilities (indicator calculation, run-a-bot-now, watchlist adds, manual
+// backfills) and WaitTierBacktest for replays. The longer two are deliberately longer than the
+// trading service's own limits, so the trading service answers or refuses first rather than this
+// connector cutting the ask off and having it read as a retryable outage.
+func apiToolCatalog() []apitool.ApiToolVo {
+	return slices.Concat(
 		systemApiTools,
 		accountApiTools,
 		kCandleApiTools,
 		tradingSymbolApiTools,
-		indicatorApiTools,
 		contractApiTools,
-		chartDrawingApiTools,
-		symbolScreeningApiTools,
+		indicatorApiTools,
+		strategyScriptApiTools,
+		tradingStrategyApiTools,
+		backtestApiTools,
+		contractBacktestApiTools,
+		backtestRunApiTools,
 		strategyBotApiTools,
 		telegramDeliveryApiTools,
 		binanceTradingKeyApiTools,
-		strategyScriptApiTools,
-		tradingStrategyApiTools,
-		backtestRunApiTools,
-		backtestApiTools,
-		contractBacktestApiTools,
+		tradeJournalApiTools,
+		spotTradeJournalApiTools,
+		symbolScreeningApiTools,
+		chartDrawingApiTools,
 	)
-	built = slices.Concat(
-		tradeJournalApiTools(replayWaitLimit),
-		spotTradeJournalApiTools(replayWaitLimit),
-	)
-
-	return declared, built
 }
 
 var systemApiTools = []apitool.ApiToolVo{
