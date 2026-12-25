@@ -242,3 +242,48 @@ connector does not start: `api tool "trading_health" is declared twice`.
 - The replay tests that waited in `internal/domain` are `internal/backtest/delivery_test.go`.
 - `backtest` has one table instead of three. The tools are the same, and an assistant sees them sorted by name anyway.
 - 「遷移狀態」 of the architecture rules names only what has not moved.
+
+## Wave 3c: journal, settings and the composition root
+
+**Range:** `de02635..` up to the commit that adds this section. **Review:** not done yet.
+
+`tradejournal`, `telegramdelivery` and `binancetradingkey`, then `registerFeatures` with `newConnector`, then
+`instructions.go`. No `tool_catalog*.go` is left in production code.
+
+### Checked by the author
+
+| Check | Result |
+|---|---|
+| Every commit | build, vet, lint, `singleuse`, unit tests with `-race` and acceptance tests green; `test/acceptance/testdata` identical to `c751ce0` |
+| End of the wave | `go test -race -count=3 ./...` green; `go generate ./...` changes nothing |
+| Unit test functions | 427 → 427 |
+| Acceptance test functions | 24 → 24 |
+| Uncovered statements (§3.3) | 33 → 33, of 769 → 771 |
+| `singleuse` baseline | 5 → 1; one agreed exception, `cmd/server.registerFeatures` |
+| Changed expected values | none |
+| Imports (§1.3) | no feature imports another |
+
+### Do the guards still bite? (`DESIGN.md` §3.4)
+
+Each break was made in a copy of the sources.
+
+| Break | What failed |
+|---|---|
+| The long wait taken off `trading_add_to_watchlist` | `TestEveryToolWaitsAsLongAsWrittenHere`; goldens and acceptance tests stayed green, as before |
+| The verbs of adding to and removing from the watchlist swapped | `TestRequestGolden` only; no unit test |
+| `watchlist` left out of `registerFeatures` | `TestCatalogueGolden`, `TestConnector_ListsEveryTool`, `TestRequestGolden` and unit tests |
+| HTML escaped in `rawjson` | `TestCondenserGolden`, `TestCondenserGolden_Envelope` and unit tests |
+| One name declared in two features | the connector does not start: `api tool "trading_health" is declared twice` |
+| The long tier fed from the replay setting (not in the design) | `TestEveryToolWaitsAsLongAsWrittenHere`; no golden |
+
+### For the reviewer
+
+- **`ApplicationConfig.WaitLimits()` is new.** The catalogue tests register the features themselves now. Had the step
+  from setting to tier stayed inside `newConnector`, no test would have seen two of them mixed up; the last break above
+  shows that one does.
+- `registerFeatures` also registers `connectorauthorization`. The catalogue tests give it a handler without a use case,
+  because registering only serves the metadata.
+- `serverInstructions` in `tool_catalog_test.go` asks the whole connector, since the catalogue tests build a server
+  without instructions. Its assertions are unchanged.
+- `CLAUDE.md` and 「遷移狀態」 say that only the tests of the tools have not moved. The README and `UL-MAP.md` still name
+  `tool_catalog*.go` and `apiToolCatalog`; they follow with the other documents, as designed.
