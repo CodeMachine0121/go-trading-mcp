@@ -24,6 +24,16 @@ The rules are in `.claude/rules/`. This folder says only what is particular to t
 | Text for people | Traditional Chinese stays, word for word |
 | Names seen from outside | Tool names, schemas, environment variables, routes, headers and log keys stay, also those that read badly |
 
+## Decisions of the lead
+
+Given on 2026-12-25, before wave 1. They settle the three questions of `DESIGN.md` §8.
+
+| Question | Decision |
+|---|---|
+| `cmd/server.registerFeatures` in `tools/singleuse/exceptions.go` (A2) | Agreed. It is the **one** permanent exception |
+| Package names (A1) | They follow the trading service, as `DESIGN.md` §1.2 proposes |
+| Draft pull request (A10) | Opened after wave 1 |
+
 ## Size, measured on `c751ce0`
 
 | Measure | Value |
@@ -72,7 +82,7 @@ Decided here without asking. The lead may overturn any of them.
 | # | Judgement call | Why |
 |---|---|---|
 | A1 | **Package names follow the trading service, also where that differs from the 18 in the rules.** `account` → `user`; `authorization` → `connectorauthorization`; `marketdata` and `contractmarketdata` → `kcandle`, `contractkcandle`, `contractmarketdata`, `tradingsymbol`, `watchlist`; `contracttrade`, `spottrade` → part of `tradejournal` | Phase 0 left this open until now (its A10). `contractmarketdata` would otherwise mean 16 tools here and 3 there. The rules file is corrected in wave 2 |
-| A2 | One exception for `singleuse`: `cmd/server.registerFeatures` | The plan names this function, only the composition root calls it, and the tests wire the features through it. Cajex has the same exception. **`exceptions.go` asks for the owner's word: needed before wave 3c** |
+| A2 | One exception for `singleuse`: `cmd/server.registerFeatures` | The plan names this function, only the composition root calls it, and the tests wire the features through it. Cajex has the same exception. **Agreed**, see Decisions of the lead |
 | A3 | A tool is plain data (`ApiToolVo`). Its shortening rule is a function field, not the `IAnswerCondenser` of `MCP.md` §2.3 | An interface would need five empty types whose only content is one method; the rules forbid types without data of their own |
 | A4 | A tool names a **wait tier**, not a duration. The three limits are given once, to the engine | Declarations become constant tables, so one package can spread them over files by duty without private functions used once |
 | A5 | Tests of a moved file move with it, in the same commit. The 261 tests in `cmd/server` stay there until wave 6 | The rules ask for the first. The second keeps a witness that does not move while the tools do |
@@ -80,4 +90,4 @@ Decided here without asking. The lead may overturn any of them.
 | A7 | mockery runs as `go run github.com/vektra/mockery/v3@v3.9.2`, not as a `tool` of `go.mod` | Its dependencies stay out of our module, as with govulncheck. Tried: names and place come out as the rules want |
 | A8 | A repeated tool name still panics at start | Phase 0, A6: a programming mistake, before the server listens |
 | A9 | `main` is merged into the branch if it moves, never rebased | The reviews refer to commit ranges |
-| A10 | A **draft** pull request after wave 1 is recommended | CI runs only for pull requests and for `main`. Without one, Linux sees the code for the first time at the very end |
+| A10 | A **draft** pull request is opened after wave 1 | CI runs only for pull requests and for `main`. Without one, Linux sees the code for the first time at the very end |

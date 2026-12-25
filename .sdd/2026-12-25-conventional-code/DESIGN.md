@@ -366,7 +366,7 @@ The last commits of 3c:
 
 1. `refactor(server): register every feature in one place`: `registerFeatures(server, mux, toolHandler, …)` has one
    statement per feature; `newConnector(settings)` builds proxy, use cases, guard, gzip and listener. `apiToolCatalog`
-   and the three `build…` functions go. `registerFeatures` enters `exceptions.go` (**A2: owner's word first**).
+   and the three `build…` functions go. `registerFeatures` enters `exceptions.go` (A2, agreed).
 2. `refactor(server): keep the instructions in a file of their own`.
 
 Details:
@@ -507,7 +507,8 @@ only `cmd/server/tool_catalog*_test.go`; every path named in `REVIEW.md` exists.
 
 ## 8. For the lead
 
-1. **Owner's word** for `cmd/server.registerFeatures` in `tools/singleuse/exceptions.go`, before wave 3c (A2).
-2. **Package names** (A1) differ from `MCP.md` §2.2 and from today's rules file. Say so before wave 2 if they should
-   not.
-3. A **draft pull request** after wave 1 gives CI on Linux for every push (A10). It publishes and deploys nothing.
+All three were settled on 2026-12-25, see "Decisions of the lead" in [BRIEF.md](BRIEF.md):
+
+1. `cmd/server.registerFeatures` may enter `tools/singleuse/exceptions.go` in wave 3c (A2).
+2. The package names of §1.2 stand (A1).
+3. A draft pull request is opened after wave 1 (A10). It publishes and deploys nothing.
