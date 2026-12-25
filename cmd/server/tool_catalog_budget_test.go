@@ -1,15 +1,11 @@
 package main
 
 import (
-	"context"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // The budget every conversation pays before it starts. When something does not fit, move
@@ -21,37 +17,10 @@ const (
 	maximumInstructionCharacters = 2048
 	maximumReadingHintCharacters = 1000
 
-	// A sentence this long on more than two abilities belongs in the instructions.
-	longSentenceCharacters          = 30
-	maximumAbilitiesPerLongSentence = 2
+	// A sentence this long on more than two tools belongs in the instructions.
+	longSentenceCharacters      = 30
+	maximumToolsPerLongSentence = 2
 )
-
-// listedTools is the catalogue exactly as a connected assistant receives it.
-func listedTools(t *testing.T) *mcp.ListToolsResult {
-	t.Helper()
-
-	server := buildMcpServer(ApplicationConfig{
-		LiveUpdateWaitLimit:              10 * time.Second,
-		TradingServiceLongRequestTimeout: 210 * time.Second,
-		TradingServiceReplayTimeout:      300 * time.Second,
-	}, nil)
-
-	serverTransport, clientTransport := mcp.NewInMemoryTransports()
-	serverSession, connectServerError := server.Connect(context.Background(), serverTransport, nil)
-	require.NoError(t, connectServerError)
-	t.Cleanup(func() { _ = serverSession.Close() })
-
-	clientSession, connectClientError := mcp.NewClient(
-		&mcp.Implementation{Name: "budget-check", Version: "test"}, nil).
-		Connect(context.Background(), clientTransport, nil)
-	require.NoError(t, connectClientError)
-	t.Cleanup(func() { _ = clientSession.Close() })
-
-	listed, listError := clientSession.ListTools(context.Background(), nil)
-	require.NoError(t, listError)
-
-	return listed
-}
 
 // approximateTokensOf counts one for each Chinese or full-width character and one for
 // every four others. Only good for comparing one catalogue with another.
@@ -66,9 +35,9 @@ func approximateTokensOf(text string) int {
 	return wideCharacters + (utf8.RuneCountInString(text)-wideCharacters)/4
 }
 
-func TestNoLongSentenceIsRepeatedAcrossAbilities(t *testing.T) {
-	abilityNamesBySentence := map[string][]string{}
-	for _, definition := range everyDefinition() {
+func TestToolCatalog_NoLongSentenceIsRepeatedAcrossTools(t *testing.T) {
+	toolNamesBySentence := map[string][]string{}
+	for _, definition := range newAssistant(t).Tools() {
 		sentences := map[string]bool{}
 		for _, sentence := range strings.FieldsFunc(definition.Description, func(character rune) bool {
 			return strings.ContainsRune("。；\n", character)
@@ -76,15 +45,15 @@ func TestNoLongSentenceIsRepeatedAcrossAbilities(t *testing.T) {
 			sentences[strings.TrimSpace(sentence)] = true
 		}
 		for sentence := range sentences {
-			abilityNamesBySentence[sentence] = append(abilityNamesBySentence[sentence], definition.Name)
+			toolNamesBySentence[sentence] = append(toolNamesBySentence[sentence], definition.Name)
 		}
 	}
 
-	for sentence, abilityNames := range abilityNamesBySentence {
+	for sentence, toolNames := range toolNamesBySentence {
 		if utf8.RuneCountInString(sentence) < longSentenceCharacters {
 			continue
 		}
-		assert.LessOrEqualf(t, len(abilityNames), maximumAbilitiesPerLongSentence,
-			"這一句寫在太多能力上，搬進系統說明：「%s」 %v", sentence, abilityNames)
+		assert.LessOrEqualf(t, len(toolNames), maximumToolsPerLongSentence,
+			"這一句寫在太多能力上，搬進系統說明：「%s」 %v", sentence, toolNames)
 	}
 }

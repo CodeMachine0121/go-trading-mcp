@@ -11,7 +11,7 @@ const (
 	wholePeriod  = `"startTime":"2026-01-01T00:00:00Z","endTime":"2026-02-10T23:59:00Z","aggregationInterval":"1h"`
 	costs        = `"entryCostPercentage":"0.1","exitCostPercentage":"0.1"`
 	money        = `"initialCapital":"10000","positionSizingMode":"allIn",` + costs
-	spotReplay   = `"strategyScriptId":{belowAverage},"symbol":"ALPHAUSDT",` + wholePeriod + `,` + money
+	spotBacktest = `"strategyScriptId":{belowAverage},"symbol":"ALPHAUSDT",` + wholePeriod + `,` + money
 	leveraged    = `"strategyScriptId":{belowAverageContract},"symbol":"ALPHAUSDT",` + wholePeriod + `,` + money + `,"leverage":"3","slippagePercentage":"0.05","tradingMode":"longShort"`
 	accumulation = `"executionMode":"dcaAccumulation","allowScaleIn":true,"orderSizing":{"mode":"fixedAmount","value":"500"},` +
 		`"recurringDeposit":{"amount":"1000","interval":"monthly","depositDay":"firstTradingDay","forceDeployDaysBeforeEnd":1}`
@@ -21,8 +21,8 @@ const (
 	seriesPeriod = `symbol=ALPHAUSDT&startTime=2026-01-01T00:00:00Z&endTime=2026-01-15T23:59:00Z&interval=1h`
 )
 
-// recordingPlan is everything that is asked, in order. Two users take part: "reader" asks for every answer, and
-// "publisher" only publishes a script that the reader adopts.
+// recordingPlan is every request, in order. Two users take part: "reader" sends for every answer, and "publisher" only
+// publishes a script that the reader adopts.
 var recordingPlan = slices.Concat(
 	[]stepVo{
 		{method: "POST", route: "/users", body: `{"email":"reader@example.com","password":"made-up-Passw0rd"}`},
@@ -50,32 +50,32 @@ var recordingPlan = slices.Concat(
 		{user: "reader", method: "GET", route: "/contract-k-candles/series?" + seriesPeriod, keepsAs: "contract_k_candle_series.json"},
 	},
 
-	replayVo{keepsAs: "backtest_spot.json", route: "/backtests", expects: finished, body: `{` + spotReplay + `}`}.Steps(),
-	replayVo{keepsAs: "backtest_split.json", route: "/backtests", expects: finished,
-		body: `{` + spotReplay + `,"validationStartTime":"2026-01-29T00:00:00Z"}`}.Steps(),
-	replayVo{keepsAs: "backtest_contract.json", route: "/contract-backtests", expects: finished, body: `{` + leveraged + `}`}.Steps(),
-	replayVo{keepsAs: "backtest_many_trades.json", route: "/backtests", expects: finished,
+	backtestVo{keepsAs: "backtest_spot.json", route: "/backtests", expects: finished, body: `{` + spotBacktest + `}`}.Steps(),
+	backtestVo{keepsAs: "backtest_split.json", route: "/backtests", expects: finished,
+		body: `{` + spotBacktest + `,"validationStartTime":"2026-01-29T00:00:00Z"}`}.Steps(),
+	backtestVo{keepsAs: "backtest_contract.json", route: "/contract-backtests", expects: finished, body: `{` + leveraged + `}`}.Steps(),
+	backtestVo{keepsAs: "backtest_many_trades.json", route: "/backtests", expects: finished,
 		body: `{"strategyScriptId":{everyFourHours},"symbol":"ALPHAUSDT",` + wholePeriod + `,` + money + `}`}.Steps(),
-	replayVo{keepsAs: "backtest_smart_dca.json", route: "/backtests", expects: finished,
+	backtestVo{keepsAs: "backtest_smart_dca.json", route: "/backtests", expects: finished,
 		body: `{"strategyScriptId":{belowAverage},"symbol":"ALPHAUSDT",` + wholePeriod + `,` + costs + `,` + accumulation + `}`}.Steps(),
-	replayVo{keepsAs: "backtest_portfolio.json", route: "/backtests", expects: finished,
+	backtestVo{keepsAs: "backtest_portfolio.json", route: "/backtests", expects: finished,
 		body: `{"strategyScriptId":{belowAverage},` + wholePeriod + `,` + money + `,` + portfolio + `}`}.Steps(),
-	replayVo{keepsAs: "backtest_portfolio_smart_dca.json", route: "/backtests", expects: finished,
+	backtestVo{keepsAs: "backtest_portfolio_smart_dca.json", route: "/backtests", expects: finished,
 		body: `{"strategyScriptId":{belowAverage},` + wholePeriod + `,` + costs + `,` + accumulation + `,` + portfolio + `}`}.Steps(),
-	replayVo{keepsAs: "backtest_failed.json", route: "/backtests", expects: `"status":"failed"`,
+	backtestVo{keepsAs: "backtest_failed.json", route: "/backtests", expects: `"status":"failed"`,
 		body: `{"strategyScriptId":{failsFromFive},"symbol":"ALPHAUSDT",` + wholePeriod + `,` + money + `}`}.Steps(),
 
-	replayVo{keepsAs: "sweep_one_axis.json", route: "/backtests", expects: finished,
-		body: `{` + spotReplay + `,"parameterSweep":{"axes":[{"field":"strategyScriptParameter","strategyScriptParameterName":"n","from":"2","to":"6","step":"2"}]}}`}.Steps(),
-	replayVo{keepsAs: "sweep_two_axes.json", route: "/backtests", expects: finished,
-		body: `{` + spotReplay + `,"parameterSweep":{"axes":[{"field":"stopLossPercentage","values":["2","5"]},{"field":"takeProfitPercentage","values":["2","3","5"]}]}}`}.Steps(),
-	replayVo{keepsAs: "sweep_contract_split.json", route: "/contract-backtests", expects: finished,
+	backtestVo{keepsAs: "sweep_one_axis.json", route: "/backtests", expects: finished,
+		body: `{` + spotBacktest + `,"parameterSweep":{"axes":[{"field":"strategyScriptParameter","strategyScriptParameterName":"n","from":"2","to":"6","step":"2"}]}}`}.Steps(),
+	backtestVo{keepsAs: "sweep_two_axes.json", route: "/backtests", expects: finished,
+		body: `{` + spotBacktest + `,"parameterSweep":{"axes":[{"field":"stopLossPercentage","values":["2","5"]},{"field":"takeProfitPercentage","values":["2","3","5"]}]}}`}.Steps(),
+	backtestVo{keepsAs: "sweep_contract_split.json", route: "/contract-backtests", expects: finished,
 		body: `{` + leveraged + `,"validationStartTime":"2026-01-29T00:00:00Z","parameterSweep":{"axes":[{"field":"leverage","values":["1","3"]}]}}`}.Steps(),
-	replayVo{keepsAs: "sweep_failed_cell.json", route: "/backtests", expects: finished,
+	backtestVo{keepsAs: "sweep_failed_cell.json", route: "/backtests", expects: finished,
 		body: `{"strategyScriptId":{failsFromFive},"symbol":"ALPHAUSDT",` + wholePeriod + `,` + money +
 			`,"parameterSweep":{"axes":[{"field":"strategyScriptParameter","strategyScriptParameterName":"n","values":["2","5"]}]}}`}.Steps(),
-	replayVo{keepsAs: "walk_forward.json", route: "/backtests", expects: finished,
-		body: `{` + spotReplay + `,"parameterSweep":{"axes":[{"field":"strategyScriptParameter","strategyScriptParameterName":"n","values":["3","5"]}]},` +
+	backtestVo{keepsAs: "walk_forward.json", route: "/backtests", expects: finished,
+		body: `{` + spotBacktest + `,"parameterSweep":{"axes":[{"field":"strategyScriptParameter","strategyScriptParameterName":"n","values":["3","5"]}]},` +
 			`"walkForwardValidation":{"tuningStretchDays":14,"validationStretchDays":7,"selectionMetric":"totalReturnRate"}}`}.Steps(),
 
 	[]stepVo{
@@ -114,8 +114,8 @@ var recordingPlan = slices.Concat(
 			note: "the verdicts were written to the database: a real screening needs the exchange and depends on the day"},
 	},
 
-	replayVo{keepsAs: "backtest_queued.json", route: "/backtests", expects: `"status":"queued"`, isLeftWaiting: true, body: `{` + spotReplay + `}`}.Steps(),
-	replayVo{keepsAs: "backtest_running.json", route: "/backtests", expects: `"status":"running"`, isLeftWaiting: true, body: `{` + spotReplay + `}`,
+	backtestVo{keepsAs: "backtest_queued.json", route: "/backtests", expects: `"status":"queued"`, isLeftWaiting: true, body: `{` + spotBacktest + `}`}.Steps(),
+	backtestVo{keepsAs: "backtest_running.json", route: "/backtests", expects: `"status":"running"`, isLeftWaiting: true, body: `{` + spotBacktest + `}`,
 		between: `UPDATE "BacktestRuns" SET status = 'running', started_at = submitted_at, replica_name = 'recorder',
 			completed_bar_count = 250, total_bar_count = 984 WHERE id = {run};`,
 		note: "the progress was written to the database: a real one passes too fast to be read twice alike"}.Steps(),

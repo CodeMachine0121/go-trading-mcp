@@ -30,8 +30,8 @@ func (c singleUseCheck) Run(stdout, stderr io.Writer) int {
 		return refuse(err)
 	}
 	functions := privateFunctions{}
-	// Some files are built for one system only, so the uses on the system the connector is developed on and the one it is
-	// deployed on are put together. That also gives the same answer wherever the check runs.
+	// Some files are built for one system only, so the uses on the system the connector is developed on and the one it
+	// is deployed on are put together. That also gives the same answer wherever the check runs.
 	for _, target := range []targetVo{{system: "darwin", architecture: "arm64"}, {system: "linux", architecture: "amd64"}} {
 		packages, err := newSourceLoader(root, target).Load(c.patterns)
 		if err != nil {

@@ -1,7 +1,6 @@
 package tradingservice
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -13,260 +12,183 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/domainerror"
 )
 
-// answerSizeCeiling is the most of one answer this connector will read.
-//
-// The trading service is trusted, but "trusted" is about intent and this is about
-// accident: a query that matches far more than expected, a stuck stream, a reply
-// that is not what it claims. Reading without a ceiling turns any of those into this
-// process running out of memory.
-//
-// Sixteen mebibytes is far above the largest honest answer here (a thousand candles
-// is a few hundred kilobytes; a replay with its trade detail, a few megabytes).
+// answerSizeCeiling is the most this connector reads of one answer, so that a query that matches too much or a stream
+// that never ends cannot use up the memory. The largest honest answer, a backtest with its trades, is a few megabytes.
 const answerSizeCeiling = 16 << 20
 
-// bodyDrainCeiling is the most residual response body drained before closing so
-// HTTP/1.1 Keep-Alive connections return to the idle pool without letting an oversized
-// or runaway response stream tie up memory or bandwidth.
+// bodyDrainCeiling is the most that is read from an answer nobody needs before it is closed. Read to its end, its
+// connection can be used again; a longer one is not worth it.
 const bodyDrainCeiling = 64 << 10
 
-// methodsPerVerbs is the one place an ask becomes an HTTP method.
-//
-// One place, so that the domain never has to hold an HTTP word, and so that moving to
-// a trading service that speaks something else is a change here and nowhere else.
-var methodsPerVerbs = map[vo.RequestVerb]string{
-	vo.RequestVerbRead:    http.MethodGet,
-	vo.RequestVerbSubmit:  http.MethodPost,
-	vo.RequestVerbReplace: http.MethodPut,
-	vo.RequestVerbRemove:  http.MethodDelete,
+// methodsByVerb is the one place a request verb becomes an HTTP method.
+var methodsByVerb = map[apitool.RequestVerb]string{
+	apitool.RequestVerbRead:    http.MethodGet,
+	apitool.RequestVerbSubmit:  http.MethodPost,
+	apitool.RequestVerbReplace: http.MethodPut,
+	apitool.RequestVerbRemove:  http.MethodDelete,
 }
 
-// TradingServiceProxy is how this connector talks to the trading service, and the
-// only thing in it that knows HTTP exists.
+// TradingServiceProxy is how this connector talks to the trading service, and the only code that knows it speaks HTTP.
 //
-// It hides two ways of talking behind one: an ordinary ask, and staying on a line for
-// a while to see what comes through. The domain writes a wait limit on the request and
-// knows nothing else about it — which is what stops "is this the streaming one?" from
-// becoming a branch that every future change has to remember to keep in step.
-//
-// How long an ask waits is decided per ask rather than once for the whole client: the
-// usual wait for most abilities, and a longer one for those the request says take
-// longer. A single client-wide timeout would cut every replay off at the usual wait.
+// How long to wait is decided for each request and not once for the client: one limit for all would cut every backtest
+// off at the usual wait.
 type TradingServiceProxy struct {
-	baseUrl        string
+	baseURL        string
 	httpClient     *http.Client
 	requestTimeout time.Duration
 }
 
-func NewTradingServiceProxy(baseUrl string, requestTimeout time.Duration) *TradingServiceProxy {
+// NewTradingServiceProxy takes the usual wait for an answer, which holds for a request that does not bring its own.
+func NewTradingServiceProxy(baseURL string, requestTimeout time.Duration) *TradingServiceProxy {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.MaxIdleConns = 100
 	transport.MaxIdleConnsPerHost = 64
 	transport.IdleConnTimeout = 90 * time.Second
 
 	return &TradingServiceProxy{
-		baseUrl:        strings.TrimSuffix(baseUrl, "/"),
+		baseURL:        strings.TrimSuffix(baseURL, "/"),
 		httpClient:     &http.Client{Transport: transport},
 		requestTimeout: requestTimeout,
 	}
 }
 
-// Send carries out one ask.
-func (tradingServiceProxy *TradingServiceProxy) Send(
+// Send carries out one request. With a LiveUpdateWaitLimit it stays on the line for the first update; otherwise it
+// reads one whole answer.
+func (t *TradingServiceProxy) Send(
 	ctx context.Context,
-	request vo.TradingServiceRequestVo,
+	request apitool.TradingServiceRequestVo,
 	accessToken string,
-) (vo.TradingServiceResponseVo, error) {
-	if request.LiveUpdateWaitLimit > 0 {
-		return tradingServiceProxy.peekLiveUpdates(ctx, request, accessToken)
+) (apitool.TradingServiceResponseVo, error) {
+	wireRequest := wireRequestVo{
+		method: methodsByVerb[request.Verb], path: request.Path, query: request.Query,
+		body: request.Body, contentType: "application/json", accepting: "application/json", accessToken: accessToken,
 	}
 
-	// The wait covers reading the answer as well as sending the ask, so it is held
-	// until this returns.
-	responseWaitLimit := tradingServiceProxy.requestTimeout
+	if request.LiveUpdateWaitLimit > 0 {
+		ctx, stopWatching := context.WithTimeout(ctx, request.LiveUpdateWaitLimit)
+		defer stopWatching()
+
+		wireRequest.accepting = "text/event-stream"
+		httpResponse, err := t.send(ctx, wireRequest) //nolint:bodyclose // closed by FirstUpdate
+		if err != nil {
+			return apitool.TradingServiceResponseVo{}, err
+		}
+
+		return liveAnswer{httpResponse: httpResponse, waitLimit: request.LiveUpdateWaitLimit}.FirstUpdate()
+	}
+
+	// The wait covers reading the answer as well as sending the request, so it is held until this returns.
+	responseWaitLimit := t.requestTimeout
 	if request.ResponseWaitLimit > 0 {
 		responseWaitLimit = request.ResponseWaitLimit
 	}
-	askCtx, stopWaiting := context.WithTimeout(ctx, responseWaitLimit)
+	ctx, stopWaiting := context.WithTimeout(ctx, responseWaitLimit)
 	defer stopWaiting()
 
-	httpResponse, sendError := tradingServiceProxy.send(askCtx, request, accessToken, "application/json") //nolint:bodyclose // closed by drainAndClose
-	if sendError != nil {
-		return vo.TradingServiceResponseVo{}, sendError
-	}
-	defer drainAndClose(httpResponse.Body)
-
-	// One byte past the ceiling tells an answer that just fits from one that was cut.
-	content, readError := io.ReadAll(io.LimitReader(httpResponse.Body, answerSizeCeiling+1))
-	if readError != nil {
-		return vo.TradingServiceResponseVo{}, tradingServiceProxy.transportError(askCtx, readError)
+	httpResponse, err := t.send(ctx, wireRequest) //nolint:bodyclose // closed by Response
+	if err != nil {
+		return apitool.TradingServiceResponseVo{}, err
 	}
 
-	response := tradingServiceProxy.responseOf(
-		httpResponse.StatusCode, string(content[:min(len(content), answerSizeCeiling)]))
-	// A refusal that was cut is still a refusal, and an unknown identity still asks to reconnect.
-	if response.Outcome == vo.TradingServiceSucceeded && len(content) > answerSizeCeiling {
-		return vo.TradingServiceResponseVo{}, fmt.Errorf(
-			"%w：超過 %d MiB", domains.ErrTradingServiceAnswerTooLarge, answerSizeCeiling>>20)
-	}
-
-	return response, nil
+	return wholeAnswer{httpResponse: httpResponse}.Response(ctx)
 }
 
-func (tradingServiceProxy *TradingServiceProxy) InspectConnectorAuthorization(
+// Inspect gets the verdict on a token. An answer that is not a verdict is an error, never a rejection.
+func (t *TradingServiceProxy) Inspect(
 	ctx context.Context,
 	accessToken string,
-) (vo.ConnectorAuthorizationInspectionVo, error) {
-	askCtx, stopWaiting := context.WithTimeout(ctx, tradingServiceProxy.requestTimeout)
+) (connectorauthorization.ConnectorAuthorizationInspectionVo, error) {
+	ctx, stopWaiting := context.WithTimeout(ctx, t.requestTimeout)
 	defer stopWaiting()
 
-	httpRequest, buildError := http.NewRequestWithContext(
-		askCtx, http.MethodPost, tradingServiceProxy.baseUrl+"/oauth/introspection",
-		strings.NewReader(url.Values{"token": {accessToken}}.Encode()))
-	if buildError != nil {
-		return vo.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
-			"%w：%s", domains.ErrTradingServiceUnreachable, buildError.Error())
-	}
-
-	httpRequest.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	httpRequest.Header.Set("Accept", "application/json")
-
-	httpResponse, sendError := tradingServiceProxy.httpClient.Do(httpRequest) //nolint:bodyclose // closed by drainAndClose
-	if sendError != nil {
-		return vo.ConnectorAuthorizationInspectionVo{}, tradingServiceProxy.transportError(askCtx, sendError)
+	httpResponse, err := t.send(ctx, wireRequestVo{ //nolint:bodyclose // closed by drainAndClose
+		method: http.MethodPost, path: "/oauth/introspection",
+		body:        []byte(url.Values{"token": {accessToken}}.Encode()),
+		contentType: "application/x-www-form-urlencoded", accepting: "application/json",
+	})
+	if err != nil {
+		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, err
 	}
 	defer drainAndClose(httpResponse.Body)
 
 	if httpResponse.StatusCode != http.StatusOK {
-		return vo.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
-			"%w：確認外掛授權時交易服務回了 %d", domains.ErrTradingServiceUnreachable, httpResponse.StatusCode)
+		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
+			"%w：確認外掛授權時交易服務回了 %d", domainerror.ErrTradingServiceUnreachable, httpResponse.StatusCode)
 	}
 
 	var inspection connectorAuthorizationInspectionWire
-	if decodeError := json.NewDecoder(
-		io.LimitReader(httpResponse.Body, answerSizeCeiling)).Decode(&inspection); decodeError != nil {
-		if errors.Is(decodeError, context.DeadlineExceeded) || errors.Is(askCtx.Err(), context.DeadlineExceeded) {
-			return vo.ConnectorAuthorizationInspectionVo{}, tradingServiceProxy.transportError(askCtx, decodeError)
-		}
-
-		return vo.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
-			"%w：交易服務回了一份看不懂的外掛授權確認", domains.ErrTradingServiceUnreachable)
+	err = json.NewDecoder(io.LimitReader(httpResponse.Body, answerSizeCeiling)).Decode(&inspection)
+	switch {
+	case err == nil:
+		return inspection.ToConnectorAuthorizationInspectionVo(), nil
+	case hasTimedOut(ctx, err):
+		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, transportError(ctx, err)
+	default:
+		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
+			"%w：交易服務回了一份看不懂的外掛授權確認", domainerror.ErrTradingServiceUnreachable)
 	}
-
-	return inspection.ToConnectorAuthorizationInspectionVo(), nil
 }
 
-// peekLiveUpdates stays on the line only as long as it is worth staying.
-//
-// It stops at the first update, because one update answers the question that was
-// asked ("what does it look like now"), and everything after it is a second answer
-// nobody waited for. It also stops when the wait limit runs out, with nothing — and
-// nothing is a real answer here: an idle market at three in the morning is not a
-// failure, and calling it one would have people restarting a connector that works.
-func (tradingServiceProxy *TradingServiceProxy) peekLiveUpdates(
-	ctx context.Context,
-	request vo.TradingServiceRequestVo,
-	accessToken string,
-) (vo.TradingServiceResponseVo, error) {
-	watchCtx, stopWatching := context.WithTimeout(ctx, request.LiveUpdateWaitLimit)
-	defer stopWatching()
-
-	httpResponse, sendError := tradingServiceProxy.send(
-		watchCtx, request, accessToken, "text/event-stream")
-	if sendError != nil {
-		return vo.TradingServiceResponseVo{}, sendError
-	}
-
-	if httpResponse.StatusCode != http.StatusOK {
-		defer drainAndClose(httpResponse.Body)
-		content, _ := io.ReadAll(io.LimitReader(httpResponse.Body, answerSizeCeiling))
-
-		return tradingServiceProxy.responseOf(httpResponse.StatusCode, string(content)), nil
-	}
-	// Do not drain 200 SSE streams: closing immediately after the first event keeps
-	// the return instant rather than waiting on a continuous server stream.
-	defer func() { _ = httpResponse.Body.Close() }()
-
-	lines := bufio.NewScanner(io.LimitReader(httpResponse.Body, answerSizeCeiling))
-	for lines.Scan() {
-		update, isUpdate := strings.CutPrefix(lines.Text(), "data:")
-		if isUpdate {
-			return vo.TradingServiceResponseVo{
-				Outcome: vo.TradingServiceSucceeded,
-				Content: strings.TrimSpace(update),
-			}, nil
-		}
-	}
-
-	// Running out of time is the ordinary way to leave this loop, and it is not a
-	// failure: a quiet market at three in the morning has nothing to send.
-	//
-	// Anything *else* that ends the stream is, and has to be told apart. A line too
-	// long to read, or a connection cut mid-event, would otherwise arrive as "nothing
-	// came through in ten seconds" — a sentence that is not true, and that sends
-	// somebody to look at the market when they should be looking at the wire.
-	if readError := lines.Err(); readError != nil && !errors.Is(readError, context.DeadlineExceeded) {
-		return vo.TradingServiceResponseVo{}, fmt.Errorf(
-			"%w：即時更新讀到一半斷了：%s", domains.ErrTradingServiceUnreachable, readError.Error())
-	}
-
-	return vo.TradingServiceResponseVo{
-		Outcome: vo.TradingServiceSucceeded,
-		Content: fmt.Sprintf(
-			"在 %s 之內沒有收到任何即時更新。這不是錯誤——市場安靜、或這一分鐘還沒有成交時本來就是這樣。",
-			request.LiveUpdateWaitLimit),
-	}, nil
+// wireRequestVo is one request as it goes over the wire.
+type wireRequestVo struct {
+	method string
+	path   string
+	query  map[string]string
+	body   []byte
+	// contentType is only sent together with a body.
+	contentType string
+	accepting   string
+	// accessToken is empty when the caller brought none, and when the request is about a token.
+	accessToken string
 }
 
-// send is the one place a request actually leaves this process.
-func (tradingServiceProxy *TradingServiceProxy) send(
-	ctx context.Context,
-	request vo.TradingServiceRequestVo,
-	accessToken string,
-	accepting string,
-) (*http.Response, error) {
+// send is the one place a request actually leaves this process. The caller closes the body of the answer.
+func (t *TradingServiceProxy) send(ctx context.Context, wireRequest wireRequestVo) (*http.Response, error) {
 	query := url.Values{}
-	for name, value := range request.Query {
+	for name, value := range wireRequest.query {
 		query.Set(name, value)
 	}
-
-	address := tradingServiceProxy.baseUrl + request.Path
+	address := t.baseURL + wireRequest.path
 	if len(query) > 0 {
 		address += "?" + query.Encode()
 	}
 
-	httpRequest, buildError := http.NewRequestWithContext(
-		ctx, methodsPerVerbs[request.Verb], address, bytes.NewReader(request.Body))
-	if buildError != nil {
-		return nil, fmt.Errorf("%w：%s", domains.ErrTradingServiceUnreachable, buildError.Error())
+	httpRequest, err := http.NewRequestWithContext(ctx, wireRequest.method, address, bytes.NewReader(wireRequest.body))
+	if err != nil {
+		return nil, fmt.Errorf("%w：%s", domainerror.ErrTradingServiceUnreachable, err.Error())
+	}
+	httpRequest.Header.Set("Accept", wireRequest.accepting)
+	if len(wireRequest.body) > 0 {
+		httpRequest.Header.Set("Content-Type", wireRequest.contentType)
+	}
+	if wireRequest.accessToken != "" {
+		httpRequest.Header.Set("Authorization", "Bearer "+wireRequest.accessToken)
 	}
 
-	httpRequest.Header.Set("Accept", accepting)
-	if len(request.Body) > 0 {
-		httpRequest.Header.Set("Content-Type", "application/json")
-	}
-
-	if accessToken != "" {
-		httpRequest.Header.Set("Authorization", "Bearer "+accessToken)
-	}
-
-	httpResponse, sendError := tradingServiceProxy.httpClient.Do(httpRequest)
-	if sendError != nil {
-		return nil, tradingServiceProxy.transportError(ctx, sendError)
+	httpResponse, err := t.httpClient.Do(httpRequest)
+	if err != nil {
+		return nil, transportError(ctx, err)
 	}
 
 	return httpResponse, nil
 }
 
-func (tradingServiceProxy *TradingServiceProxy) transportError(ctx context.Context, cause error) error {
-	if errors.Is(cause, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return fmt.Errorf("%w：%s", domains.ErrTradingServiceTimedOut, cause.Error())
+func hasTimedOut(ctx context.Context, cause error) bool {
+	return errors.Is(cause, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded)
+}
+
+// transportError tells a wait that ran out from a trading service that could not be reached.
+func transportError(ctx context.Context, cause error) error {
+	if hasTimedOut(ctx, cause) {
+		return fmt.Errorf("%w：%s", domainerror.ErrTradingServiceTimedOut, cause.Error())
 	}
 
-	return fmt.Errorf("%w：%s", domains.ErrTradingServiceUnreachable, cause.Error())
+	return fmt.Errorf("%w：%s", domainerror.ErrTradingServiceUnreachable, cause.Error())
 }
 
 func drainAndClose(body io.ReadCloser) {
@@ -274,28 +196,24 @@ func drainAndClose(body io.ReadCloser) {
 	_ = body.Close()
 }
 
-// Unauthorized is singled out because it is answered by reconnecting, not rewording.
-func (tradingServiceProxy *TradingServiceProxy) responseOf(
-	statusCode int,
-	content string,
-) vo.TradingServiceResponseVo {
-	if statusCode == http.StatusUnauthorized {
-		return vo.TradingServiceResponseVo{
-			Outcome: vo.TradingServiceIdentityNotRecognized,
-			Content: content,
-		}
+// outcomeOf is the verdict a status stands for. Unauthorized is singled out because it is answered by reconnecting, not
+// rewording.
+func outcomeOf(statusCode int) apitool.TradingServiceOutcome {
+	switch {
+	case statusCode == http.StatusUnauthorized:
+		return apitool.TradingServiceIdentityNotRecognized
+	case statusCode < http.StatusOK || statusCode >= http.StatusMultipleChoices:
+		return apitool.TradingServiceRefused
+	default:
+		return apitool.TradingServiceSucceeded
+	}
+}
+
+func toResponse(statusCode int, content string) apitool.TradingServiceResponseVo {
+	outcome := outcomeOf(statusCode)
+	if outcome == apitool.TradingServiceSucceeded && strings.TrimSpace(content) == "" {
+		content = "已完成（交易服務沒有回傳內容）"
 	}
 
-	if statusCode < http.StatusOK || statusCode >= http.StatusMultipleChoices {
-		return vo.TradingServiceResponseVo{Outcome: vo.TradingServiceRefused, Content: content}
-	}
-
-	if strings.TrimSpace(content) == "" {
-		return vo.TradingServiceResponseVo{
-			Outcome: vo.TradingServiceSucceeded,
-			Content: "已完成（交易服務沒有回傳內容）",
-		}
-	}
-
-	return vo.TradingServiceResponseVo{Outcome: vo.TradingServiceSucceeded, Content: content}
+	return apitool.TradingServiceResponseVo{Outcome: outcome, Content: content}
 }

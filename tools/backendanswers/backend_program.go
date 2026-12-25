@@ -20,6 +20,8 @@ import (
 const (
 	programStartLimit = time.Minute
 	programStopLimit  = 30 * time.Second
+	// healthAnswerLimit bounds one health check; Start checks again until programStartLimit.
+	healthAnswerLimit = time.Second
 	lastOutputLimit   = 4000
 
 	withBackgroundJobs    = "BACKGROUND_JOBS_ENABLED=true"
@@ -111,8 +113,8 @@ func (p *backendProgram) Migrate(ctx context.Context, database *throwawayDatabas
 	return nil
 }
 
-// Start returns once the service is healthy. Any other answer may come from a service that is not ready, or from another
-// program that took the port first.
+// Start returns once the service is healthy. Any other answer may come from a service that is not ready, or from
+// another program that took the port first.
 func (p *backendProgram) Start(ctx context.Context, setting string) error {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -124,6 +126,10 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 	}
 
 	p.URL = "http://127.0.0.1:" + port
+	question, err := newHealthQuestion(ctx, p.URL)
+	if err != nil {
+		return err
+	}
 	p.output.Reset()
 	command := exec.Command(filepath.Join(p.folder, "server"))
 	command.Dir, command.Env = p.folder, append([]string{"SERVER_PORT=" + port, setting}, p.environment...)
@@ -138,14 +144,7 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 	}()
 
 	deadline := time.After(programStartLimit)
-	for {
-		if response, err := http.Get(p.URL + "/health"); err == nil {
-			_, _ = io.Copy(io.Discard, response.Body)
-			_ = response.Body.Close()
-			if response.StatusCode == http.StatusOK {
-				return nil
-			}
-		}
+	for !question.IsHealthy() {
 		select {
 		case <-p.ended:
 			p.running = nil
@@ -157,6 +156,17 @@ func (p *backendProgram) Start(ctx context.Context, setting string) error {
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
+
+	return nil
+}
+
+// Restart starts the service again with another setting, on the same database.
+func (p *backendProgram) Restart(ctx context.Context, setting string) error {
+	if err := p.Stop(); err != nil {
+		return err
+	}
+
+	return p.Start(ctx, setting)
 }
 
 // Stop does nothing when the service is not running. It returns only once the service has ended, also when the signal
@@ -167,17 +177,17 @@ func (p *backendProgram) Stop() error {
 	}
 	stopping := p.running
 	p.running = nil
-	signalError := stopping.Process.Signal(syscall.SIGTERM)
-	if signalError != nil {
-		signalError = fmt.Errorf("stop the trading service: %w", signalError)
+	err := stopping.Process.Signal(syscall.SIGTERM)
+	if err != nil {
+		err = fmt.Errorf("stop the trading service: %w", err)
 	}
 	select {
 	case <-p.ended:
-		return signalError
+		return err
 	case <-time.After(programStopLimit):
 		_ = stopping.Process.Kill()
 		<-p.ended
-		return errors.Join(signalError,
+		return errors.Join(err,
 			fmt.Errorf("the trading service did not stop within %s and was killed", programStopLimit))
 	}
 }
@@ -188,4 +198,31 @@ func (p *backendProgram) LastOutput() string {
 	output := p.output.Bytes()
 
 	return string(output[max(0, len(output)-lastOutputLimit):])
+}
+
+// healthQuestion checks whether a program is ready, as often as needed.
+type healthQuestion struct {
+	client  http.Client
+	request *http.Request
+}
+
+func newHealthQuestion(ctx context.Context, address string) (*healthQuestion, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address+"/health", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return &healthQuestion{client: http.Client{Timeout: healthAnswerLimit}, request: request}, nil
+}
+
+// IsHealthy checks once. No answer within healthAnswerLimit is a no.
+func (q *healthQuestion) IsHealthy() bool {
+	response, err := q.client.Do(q.request)
+	if err != nil {
+		return false
+	}
+	_, _ = io.Copy(io.Discard, response.Body)
+	_ = response.Body.Close()
+
+	return response.StatusCode == http.StatusOK
 }

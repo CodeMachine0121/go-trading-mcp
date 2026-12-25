@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 )
 
@@ -22,33 +21,6 @@ type answerRecorder struct {
 	commit   string
 	folder   string
 	progress io.Writer
-}
-
-// recordedAnswerDto is one answer and, for the manifest, how it was asked for.
-type recordedAnswerDto struct {
-	File string `json:"file"`
-	// Submission is the request that caused what the answer tells about; empty when there was none.
-	Submission *requestDto `json:"submission,omitempty"`
-	Request    requestDto  `json:"request"`
-	Status     int         `json:"status"`
-	// Note says what in the answer the trading service did not work out itself.
-	Note string `json:"note,omitempty"`
-
-	content []byte
-}
-
-type requestDto struct {
-	Method string          `json:"method"`
-	Route  string          `json:"route"`
-	Body   json.RawMessage `json:"body,omitempty"`
-}
-
-// manifestDto says where the kept answers come from.
-type manifestDto struct {
-	BackendCommit string `json:"backendCommit"`
-	// Architecture matters because arm64 fuses multiply and add: the last digits of a ratio can differ from amd64.
-	Architecture string              `json:"goarch"`
-	Answers      []recordedAnswerDto `json:"answers"`
 }
 
 // Record replaces every kept answer and the manifest.
@@ -95,25 +67,9 @@ func (r answerRecorder) Check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-
-	differences := []string{}
-	for _, answer := range recorded.Answers {
-		index := slices.IndexFunc(kept.Answers, func(candidate recordedAnswerDto) bool { return candidate.File == answer.File })
-		if index < 0 {
-			differences = append(differences, answer.File+": not recorded yet")
-			continue
-		}
-		expected := kept.Answers[index]
-		kept.Answers = slices.Delete(kept.Answers, index, index+1)
-		if expected.content, err = os.ReadFile(filepath.Join(r.folder, expected.File)); err != nil {
-			return err
-		}
-		if difference, isDifferent := expected.DifferenceTo(answer); isDifferent {
-			differences = append(differences, difference)
-		}
-	}
-	for _, answer := range kept.Answers {
-		differences = append(differences, answer.File+": no longer recorded")
+	differences, err := kept.DifferencesTo(recorded, r.folder)
+	if err != nil {
+		return err
 	}
 	if len(differences) > 0 {
 		return fmt.Errorf("%d answers differ from those of %s:\n%s", len(differences), kept.BackendCommit, strings.Join(differences, "\n"))
@@ -134,37 +90,20 @@ func (r answerRecorder) answers(ctx context.Context) (recorded manifestDto, err 
 	}
 	recorded = manifestDto{BackendCommit: strings.TrimSpace(string(resolved)), Architecture: runtime.GOARCH}
 
-	workFolder, err := os.MkdirTemp("", "backendanswers-")
+	backend, err := newThrowawayBackend()
 	if err != nil {
 		return manifestDto{}, err
 	}
-	defer func() { err = errors.Join(err, os.RemoveAll(workFolder)) }()
-
+	defer func() { err = errors.Join(err, backend.Remove()) }()
 	_, _ = fmt.Fprintf(r.progress, "building the trading service of %s\n", recorded.BackendCommit)
-	program := newBackendProgram(workFolder)
-	if err := program.Build(ctx, r.backend, recorded.BackendCommit); err != nil {
+	if err := backend.Start(ctx, r.backend, recorded.BackendCommit); err != nil {
 		return manifestDto{}, err
 	}
-	database, err := newThrowawayDatabase(ctx)
-	if err != nil {
-		return manifestDto{}, err
-	}
-	defer func() { err = errors.Join(err, database.Remove()) }()
-	if err := program.Migrate(ctx, database); err != nil {
-		return manifestDto{}, err
-	}
-	if err := database.Execute(ctx, seedSQL); err != nil {
-		return manifestDto{}, fmt.Errorf("seed the database: %w", err)
-	}
-	if err := program.Start(ctx, withBackgroundJobs); err != nil {
-		return manifestDto{}, err
-	}
-	defer func() { err = errors.Join(err, program.Stop()) }()
 
-	walk := newPlanWalk(program, database, r.progress)
+	walk := newPlanWalk(backend, r.progress)
 	for _, step := range recordingPlan {
 		if err := walk.Take(ctx, step); err != nil {
-			return manifestDto{}, fmt.Errorf("%w\noutput of the trading service:\n%s", err, program.LastOutput())
+			return manifestDto{}, fmt.Errorf("%w\noutput of the trading service:\n%s", err, backend.program.LastOutput())
 		}
 	}
 	recorded.Answers = walk.Answers()

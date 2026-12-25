@@ -3,7 +3,10 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 )
 
 // differenceContext is how many bytes are shown on each side of the first difference.
@@ -32,4 +35,32 @@ func (a recordedAnswerDto) DifferenceTo(other recordedAnswerDto) (string, bool) 
 
 	return fmt.Sprintf("%s: first difference at byte %d\n  kept: …%q…\n  now:  …%q…", a.File, offset,
 		expected[from:min(len(expected), offset+differenceContext)], actual[from:min(len(actual), offset+differenceContext)]), true
+}
+
+// DifferencesTo says, one line for each answer, what is no longer as it was kept in the folder.
+func (d manifestDto) DifferencesTo(recorded manifestDto, folder string) ([]string, error) {
+	differences := []string{}
+	missing := slices.Clone(d.Answers)
+	for _, answer := range recorded.Answers {
+		index := slices.IndexFunc(missing, func(kept recordedAnswerDto) bool { return kept.File == answer.File })
+		if index < 0 {
+			differences = append(differences, answer.File+": not recorded yet")
+			continue
+		}
+		kept := missing[index]
+		missing = slices.Delete(missing, index, index+1)
+		content, err := os.ReadFile(filepath.Join(folder, kept.File))
+		if err != nil {
+			return nil, err
+		}
+		kept.content = content
+		if difference, isDifferent := kept.DifferenceTo(answer); isDifferent {
+			differences = append(differences, difference)
+		}
+	}
+	for _, answer := range missing {
+		differences = append(differences, answer.File+": no longer recorded")
+	}
+
+	return differences, nil
 }

@@ -1,0 +1,167 @@
+package strategybot
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
+)
+
+func TestTools_WritingAStrategyBotAsksForARequiredListOfSymbols(t *testing.T) {
+	assistant := newAssistant(t)
+	for _, toolName := range bothStrategyBotWrites {
+		t.Run(toolName, func(t *testing.T) {
+			tool := assistant.Tool(t, toolName)
+
+			symbols, isDeclared := tool.Parameter("symbols")
+			require.True(t, isDeclared)
+			assert.True(t, symbols.IsRequired)
+			assert.Equal(t, string(apitool.ToolParameterKindArray), symbols.Kind)
+			for _, phrase := range []string{
+				"1 到 10 個、不得重複",
+				"須已在合約追蹤名單上", "不得超過任何一個標的的上限",
+				"修改時給完整清單",
+				"漏列一個就是移除它",
+			} {
+				assert.Contains(t, symbols.Description, phrase)
+			}
+
+			_, isSingleSymbolDeclared := tool.Parameter("symbol")
+			assert.False(t, isSingleSymbolDeclared)
+		})
+	}
+}
+
+func TestTools_WritingAStrategyBotForwardsTheSymbolListAsGiven(t *testing.T) {
+	assistant := newAssistant(t)
+	for _, toolName := range bothStrategyBotWrites {
+		for _, givenSymbols := range []string{
+			`["BTCUSDT","ETHUSDT"]`,
+			`["BTCUSDT"]`,
+			`["A1USDT","A2USDT","A3USDT","A4USDT","A5USDT","A6USDT","A7USDT","A8USDT","A9USDT","A10USDT"]`,
+			`["A1USDT","A2USDT","A3USDT","A4USDT","A5USDT","A6USDT","A7USDT","A8USDT","A9USDT","A10USDT","A11USDT"]`,
+			`["BTCUSDT","btcusdt"]`,
+		} {
+			t.Run(toolName+" "+givenSymbols, func(t *testing.T) {
+				request, err := assistant.RequestOf(t, toolName, aBotWriteForm(map[string]json.RawMessage{"symbols": json.RawMessage(givenSymbols)}))
+
+				require.NoError(t, err)
+				assert.Contains(t, string(request.Body), `"symbols":`+givenSymbols)
+			})
+		}
+	}
+}
+
+// The single-symbol parameter is gone, so an assistant still filling it in sends nothing the trading service would
+// refuse.
+func TestTools_WritingAStrategyBotNeverForwardsASingleSymbol(t *testing.T) {
+	assistant := newAssistant(t)
+	for _, toolName := range bothStrategyBotWrites {
+		t.Run(toolName, func(t *testing.T) {
+			request, err := assistant.RequestOf(t, toolName, aBotWriteForm(map[string]json.RawMessage{"symbol": json.RawMessage(`"SOLUSDT"`)}))
+
+			require.NoError(t, err)
+			assert.NotContains(t, string(request.Body), `"symbol"`)
+			assert.NotContains(t, string(request.Body), "SOLUSDT")
+		})
+	}
+}
+
+func TestTools_WritingAStrategyBotWithoutSymbolsIsNotSent(t *testing.T) {
+	assistant := newAssistant(t)
+	for _, toolName := range bothStrategyBotWrites {
+		t.Run(toolName, func(t *testing.T) {
+			_, err := assistant.RequestOf(t, toolName, map[string]json.RawMessage{
+				"id":                     json.RawMessage(`"7"`),
+				"name":                   json.RawMessage(`"BTC 永續五倍"`),
+				"tradingStrategyId":      json.RawMessage(`3`),
+				"triggerIntervalMinutes": json.RawMessage(`15`),
+			})
+
+			assert.Error(t, err)
+		})
+	}
+}
+
+func TestTools_CreatingAStrategyBotSaysItWatchesUpToTenSymbols(t *testing.T) {
+	description := newAssistant(t).Tool(t, "trading_create_strategy_bot").Description
+
+	assert.Contains(t, description, "在 1 到 10 個監聽標的上定時自己跑")
+	assert.NotContains(t, description, "在一個交易標的上")
+}
+
+func TestTools_RewritingAStrategyBotSaysTheListIsCompleteAndWhyARemovalIsRefused(t *testing.T) {
+	description := newAssistant(t).Tool(t, "trading_update_strategy_bot").Description
+
+	for _, phrase := range []string{
+		"**symbols 是修改後的完整清單**", "只改別的也要照抄",
+		"被拒時整次都不改",
+		"watchedSymbolHoldsPosition（先空手）",
+		"watchedSymbolAutoOrderOutstanding（等下單做完）",
+		"**不要重送同一份**",
+	} {
+		assert.Contains(t, description, phrase)
+	}
+}
+
+func TestTools_EveryToolAnsweringWithABotSaysHowToReadEachWatchedSymbol(t *testing.T) {
+	assistant := newAssistant(t)
+	for _, toolName := range everyToolThatExplainsAStrategyBot {
+		t.Run(toolName, func(t *testing.T) {
+			hint := assistant.ReadingHintOf(t, toolName, aStrategyBotReply)
+			for _, phrase := range []string{
+				"各標的狀態在 watchedSymbols", "lastSentSignal（沒送過就沒有）", "conflicting", "autoOrderPosition",
+				"機器人上的 haltReason 是整台停擺；標的上的只停那個標的，其他照常",
+				"scriptFailed 是腳本出錯", "orderFlowRefused 是訂單流超過上限",
+				"停止再啟動會清掉停擺，持倉不動",
+			} {
+				assert.Contains(t, hint, phrase)
+			}
+		})
+	}
+	assert.Contains(t, assistant.Tool(t, "trading_run_strategy_bot_now").Description, "停擺的標的也會跑")
+}
+
+func TestTools_ReadingABotsRoundsCanAskForOneSymbol(t *testing.T) {
+	assistant := newAssistant(t)
+	tool := assistant.Tool(t, "trading_list_strategy_bot_runs")
+
+	symbol, isDeclared := tool.Parameter("symbol")
+	require.True(t, isDeclared)
+	assert.False(t, symbol.IsRequired)
+	for _, phrase := range []string{"只看這個監聽標的"} {
+		assert.Contains(t, symbol.Description, phrase)
+	}
+
+	narrowedRequest, err := assistant.RequestOf(t, "trading_list_strategy_bot_runs", map[string]json.RawMessage{
+		"id":     json.RawMessage(`"3"`),
+		"symbol": json.RawMessage(`"ETHUSDT"`),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"symbol": "ETHUSDT"}, narrowedRequest.Query)
+
+	everyRequest, err := assistant.RequestOf(t, "trading_list_strategy_bot_runs", map[string]json.RawMessage{"id": json.RawMessage(`"3"`)})
+	require.NoError(t, err)
+	assert.Empty(t, everyRequest.Query)
+}
+
+func TestTools_ReadingABotsRoundsSaysTheirOrderAndHowManyAreKept(t *testing.T) {
+	description := newAssistant(t).Tool(t, "trading_list_strategy_bot_runs").Description
+
+	for _, phrase := range []string{
+		"新到舊",
+		"每個標的各留最近 50 輪", "只回最新 50 筆並附 totalCount",
+	} {
+		assert.Contains(t, description, phrase)
+	}
+}
+
+func TestTools_ASkippedContractRoundIsOnlyThatSymbols(t *testing.T) {
+	assistant := newAssistant(t)
+	assert.Contains(t, assistant.Tool(t, "trading_list_strategy_bot_runs").Description,
+		"最新合約 K 線早超過 5 分鐘時那個標的會跳過")
+	assert.Contains(t, assistant.Tool(t, "trading_run_strategy_bot_now").Description, "trading_list_strategy_bot_runs")
+}

@@ -1,0 +1,14 @@
+# `make mock` writes one repository_mock.go beside every repository.go that declares an interface.
+template: testify
+dir: "{{.InterfaceDir}}"
+filename: repository_mock.go
+pkgname: "{{.SrcPackageName}}"
+structname: 'Mock{{.InterfaceName | trimPrefix "I"}}'
+formatter: goimports
+packages:
+  github.com/CodeMachine0121/go-trading-mcp/internal/apitool:
+    config:
+      all: true
+  github.com/CodeMachine0121/go-trading-mcp/internal/connectorauthorization:
+    config:
+      all: true

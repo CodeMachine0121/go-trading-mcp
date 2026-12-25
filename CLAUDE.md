@@ -9,14 +9,11 @@
 - 每個 feature 的規格與設計：`.sdd/{yyyy-MM-dd}-{feature-slug}/`
 - 審查政策與敏感路徑：[.sdd/REVIEW.md](.sdd/REVIEW.md)
 
-> **程式碼正要從分層搬到 Package-by-Feature，目前一個 feature 都還沒搬。** 規則寫的是目標。動手前先看架構檔的
-> [「遷移狀態」](.claude/rules/architecture/go-package-by-feature.md#遷移狀態)：檔案在舊的資料夾裡，就照那一節的「未搬」欄放檔案、取後綴、寫測試。
-
 ## 動工前必讀
 
 任何時候要寫或改程式碼，先讀這三份：
 
-- [.claude/rules/architecture/go-package-by-feature.md](.claude/rules/architecture/go-package-by-feature.md) — 本專案採用的架構與遷移狀態（共用原則見 [architecture.md](.claude/rules/architecture.md)）
+- [.claude/rules/architecture/go-package-by-feature.md](.claude/rules/architecture/go-package-by-feature.md) — 本專案採用的架構（共用原則見 [architecture.md](.claude/rules/architecture.md)）
 - [.claude/rules/naming.md](.claude/rules/naming.md) — 東西該叫什麼名字
 - [.claude/rules/code-style.md](.claude/rules/code-style.md) — 程式碼、註解與給人看的文字怎麼寫
 
@@ -31,7 +28,7 @@
 | 加或改一個能力（名稱、參數、說明、回答） | 架構檔（「加或改一個能力」）；大小上限見 [README.md](README.md) |
 | golden 測試失敗 | [testing/go-package-by-feature.md](.claude/rules/testing/go-package-by-feature.md)（「Golden」：重構改到就是程式錯了；有意要改才 `-update`） |
 | 交易服務改了 DTO、controller 或 JSON tag | [testing/go-package-by-feature.md](.claude/rules/testing/go-package-by-feature.md)（`tools/backendanswers -check`） |
-| 決定一段程式碼要放哪個 feature / 資料夾，或它搬了沒 | [architecture/go-package-by-feature.md](.claude/rules/architecture/go-package-by-feature.md)（遷移狀態、目錄結構） |
+| 決定一段程式碼要放哪個 feature / 資料夾 | [architecture/go-package-by-feature.md](.claude/rules/architecture/go-package-by-feature.md)（目錄結構） |
 | 新增 domain model、DTO、VO | 架構檔、[naming.md](.claude/rules/naming.md) |
 | 精簡一種回答，或附上怎麼讀的說明 | 架構檔（規則放該 feature 的 Domain Model；數字以原文轉交） |
 | 出現 `private` helper 或只被一處使用的 method | [architecture.md](.claude/rules/architecture.md)（三步搬家 / inline 門檻） |
@@ -42,9 +39,9 @@
 | UseCase / Service 要收一組參數 | [naming.md](.claude/rules/naming.md)（封裝成 DTO） |
 | 想開 `XxxHelper`、`XxxUtils`、`XxxManager` | [code-style.md](.claude/rules/code-style.md)（原則禁止；不得已才放 `utilities/`） |
 | 呼叫交易服務或別的外部服務 | [naming.md](.claude/rules/naming.md)（一律 `Proxy`，介面以能力命名；一個外部資源一個 Proxy） |
-| 定義介面 | 架構檔（已搬：消費它的 feature 的 `repository.go`；未搬：`internal/domain/interface/`，一介面一檔） |
+| 定義介面 | 架構檔（消費它的 feature 的 `repository.go`） |
 | 一個 feature 要用另一個 feature 的能力 | [naming.md](.claude/rules/naming.md)（跨 feature 的消費端介面）；引擎 `*apitool.Handler` 可以直接收 |
-| 寫單元測試、需要 mock | [testing.md](.claude/rules/testing.md) → [testing/go-package-by-feature.md](.claude/rules/testing/go-package-by-feature.md)（gomock，`make mock`） |
+| 寫單元測試、需要 mock | [testing.md](.claude/rules/testing.md) → [testing/go-package-by-feature.md](.claude/rules/testing/go-package-by-feature.md)（mockery 產生的 testify mock，`make mock`） |
 | 寫驗收測試 | [testing/go-package-by-feature.md](.claude/rules/testing/go-package-by-feature.md)（從外部驅動編譯好的程式） |
 | 選型別、宣告變數、包錯誤 | [code-style.md](.claude/rules/code-style.md) |
 | 寫註解、錯誤訊息、能力的說明文字 | [code-style.md](.claude/rules/code-style.md) + 架構檔差異表（給人看的用繁體中文，其餘英文） |
@@ -54,7 +51,7 @@
 
 ## 不可妥協的幾條
 
-只有架構檔在「與共用規則的差異」表或「遷移狀態」裡**明確寫出**的才可以例外：
+只有架構檔在「與共用規則的差異」表裡**明確寫出**的才可以例外：
 
 1. **依賴方向永遠指向業務核心**，核心不認識 HTTP / MCP / 任何 SDK。
 2. **業務行為放 Domain Model**（`Domain` 後綴），資料物件保持乾淨。
@@ -63,7 +60,7 @@
 5. **`interface` 只抽象行為，不抽象資料**；UseCase 的參數用 DTO。
 6. **介面以「能力」命名，不以「供應商」命名。**
 7. **外掛不改業務規則，也不改數字**：不計算金額，數字以原文轉交，不經過 `float64`。
-8. **測試只驗業務行為**，mock 只用 mocking 套件對介面產生（Phase 7 之前用 gomock），內部邏輯用真實實例。
+8. **測試只驗業務行為**，mock 只用 mocking 套件對介面產生，內部邏輯用真實實例。
 9. **一個 function 最多五件事，不留只用一次的 `private` method**；行為搬給擁有資料的物件，不是切碎。
 10. **重構不改行為**：golden 一個位元組都不變，也不為了通過而改測試的預期值。
 
@@ -143,7 +140,7 @@ English Conventional Commits per `/commit`: small, one thing each, every one gre
 ```bash
 go build ./... && go vet ./...     # always
 golangci-lint run                  # make lint; formatting and import groups included
-go run ./tools/singleuse           # make singleuse; exceptions.go needs the owner, baseline.go may only shrink
+go run ./tools/singleuse           # make singleuse; a new entry in exceptions.go needs the owner
 make mock                          # after an interface changed; commit the result (CI fails on stale mocks)
 make test                          # go test -race ./...
 make acceptance                    # builds the connector, starts it and calls it over HTTP; needs only Go

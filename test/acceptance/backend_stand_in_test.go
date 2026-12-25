@@ -29,8 +29,8 @@ type receivedRequest struct {
 	bearer      string
 }
 
-// backendStandIn is an HTTP server in the place of the trading service. It recognises the tokens above, hands every other
-// request to the handler of the test, and remembers what it was sent.
+// backendStandIn is an HTTP server in the place of the trading service. It recognises the tokens above, hands every
+// other request to the handler of the test, and remembers what it was sent.
 type backendStandIn struct {
 	URL string
 

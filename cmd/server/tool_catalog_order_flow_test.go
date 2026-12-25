@@ -1,17 +1,15 @@
 package main
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 // Each kind is pinned next to what it is, so swapping two definitions fails rather than passes.
-func TestEveryParameterBoxNamesTheFourKindsTheSameWay(t *testing.T) {
+func TestToolCatalog_TheFourParameterKindsAreNamedTheSameWayEverywhere(t *testing.T) {
+	assistant := newAssistant(t)
 	instructions := serverInstructions(t)
 	for _, phrase := range []string{
 		"lookbackCount（大於零整數，系統取最大值決定回看根數）、number、",
@@ -22,48 +20,39 @@ func TestEveryParameterBoxNamesTheFourKindsTheSameWay(t *testing.T) {
 		assert.Contains(t, instructions, phrase)
 	}
 
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_create_strategy_script", "trading_update_strategy_script",
 		"trading_calculate_indicator", "trading_calculate_contract_indicator",
 		"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script",
 	} {
-		box, hasBox := boxNamed(abilityNamed(t, abilityName), "parameters")
-		require.True(t, hasBox, abilityName)
+		parameter, hasParameter := assistant.Tool(t, toolName).Parameter("parameters")
+		require.True(t, hasParameter, toolName)
 
-		assert.Contains(t, box.Description, "旋鈕（見系統說明）", abilityName)
-		assert.NotContains(t, box.Description, "只有兩種", abilityName)
+		assert.Contains(t, parameter.Description, "旋鈕（見系統說明）", toolName)
+		assert.NotContains(t, parameter.Description, "只有兩種", toolName)
 	}
 }
 
-// Only a run takes this time's values, so only a run has a box for them.
-func TestOnlyARunsParameterBoxTalksAboutThisTimesValues(t *testing.T) {
-	for abilityName, takesValues := range map[string]bool{
+// Only a run takes this time's values, so only a run has a parameter for them.
+func TestToolCatalog_OnlyARunTakesParameterValues(t *testing.T) {
+	assistant := newAssistant(t)
+	for toolName, takesValues := range map[string]bool{
 		"trading_create_strategy_script": false, "trading_update_strategy_script": false,
 		"trading_calculate_indicator": true, "trading_calculate_contract_indicator": true,
 		"trading_backtest_strategy_script": true, "trading_backtest_contract_strategy_script": true,
 	} {
-		_, hasValuesBox := boxNamed(abilityNamed(t, abilityName), "parameterValues")
-		assert.Equal(t, takesValues, hasValuesBox, abilityName)
-		box, hasBox := boxNamed(abilityNamed(t, abilityName), "parameters")
-		require.True(t, hasBox, abilityName)
-		assert.NotContains(t, box.Description, "parameterValues", abilityName)
+		_, hasValuesParameter := assistant.Tool(t, toolName).Parameter("parameterValues")
+		assert.Equal(t, takesValues, hasValuesParameter, toolName)
+		parameter, hasParameter := assistant.Tool(t, toolName).Parameter("parameters")
+		require.True(t, hasParameter, toolName)
+		assert.NotContains(t, parameter.Description, "parameterValues", toolName)
 	}
 	assert.Contains(t, serverInstructions(t), `parameterValues：[{"name":…,"value":…}]`)
 }
 
-func TestTheContractScriptNoteNamesTheFootprint(t *testing.T) {
-	description := abilityNamed(t, "trading_create_strategy_script").Description
-	for _, phrase := range []string{
-		"Footprint（PriceStep、由低到高的 Levels〔Price、BuyVolume、SellVolume、TradeCount〕、Delta、PointOfControl）",
-		"**訂單流足跡**要宣告 kind 為 orderFlowPriceStep 的旋鈕才有",
-	} {
-		assert.Contains(t, description, phrase)
-	}
-	assert.NotContains(t, description, "每次現拿")
-}
-
-func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
-	canonical := abilityNamed(t, "trading_backtest_contract_strategy_script").Description
+func TestToolCatalog_TheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
+	assistant := newAssistant(t)
+	canonical := assistant.Tool(t, "trading_backtest_contract_strategy_script").Description
 	for _, phrase := range []string{
 		"一次至多 31 個 UTC 日曆日，回看根數與暖機都算在內",
 		"單格至多 1,000 價位、一次至多 2,000,000 價位",
@@ -75,38 +64,13 @@ func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
 		assert.Contains(t, canonical, phrase)
 	}
 
-	for _, abilityName := range []string{
+	for _, toolName := range []string{
 		"trading_create_strategy_script", "trading_calculate_contract_indicator",
 		"trading_backtest_contract_trading_strategy", "trading_create_strategy_bot",
 	} {
-		description := abilityNamed(t, abilityName).Description
-		assert.Contains(t, description, "訂單流", abilityName)
-		assert.Contains(t, description, "trading_backtest_contract_strategy_script", abilityName)
+		description := assistant.Tool(t, toolName).Description
+		assert.Contains(t, description, "訂單流", toolName)
+		assert.Contains(t, description, "trading_backtest_contract_strategy_script", toolName)
 	}
-	assert.Contains(t, readingHintOf(t, "trading_update_strategy_bot", aStrategyBotReply), "orderFlowRefused 是訂單流超過上限")
-}
-
-func TestAnOrderFlowPriceStepIsForwardedUntouched(t *testing.T) {
-	declared := `[{"name":"寬","kind":"orderFlowPriceStep","defaultValue":0.5}]`
-
-	request, buildError := apiToolNamed(t, "trading_create_strategy_script").
-		BuildRequest(domains.NewToolArgumentsDomain(map[string]json.RawMessage{
-			"name":           json.RawMessage(`"足跡"`),
-			"script":         json.RawMessage(`"package main"`),
-			"marketDataKind": json.RawMessage(`"contractKCandle"`),
-			"parameters":     json.RawMessage(declared),
-		}))
-
-	require.NoError(t, buildError)
-	sentBody := map[string]json.RawMessage{}
-	require.NoError(t, json.Unmarshal(request.Body, &sentBody))
-	assert.JSONEq(t, declared, string(sentBody["parameters"]))
-}
-
-// The comparison refuses nothing up front and offers no stretch to change, so it gets its own words.
-func TestTheTradeComparisonSaysWhereAnOrderFlowLimitShowsUp(t *testing.T) {
-	description := abilityNamed(t, "trading_compare_contract_trades_with_backtest").Description
-
-	assert.Contains(t, description, "期間由實單決定")
-	assert.Contains(t, description, "用了訂單流而超過 31 天時那一列會說出原因，只能改那份交易策略")
+	assert.Contains(t, assistant.ReadingHintOf(t, "trading_update_strategy_bot", aStrategyBotReply), "orderFlowRefused 是訂單流超過上限")
 }

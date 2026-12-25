@@ -194,8 +194,8 @@ func (c *connector) Ask(t *testing.T, message string) httpAnswer {
 	return answer
 }
 
-// Post sends one MCP message as an assistant does. An empty token sends none. It takes no *testing.T, so that a test may
-// use it from another goroutine.
+// Post sends one MCP message as an assistant does. An empty token sends none. It takes no *testing.T, so that a test
+// may use it from another goroutine.
 func (c *connector) Post(message, token, acceptEncoding string) (httpAnswer, error) {
 	request, err := http.NewRequest(http.MethodPost, c.URL+"/mcp", strings.NewReader(message))
 	if err != nil {

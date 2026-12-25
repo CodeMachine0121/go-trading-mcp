@@ -13,8 +13,8 @@ import (
 
 const edgeFolder = "edge"
 
-// TestCondenserGolden pins, byte for byte, what an assistant reads of each kind of answer. Files below backend come from
-// the real trading service; those below edge are written by hand.
+// TestCondenserGolden pins, byte for byte, what an assistant reads of each kind of answer. Files below backend come
+// from the real trading service; those below edge are written by hand.
 func TestCondenserGolden(t *testing.T) {
 	const (
 		backtestRun     = "trading_get_backtest_run"
