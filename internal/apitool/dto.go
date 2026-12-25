@@ -48,3 +48,17 @@ type ToolCallDto struct {
 	Arguments   map[string]json.RawMessage
 	AccessToken string
 }
+
+// inputSchemaDto is the form of one tool as JSON Schema. The assistant reads its keys in the order they stand here.
+type inputSchemaDto struct {
+	// Properties are written sorted by name.
+	Properties map[string]inputPropertyDto `json:"properties"`
+	// Required is never nil: a form without required parameters says [], not null.
+	Required []string `json:"required"`
+	Type     string   `json:"type"`
+}
+
+type inputPropertyDto struct {
+	Description string            `json:"description"`
+	Type        ToolParameterKind `json:"type"`
+}

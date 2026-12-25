@@ -53,30 +53,19 @@ func (h *Handler) Register(server *mcp.Server, apiTools ...ApiToolVo) {
 
 // ToMcpTool is the tool as the assistant is shown it: its name, what it is for, and the form to fill in.
 func (apiToolVo ApiToolVo) ToMcpTool() *mcp.Tool {
-	properties := map[string]any{}
-	// Never nil: a form without required parameters says [], not null.
-	required := make([]string, 0, len(apiToolVo.Parameters))
-
+	schema := inputSchemaDto{
+		Properties: make(map[string]inputPropertyDto, len(apiToolVo.Parameters)),
+		Required:   make([]string, 0, len(apiToolVo.Parameters)),
+		Type:       "object",
+	}
 	for _, parameter := range apiToolVo.Parameters {
-		properties[parameter.Name] = map[string]any{
-			"type":        string(parameter.Kind),
-			"description": parameter.Description,
-		}
-
+		schema.Properties[parameter.Name] = inputPropertyDto{Description: parameter.Description, Type: parameter.Kind}
 		if parameter.IsRequired {
-			required = append(required, parameter.Name)
+			schema.Required = append(schema.Required, parameter.Name)
 		}
 	}
 
-	return &mcp.Tool{
-		Name:        apiToolVo.Name,
-		Description: apiToolVo.Description,
-		InputSchema: map[string]any{
-			"type":       "object",
-			"properties": properties,
-			"required":   required,
-		},
-	}
+	return &mcp.Tool{Name: apiToolVo.Name, Description: apiToolVo.Description, InputSchema: schema}
 }
 
 // replyTo is how every answer and every failure reaches the assistant, marked as an error when it is one: an unmarked
