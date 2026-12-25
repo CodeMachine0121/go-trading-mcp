@@ -242,7 +242,7 @@ written table.
 |---|---|---|
 | Unit test functions | 404 | Never fewer, except merges of wave 6 (listed by name) and tests of deleted types (named in the commit) |
 | Acceptance test functions | 24 | Never fewer |
-| Coverage: `go test ./cmd/... ./internal/... -coverpkg=./cmd/...,./internal/...` | 95.6% | Not lower at the end of a wave |
+| Coverage: `go test ./cmd/... ./internal/... -coverpkg=./cmd/...,./internal/...` | 95.6% (34 uncovered after wave 1) | The number of uncovered statements may not grow at the end of a wave (coverage % may drop when code becomes data) |
 | `singleuse` baseline and its ceiling | 31 | 29 → 5 → 5 → 5 → 1 → 0, after waves 1, 2, 3a, 3b, 3c, 4 |
 
 An expected value in a test changes only in a `fix` commit. Constructor calls, imports and helpers of a test may change
