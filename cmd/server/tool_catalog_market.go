@@ -8,12 +8,6 @@ import (
 
 var tradingSymbolApiTools = []apitool.ApiToolVo{
 	{
-		Name:        "trading_list_trading_symbols",
-		Description: "列出系統認得的現貨標的，觀察清單上的是 isWatched=true。交易時段與即時更新照欄位說，不要自行推算。",
-		Verb:        apitool.RequestVerbRead,
-		Path:        "/trading-symbols",
-	},
-	{
 		Name:        "trading_add_to_watchlist",
 		Description: "把現貨標的加進觀察清單並補齊歷史。",
 		Verb:        apitool.RequestVerbSubmit,

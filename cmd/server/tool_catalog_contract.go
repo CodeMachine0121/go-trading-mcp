@@ -6,12 +6,6 @@ import (
 
 var contractApiTools = []apitool.ApiToolVo{
 	{
-		Name:        "trading_list_contract_trading_symbols",
-		Description: "列出系統認得的**永續合約**標的，追蹤中的是 isWatched=true。tradingSpecification 只含最小一級維持保證金率。",
-		Verb:        apitool.RequestVerbRead,
-		Path:        "/contract-trading-symbols",
-	},
-	{
 		Name:        "trading_add_to_contract_watchlist",
 		Description: "把永續合約標的加進合約追蹤名單，並當場補齊行情與交易規格（約二十秒）。",
 		Verb:        apitool.RequestVerbSubmit,
