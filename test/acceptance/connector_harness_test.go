@@ -215,3 +215,39 @@ func (c *connector) ListedTools(t *testing.T) []listedTool {
 
 	return listed.Result.Tools
 }
+
+// toolReply is what the assistant reads of one tool call.
+type toolReply struct {
+	Text    string
+	IsError bool
+}
+
+// CallTool calls one tool with the token. The arguments are any value that encodes to a JSON object.
+func (c *connector) CallTool(t *testing.T, name string, arguments any) toolReply {
+	t.Helper()
+	return readToolReply(t, c.Ask(t, callToolMessage(t, name, arguments)).body)
+}
+
+func callToolMessage(t *testing.T, name string, arguments any) string {
+	t.Helper()
+	encoded, err := json.Marshal(arguments)
+	require.NoError(t, err)
+
+	return `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + name + `","arguments":` + string(encoded) + `}}`
+}
+
+func readToolReply(t *testing.T, body []byte) toolReply {
+	t.Helper()
+	answered := struct {
+		Result struct {
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+			IsError bool `json:"isError"`
+		} `json:"result"`
+	}{}
+	require.NoError(t, json.Unmarshal(body, &answered), string(body))
+	require.Len(t, answered.Result.Content, 1, string(body))
+
+	return toolReply{Text: answered.Result.Content[0].Text, IsError: answered.Result.IsError}
+}
