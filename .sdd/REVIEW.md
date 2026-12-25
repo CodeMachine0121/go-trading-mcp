@@ -5,11 +5,10 @@ model or AI provider runs the review. Keep it short and concrete; add a rule whe
 human finds a class of bug the review missed, or when the review keeps raising the same
 false alarm.
 
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 
-> The code is moving from layers to one folder per feature (`.claude/rules/architecture/go-package-by-feature.md`,
-> 「遷移狀態」). The paths below are today's. The commit that moves a file also updates them: a path left behind silently
-> lowers the risk of a security change.
+> The commit that moves a file also updates the paths below: a path left behind silently lowers the risk of a security
+> change.
 
 ---
 
@@ -17,13 +16,13 @@ false alarm.
 
 A hit on any of these is always `Important`, even if the code otherwise works.
 
-- **Dependency direction broken:** a `domain.go`, `*_domain.go`, `usecase.go` or `internal/domain/` file imports HTTP, ORM, an external SDK, `internal/infrastructure/` or `cmd`; or a moved feature imports `internal/domain/`.
-- **Entity / Domain boundary broken:** Business logic or calculation methods placed on an entity (`internal/domain/models/entities/`), or an entity / domain model returned across the domain → application boundary instead of a DTO.
+- **Dependency direction broken:** a `domain.go`, `*_domain.go`, `usecase.go` or `vo.go` file imports HTTP, ORM, an external SDK, `internal/infrastructure/` or `cmd`; or one feature imports another, other than the engine `internal/apitool`.
+- **Domain boundary broken:** a business rule outside a Domain Model (`domain.go`, `*_domain.go`), such as in `delivery.go` or `internal/infrastructure/`, or a domain model handed to a `Handler` instead of a DTO.
 - **Floating-point money:** Prices, amounts, or stop-loss monetary fields computed or stored with `float32`/`float64` instead of an exact decimal type.
-- **Untyped polymorphic data:** `any` / `interface{}` used for domain/application data polymorphism outside generic type parameters or third-party SDK boundaries confined to `internal/infrastructure/`.
+- **Untyped polymorphic data:** `any` / `interface{}` used for data polymorphism outside generic type parameters or third-party SDK boundaries confined to `internal/infrastructure/`.
 - **Raw boundary errors leaked:** External API errors returned directly without wrapping/mapping into domain-recognizable sentinel errors.
 - **Concurrency / race hazards:** Unsynchronized shared mutable state across goroutines, leaked goroutines, or locks not safely released on all exit paths.
-- **Invalid test doubles or stale mocks:** Hand-written fake/stub repository or proxy types instead of generated mocks, or a `repository_mock.go` out of sync with its `repository.go`.
+- **Invalid test doubles or stale mocks:** Hand-written fake/stub repository or proxy types instead of generated mocks, a `repository_mock.go` out of sync with its `repository.go`, or an expectation without `Once()` or `Times(n)`, which accepts any number of calls.
 - **Interface / abstraction violations:** `interface` declared inside an implementation file or used to abstract pure data instead of behavior; external service interface named after a provider rather than a capability (`I{Capability}Proxy`).
 - **Catalogue budget:** a size limit raised, or how-to-read text added to a tool description instead of a `readingHint`.
 - **What the assistant sees changed without saying so:** a golden (`test/acceptance/testdata/golden/**`) or a recorded answer (`test/acceptance/testdata/backend/**`) differs, and the commit does not state the external change that caused it. A commit that claims to move or tidy code never changes one.
@@ -43,7 +42,7 @@ Never raised, at any grade. Usually what linters and formatters already enforce.
 
 Excluded from the reviewed diff and from the size count in `/pr-prep`.
 
-- `internal/*/repository_mock.go`
+- `**/repository_mock.go`
 - `go.sum`
 - `.sdd/**`
 
@@ -63,17 +62,16 @@ be covered by CODEOWNERS (or the platform's equivalent).
 - `internal/connectorauthorization/**`
 - `internal/apitool/delivery.go`
 - `internal/infrastructure/memory/**`
-- `internal/infrastructure/tradingservice/connector_authorization_inspection_wire.go`
-- `internal/infrastructure/tradingservice/live_answer.go`
-- `internal/infrastructure/tradingservice/trading_service_proxy.go`
-- `internal/infrastructure/tradingservice/whole_answer.go`
+- `internal/infrastructure/tradingservice/**`
 - `cmd/server/server_settings.go`
+- `cmd/server/dependencies.go`
 - `internal/binancetradingkey/**`
 - `.env.example`
 - `.github/workflows/**`
 - `Dockerfile`
 - `docker-compose.yml`
 - `.golangci.yml`
+- `.mockery.yml`
 - `tools/singleuse/exceptions.go`
 - `test/acceptance/testdata/**`
 
@@ -104,3 +102,4 @@ survives.
 |---|---|---|
 | 2026-12-18 | Initial rules | Derived from `CLAUDE.md`, `.claude/rules/`, `Makefile`, and `.github/workflows/ci.yml` |
 | 2026-12-25 | Goldens, recorded answers and the `singleuse` exceptions: fail conditions and Sensitive paths; lint replaces `gofmt` | They are what proves that the move to feature folders changes nothing, so a quiet edit to them hides exactly what they are there to show |
+| 2026-12-26 | Paths and conditions follow the feature folders; the composition root and `.mockery.yml` are Sensitive; mock expectations say how often | `dependencies.go` decides what is guarded, `.mockery.yml` what is mocked, and testify accepts any number of calls where gomock accepted one |
