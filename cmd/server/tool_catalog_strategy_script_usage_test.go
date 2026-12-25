@@ -12,7 +12,7 @@ import (
 )
 
 // aScriptWriteForm is the least a strategy script can be written with, plus whatever this case adds.
-func aScriptWriteForm(extraBoxes map[string]json.RawMessage) domains.ToolArgumentsDomain {
+func aScriptWriteForm(extraBoxes map[string]json.RawMessage) map[string]json.RawMessage {
 	boxes := map[string]json.RawMessage{
 		"id":     json.RawMessage(`"5"`),
 		"name":   json.RawMessage(`"二十根均線"`),
@@ -22,7 +22,7 @@ func aScriptWriteForm(extraBoxes map[string]json.RawMessage) domains.ToolArgumen
 		boxes[name] = value
 	}
 
-	return domains.NewToolArgumentsDomain(boxes)
+	return boxes
 }
 
 // Creating a script forwards the usage only when one is given; left out, the trading
@@ -47,7 +47,7 @@ func TestCreatingAStrategyScriptForwardsTheUsageOnlyWhenGiven(t *testing.T) {
 				extraBoxes["usage"] = json.RawMessage(testCase.givenUsage)
 			}
 
-			request, buildError := apiToolNamed(t, "trading_create_strategy_script").BuildRequest(aScriptWriteForm(extraBoxes))
+			request, buildError := requestOf(t, "trading_create_strategy_script", aScriptWriteForm(extraBoxes))
 
 			require.NoError(t, buildError)
 			if testCase.mustSend != "" {
@@ -61,7 +61,7 @@ func TestCreatingAStrategyScriptForwardsTheUsageOnlyWhenGiven(t *testing.T) {
 }
 
 func TestCreatingAStrategyScriptSaysWhatTheUsageIs(t *testing.T) {
-	ability := abilityNamed(t, "trading_create_strategy_script")
+	ability := toolNamed(t, "trading_create_strategy_script")
 
 	usage, isDeclared := boxNamed(ability, "usage")
 	require.True(t, isDeclared)
@@ -74,14 +74,13 @@ func TestCreatingAStrategyScriptSaysWhatTheUsageIs(t *testing.T) {
 // A rewrite never carries a usage: the trading service refuses a rewrite that does, so
 // one the assistant sends anyway is dropped rather than forwarded to be refused.
 func TestRewritingAStrategyScriptNeverCarriesAUsage(t *testing.T) {
-	ability := abilityNamed(t, "trading_update_strategy_script")
+	ability := toolNamed(t, "trading_update_strategy_script")
 
 	_, isDeclared := boxNamed(ability, "usage")
 	assert.False(t, isDeclared)
 	assert.Contains(t, ability.Description, "改用途用 trading_switch_strategy_script_usage")
 
-	request, buildError := apiToolNamed(t, "trading_update_strategy_script").BuildRequest(
-		aScriptWriteForm(map[string]json.RawMessage{"usage": json.RawMessage(`"chart"`)}))
+	request, buildError := requestOf(t, "trading_update_strategy_script", aScriptWriteForm(map[string]json.RawMessage{"usage": json.RawMessage(`"chart"`)}))
 	require.NoError(t, buildError)
 	assert.Equal(t, "/strategy-scripts/5", request.Path)
 	assert.NotContains(t, string(request.Body), "usage")
@@ -91,12 +90,11 @@ func TestRewritingAStrategyScriptNeverCarriesAUsage(t *testing.T) {
 func TestSwitchingAStrategyScriptsUsageSendsOnlyTheUsage(t *testing.T) {
 	for _, givenUsage := range []string{"chart", "calculation"} {
 		t.Run(givenUsage, func(t *testing.T) {
-			request, buildError := apiToolNamed(t, "trading_switch_strategy_script_usage").BuildRequest(
-				domains.NewToolArgumentsDomain(map[string]json.RawMessage{
-					"id":    json.RawMessage(`"5"`),
-					"usage": json.RawMessage(`"` + givenUsage + `"`),
-					"name":  json.RawMessage(`"不該送出"`),
-				}))
+			request, buildError := requestOf(t, "trading_switch_strategy_script_usage", map[string]json.RawMessage{
+				"id":    json.RawMessage(`"5"`),
+				"usage": json.RawMessage(`"` + givenUsage + `"`),
+				"name":  json.RawMessage(`"不該送出"`),
+			})
 
 			require.NoError(t, buildError)
 			assert.Equal(t, vo.RequestVerbReplace, request.Verb)
@@ -107,15 +105,14 @@ func TestSwitchingAStrategyScriptsUsageSendsOnlyTheUsage(t *testing.T) {
 }
 
 func TestSwitchingAStrategyScriptsUsageHoldsBackAMissingUsage(t *testing.T) {
-	_, buildError := apiToolNamed(t, "trading_switch_strategy_script_usage").BuildRequest(
-		domains.NewToolArgumentsDomain(map[string]json.RawMessage{"id": json.RawMessage(`"5"`)}))
+	_, buildError := requestOf(t, "trading_switch_strategy_script_usage", map[string]json.RawMessage{"id": json.RawMessage(`"5"`)})
 
 	require.ErrorIs(t, buildError, domains.ErrRequiredArgumentMissing)
 	assert.ErrorContains(t, buildError, "usage")
 }
 
 func TestSwitchingAStrategyScriptsUsageSaysWhenItIsRefusedAndWhatItKeeps(t *testing.T) {
-	description := abilityNamed(t, "trading_switch_strategy_script_usage").Description
+	description := toolNamed(t, "trading_switch_strategy_script_usage").Description
 
 	for _, phrase := range []string{
 		"含市集副本",
@@ -139,14 +136,14 @@ func TestEveryAbilityAboutAScriptsUsageSaysWhereEachUsageGoes(t *testing.T) {
 }
 
 func TestTheMarketplaceSaysScriptsCarryTheirUsageIntoCopies(t *testing.T) {
-	assert.Contains(t, abilityNamed(t, "trading_adopt_strategy_script").Description, "作者之後的改動不會影響它")
-	assert.Contains(t, abilityNamed(t, "trading_switch_strategy_script_usage").Description, "含市集副本")
+	assert.Contains(t, toolNamed(t, "trading_adopt_strategy_script").Description, "作者之後的改動不會影響它")
+	assert.Contains(t, toolNamed(t, "trading_switch_strategy_script_usage").Description, "含市集副本")
 }
 
 func TestBothTradingStrategyWritesSayOnlyCalculationScriptsMayBeSignalSources(t *testing.T) {
 	for _, abilityName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
 		t.Run(abilityName, func(t *testing.T) {
-			signalSources, isDeclared := boxNamed(abilityNamed(t, abilityName), "signalSources")
+			signalSources, isDeclared := boxNamed(toolNamed(t, abilityName), "signalSources")
 
 			require.True(t, isDeclared)
 			assert.Contains(t, signalSources.Description, "只能指名你自己的（含市集副本）、計算用的策略腳本")
@@ -157,7 +154,7 @@ func TestBothTradingStrategyWritesSayOnlyCalculationScriptsMayBeSignalSources(t 
 func TestBothScriptReplaysSayTheNamedScriptMustBeACalculationOne(t *testing.T) {
 	for _, abilityName := range []string{"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script"} {
 		t.Run(abilityName, func(t *testing.T) {
-			strategyScriptID, isDeclared := boxNamed(abilityNamed(t, abilityName), "strategyScriptId")
+			strategyScriptID, isDeclared := boxNamed(toolNamed(t, abilityName), "strategyScriptId")
 
 			require.True(t, isDeclared)
 			assert.Contains(t, strategyScriptID.Description, "既有的計算用策略腳本")
@@ -169,7 +166,7 @@ func TestBothScriptReplaysSayTheNamedScriptMustBeACalculationOne(t *testing.T) {
 func TestBothScreeningProfileWritesSayTheScriptMustBeACalculationOne(t *testing.T) {
 	for _, abilityName := range []string{"trading_create_symbol_screening_profile", "trading_update_symbol_screening_profile"} {
 		t.Run(abilityName, func(t *testing.T) {
-			strategyScriptID, _ := boxNamed(abilityNamed(t, abilityName), "strategyScriptId")
+			strategyScriptID, _ := boxNamed(toolNamed(t, abilityName), "strategyScriptId")
 
 			assert.Contains(t, strategyScriptID.Description, "計算用策略腳本")
 		})
@@ -179,7 +176,7 @@ func TestBothScreeningProfileWritesSayTheScriptMustBeACalculationOne(t *testing.
 func TestBothIndicatorCalculationsSayEitherUsageCalculates(t *testing.T) {
 	for _, abilityName := range []string{"trading_calculate_indicator", "trading_calculate_contract_indicator"} {
 		t.Run(abilityName, func(t *testing.T) {
-			strategyScriptID, _ := boxNamed(abilityNamed(t, abilityName), "strategyScriptId")
+			strategyScriptID, _ := boxNamed(toolNamed(t, abilityName), "strategyScriptId")
 
 			assert.Contains(t, strategyScriptID.Description, "兩種用途都能算")
 		})
@@ -196,7 +193,7 @@ func TestEveryUsageBoxSpellsTheSameTwoUsages(t *testing.T) {
 		{abilityName: "trading_switch_strategy_script_usage", isRequired: true},
 	} {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			usage, isDeclared := boxNamed(abilityNamed(t, testCase.abilityName), "usage")
+			usage, isDeclared := boxNamed(toolNamed(t, testCase.abilityName), "usage")
 
 			require.True(t, isDeclared)
 			assert.Equal(t, testCase.isRequired, usage.IsRequired)

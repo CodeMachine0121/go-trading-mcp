@@ -8,12 +8,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
 func TestEveryReplayTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
-	canonical := apiToolNamed(t, "trading_backtest_strategy_script").ToDefinitionDto().Description
+	canonical := toolNamed(t, "trading_backtest_strategy_script").Description
 	for _, taught := range []string{
 		"不等算完", "trading_get_backtest_run", "把輪次編號說給使用者",
 		"queued 會自動開始，不要重送", "同時筆數滿了就等", "trading_cancel_backtest_run",
@@ -23,7 +22,7 @@ func TestEveryReplayTeachesSubmittingThenLookingAtTheRun(t *testing.T) {
 
 	for _, abilityName := range replayAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
-			description := apiToolNamed(t, abilityName).ToDefinitionDto().Description
+			description := toolNamed(t, abilityName).Description
 
 			assert.Contains(t, description, "立刻回輪次")
 			assert.Contains(t, description, "不等算完")
@@ -48,7 +47,7 @@ func TestEveryReplayStillSendsWhatItSentBefore(t *testing.T) {
 
 	for _, abilityName := range replayAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
-			ability := abilityNamed(t, abilityName)
+			ability := toolNamed(t, abilityName)
 			for _, requiredName := range []string{"startTime", "endTime"} {
 				box, isDeclared := boxNamed(ability, requiredName)
 				require.True(t, isDeclared, requiredName)
@@ -61,7 +60,7 @@ func TestEveryReplayStillSendsWhatItSentBefore(t *testing.T) {
 				assert.Equal(t, strings.Contains(abilityName, "contract"), box.IsRequired, contractRequiredName)
 			}
 
-			request, buildError := apiToolNamed(t, abilityName).BuildRequest(replayArgumentsWith(nil))
+			request, buildError := requestOf(t, abilityName, replayArgumentsWith(nil))
 			require.NoError(t, buildError)
 			assert.Equal(t, vo.RequestVerbSubmit, request.Verb)
 			assert.Equal(t, expectedPaths[abilityName], request.Path)
@@ -70,7 +69,7 @@ func TestEveryReplayStillSendsWhatItSentBefore(t *testing.T) {
 }
 
 func TestLookingAtABacktestRunCanWaitAWhile(t *testing.T) {
-	ability := abilityNamed(t, "trading_get_backtest_run")
+	ability := toolNamed(t, "trading_get_backtest_run")
 	idBox, hasID := boxNamed(ability, "id")
 	require.True(t, hasID)
 	assert.True(t, idBox.IsRequired)
@@ -78,11 +77,10 @@ func TestLookingAtABacktestRunCanWaitAWhile(t *testing.T) {
 	require.True(t, hasWait)
 	assert.False(t, waitBox.IsRequired)
 
-	request, buildError := apiToolNamed(t, "trading_get_backtest_run").BuildRequest(
-		domains.NewToolArgumentsDomain(map[string]json.RawMessage{
-			"id":          json.RawMessage(`40`),
-			"waitSeconds": json.RawMessage(`30`),
-		}))
+	request, buildError := requestOf(t, "trading_get_backtest_run", map[string]json.RawMessage{
+		"id":          json.RawMessage(`40`),
+		"waitSeconds": json.RawMessage(`30`),
+	})
 
 	require.NoError(t, buildError)
 	assert.Equal(t, vo.RequestVerbRead, request.Verb)
@@ -92,15 +90,14 @@ func TestLookingAtABacktestRunCanWaitAWhile(t *testing.T) {
 }
 
 func TestLookingAtABacktestRunWithoutWaitingSendsNoWait(t *testing.T) {
-	request, buildError := apiToolNamed(t, "trading_get_backtest_run").BuildRequest(
-		domains.NewToolArgumentsDomain(map[string]json.RawMessage{"id": json.RawMessage(`40`)}))
+	request, buildError := requestOf(t, "trading_get_backtest_run", map[string]json.RawMessage{"id": json.RawMessage(`40`)})
 
 	require.NoError(t, buildError)
 	assert.Empty(t, request.Query)
 }
 
 func TestLookingAtABacktestRunTeachesHowToReadIt(t *testing.T) {
-	description := abilityNamed(t, "trading_get_backtest_run").Description
+	description := toolNamed(t, "trading_get_backtest_run").Description
 
 	for _, taught := range []string{
 		"queued", "running", "succeeded", "failed", "cancelled", "progressPercent",
@@ -112,18 +109,17 @@ func TestLookingAtABacktestRunTeachesHowToReadIt(t *testing.T) {
 }
 
 func TestListingBacktestRunsFiltersOnlyWhatWasAsked(t *testing.T) {
-	ability := abilityNamed(t, "trading_list_backtest_runs")
+	ability := toolNamed(t, "trading_list_backtest_runs")
 	for _, optionalName := range []string{"status", "strategyScriptId", "tradingStrategyId", "limit"} {
 		box, isDeclared := boxNamed(ability, optionalName)
 		require.True(t, isDeclared, optionalName)
 		assert.False(t, box.IsRequired, optionalName)
 	}
 
-	request, buildError := apiToolNamed(t, "trading_list_backtest_runs").BuildRequest(
-		domains.NewToolArgumentsDomain(map[string]json.RawMessage{
-			"status": json.RawMessage(`"failed"`),
-			"limit":  json.RawMessage(`20`),
-		}))
+	request, buildError := requestOf(t, "trading_list_backtest_runs", map[string]json.RawMessage{
+		"status": json.RawMessage(`"failed"`),
+		"limit":  json.RawMessage(`20`),
+	})
 
 	require.NoError(t, buildError)
 	assert.Equal(t, vo.RequestVerbRead, request.Verb)
@@ -139,13 +135,12 @@ func TestListingBacktestRunsFiltersOnlyWhatWasAsked(t *testing.T) {
 }
 
 func TestCancellingABacktestRunNamesTheRun(t *testing.T) {
-	ability := abilityNamed(t, "trading_cancel_backtest_run")
+	ability := toolNamed(t, "trading_cancel_backtest_run")
 	idBox, hasID := boxNamed(ability, "id")
 	require.True(t, hasID)
 	assert.True(t, idBox.IsRequired)
 
-	request, buildError := apiToolNamed(t, "trading_cancel_backtest_run").BuildRequest(
-		domains.NewToolArgumentsDomain(map[string]json.RawMessage{"id": json.RawMessage(`42`)}))
+	request, buildError := requestOf(t, "trading_cancel_backtest_run", map[string]json.RawMessage{"id": json.RawMessage(`42`)})
 
 	require.NoError(t, buildError)
 	assert.Equal(t, vo.RequestVerbSubmit, request.Verb)

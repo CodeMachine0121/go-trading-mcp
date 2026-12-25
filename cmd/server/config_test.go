@@ -1,18 +1,11 @@
 package main
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
-
-func noFilledInBoxes() domains.ToolArgumentsDomain {
-	return domains.NewToolArgumentsDomain(map[string]json.RawMessage{})
-}
 
 func TestTheConnectorRunsWithNoSettingsAtAll(t *testing.T) {
 	applicationConfig := loadApplicationConfig()

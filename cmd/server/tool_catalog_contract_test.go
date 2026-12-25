@@ -4,12 +4,10 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
@@ -59,10 +57,12 @@ var contractCandleFigureNames = []string{
 
 // everyBoxFilledIn is a filled-in value for every box any ability declares, so that
 // every ability builds a request and none is skipped for a box left empty.
-func everyBoxFilledIn() map[string]json.RawMessage {
+func everyBoxFilledIn(t *testing.T) map[string]json.RawMessage {
+	t.Helper()
+
 	filledIn := map[string]json.RawMessage{}
-	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
-		for _, parameter := range apiTool.ToDefinitionDto().Parameters {
+	for _, apiTool := range everyTool(t) {
+		for _, parameter := range apiTool.Parameters {
 			switch parameter.Kind {
 			case "integer":
 				filledIn[parameter.Name] = json.RawMessage(`1`)
@@ -92,17 +92,18 @@ func TestContractAbilitiesOnlyEverReachTheContractLine(t *testing.T) {
 	}
 
 	checkedContractAbilities := 0
-	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
-		request, buildError := apiTool.BuildRequest(domains.NewToolArgumentsDomain(everyBoxFilledIn()))
-		require.NoError(t, buildError, apiTool.Name())
+	filledIn := everyBoxFilledIn(t)
+	for _, apiTool := range everyTool(t) {
+		request, buildError := apiTool.RequestFrom(t, filledIn)
+		require.NoError(t, buildError, apiTool.Name)
 
 		// A contract trading strategy's replay hangs under the trading strategy it
 		// replays, so "contract" may be the last segment rather than the first.
-		assert.Equal(t, isContractAbility[apiTool.Name()], strings.Contains(request.Path, "/contract-"),
-			"%s 走到了 %s", apiTool.Name(), request.Path)
-		assert.Equal(t, isContractAbility[apiTool.Name()], strings.Contains(apiTool.Name(), "contract"),
-			"合約的能力名字要帶 contract，現貨的不帶：%s", apiTool.Name())
-		if isContractAbility[apiTool.Name()] {
+		assert.Equal(t, isContractAbility[apiTool.Name], strings.Contains(request.Path, "/contract-"),
+			"%s 走到了 %s", apiTool.Name, request.Path)
+		assert.Equal(t, isContractAbility[apiTool.Name], strings.Contains(apiTool.Name, "contract"),
+			"合約的能力名字要帶 contract，現貨的不帶：%s", apiTool.Name)
+		if isContractAbility[apiTool.Name] {
 			checkedContractAbilities++
 		}
 	}
@@ -156,13 +157,12 @@ func TestEveryContractAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			filledIn := everyBoxFilledIn()
+			filledIn := everyBoxFilledIn(t)
 			filledIn["symbol"] = json.RawMessage(`"BTCUSDT"`)
 			filledIn["openTime"] = json.RawMessage(`"2026-09-23T08:00:00Z"`)
 			filledIn["id"] = json.RawMessage(`"7"`)
 
-			request, buildError := apiToolNamed(t, testCase.abilityName).
-				BuildRequest(domains.NewToolArgumentsDomain(filledIn))
+			request, buildError := requestOf(t, testCase.abilityName, filledIn)
 
 			require.NoError(t, buildError)
 			assert.Equal(t, testCase.expectedVerb, request.Verb)
@@ -177,7 +177,7 @@ func TestEveryContractAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 func TestWritingAContractCandleAsksForEveryFigure(t *testing.T) {
 	for _, abilityName := range []string{"trading_create_contract_k_candle", "trading_update_contract_k_candle"} {
 		t.Run(abilityName, func(t *testing.T) {
-			ability := abilityNamed(t, abilityName)
+			ability := toolNamed(t, abilityName)
 			for _, boxName := range contractCandleFigureNames {
 				box, isDeclared := boxNamed(ability, boxName)
 
@@ -205,8 +205,7 @@ func filledInContractCandle() map[string]json.RawMessage {
 // A filled-in contract candle leaves the connector whole: the negative premium and a
 // trade count of zero go out as they were given.
 func TestAWrittenContractCandleCarriesItsPriceLines(t *testing.T) {
-	request, buildError := apiToolNamed(t, "trading_create_contract_k_candle").
-		BuildRequest(domains.NewToolArgumentsDomain(filledInContractCandle()))
+	request, buildError := requestOf(t, "trading_create_contract_k_candle", filledInContractCandle())
 
 	require.NoError(t, buildError)
 	assert.Equal(t, "/contract-k-candles", request.Path)
@@ -233,8 +232,7 @@ func TestAContractCandleMissingALineNeverLeavesTheConnector(t *testing.T) {
 			filledIn := filledInContractCandle()
 			delete(filledIn, testCase.leftOut)
 
-			_, buildError := apiToolNamed(t, testCase.abilityName).
-				BuildRequest(domains.NewToolArgumentsDomain(filledIn))
+			_, buildError := requestOf(t, testCase.abilityName, filledIn)
 
 			assert.ErrorContains(t, buildError, testCase.leftOut)
 		})
@@ -265,11 +263,9 @@ func TestTheContractSeriesAreAskedForOneContractOverOneStretch(t *testing.T) {
 				"endTime":   json.RawMessage(`"2026-09-23T08:00:00Z"`),
 			}
 
-			request, buildError := apiToolNamed(t, testCase.abilityName).
-				BuildRequest(domains.NewToolArgumentsDomain(filledIn))
+			request, buildError := requestOf(t, testCase.abilityName, filledIn)
 			delete(filledIn, "symbol")
-			_, withoutSymbolError := apiToolNamed(t, testCase.abilityName).
-				BuildRequest(domains.NewToolArgumentsDomain(filledIn))
+			_, withoutSymbolError := requestOf(t, testCase.abilityName, filledIn)
 
 			require.NoError(t, buildError)
 			assert.Equal(t, testCase.expectedPath, request.Path)
@@ -284,10 +280,9 @@ func TestTheContractSeriesAreAskedForOneContractOverOneStretch(t *testing.T) {
 }
 
 func TestJoiningTheContractWatchlistNamesTheContract(t *testing.T) {
-	request, buildError := apiToolNamed(t, "trading_add_to_contract_watchlist").
-		BuildRequest(domains.NewToolArgumentsDomain(map[string]json.RawMessage{
-			"symbol": json.RawMessage(`"BTCUSDT"`),
-		}))
+	request, buildError := requestOf(t, "trading_add_to_contract_watchlist", map[string]json.RawMessage{
+		"symbol": json.RawMessage(`"BTCUSDT"`),
+	})
 
 	require.NoError(t, buildError)
 	assert.Equal(t, "/contract-watchlist", request.Path)
@@ -337,7 +332,7 @@ func TestTheContractAbilitiesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			ability := abilityNamed(t, testCase.abilityName)
+			ability := toolNamed(t, testCase.abilityName)
 			described := ability.Description
 			for _, parameter := range ability.Parameters {
 				described += parameter.Description
@@ -367,12 +362,11 @@ func TestReadingCandlesAsksTheRightLineForTheRightStretch(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			request, buildError := apiToolNamed(t, testCase.abilityName).
-				BuildRequest(domains.NewToolArgumentsDomain(map[string]json.RawMessage{
-					"symbol":    json.RawMessage(`"BTCUSDT"`),
-					"startTime": json.RawMessage(`"2026-09-23T08:00:00Z"`),
-					"endTime":   json.RawMessage(`"2026-09-23T09:00:00Z"`),
-				}))
+			request, buildError := requestOf(t, testCase.abilityName, map[string]json.RawMessage{
+				"symbol":    json.RawMessage(`"BTCUSDT"`),
+				"startTime": json.RawMessage(`"2026-09-23T08:00:00Z"`),
+				"endTime":   json.RawMessage(`"2026-09-23T09:00:00Z"`),
+			})
 
 			require.NoError(t, buildError)
 			assert.Equal(t, testCase.expectedPath, request.Path)
@@ -386,18 +380,17 @@ func TestReadingCandlesAsksTheRightLineForTheRightStretch(t *testing.T) {
 // The series takes the spot series' two ways of asking for an interval, and hands
 // on whichever one was given.
 func TestTheContractSeriesAsksForAnIntervalTheWayTheSpotOneDoes(t *testing.T) {
-	request, buildError := apiToolNamed(t, "trading_get_contract_k_candle_series").
-		BuildRequest(domains.NewToolArgumentsDomain(map[string]json.RawMessage{
-			"symbol":                 json.RawMessage(`"BTCUSDT"`),
-			"startTime":              json.RawMessage(`"2026-09-16T00:00:00Z"`),
-			"endTime":                json.RawMessage(`"2026-09-23T00:00:00Z"`),
-			"displayableCandleCount": json.RawMessage(`100`),
-		}))
+	request, buildError := requestOf(t, "trading_get_contract_k_candle_series", map[string]json.RawMessage{
+		"symbol":                 json.RawMessage(`"BTCUSDT"`),
+		"startTime":              json.RawMessage(`"2026-09-16T00:00:00Z"`),
+		"endTime":                json.RawMessage(`"2026-09-23T00:00:00Z"`),
+		"displayableCandleCount": json.RawMessage(`100`),
+	})
 
 	require.NoError(t, buildError)
 	assert.Equal(t, "100", request.Query["displayableCandleCount"])
 	for _, boxName := range []string{"interval", "displayableCandleCount"} {
-		box, isDeclared := boxNamed(abilityNamed(t, "trading_get_contract_k_candle_series"), boxName)
+		box, isDeclared := boxNamed(toolNamed(t, "trading_get_contract_k_candle_series"), boxName)
 		require.True(t, isDeclared, boxName)
 		assert.False(t, box.IsRequired, "兩種說法都不給時由系統挑，所以兩格都不是必填：%s", boxName)
 	}
@@ -409,16 +402,16 @@ func TestEveryContractReadSaysWhatWillGetItRefused(t *testing.T) {
 	// A refusal names its own limit, so the general rule is said once; what the refusal
 	// cannot say is which other ability takes the longer range.
 	assert.Contains(t, serverInstructions(t), "被拒絕是交易服務自己的說法，照它說的改一改再試，不要重送一樣的")
-	assert.Contains(t, abilityNamed(t, "trading_list_contract_k_candles").Description,
+	assert.Contains(t, toolNamed(t, "trading_list_contract_k_candles").Description,
 		"長區間改用 trading_get_contract_k_candle_series")
-	assert.Contains(t, abilityNamed(t, "trading_get_contract_k_candle_series").Description,
+	assert.Contains(t, toolNamed(t, "trading_get_contract_k_candle_series").Description,
 		"超過 200 根只留最新 200 根")
 }
 
 // A contract history sync now fills in position statistics too, and asks for nothing
 // more to do it: the same two boxes, the same lookback for both.
 func TestSyncingAContractHistoryStillAsksForOnlyTheSymbolAndTheLookback(t *testing.T) {
-	ability := abilityNamed(t, "trading_sync_contract_k_candle_history")
+	ability := toolNamed(t, "trading_sync_contract_k_candle_history")
 
 	boxes := map[string]bool{}
 	for _, parameter := range ability.Parameters {
@@ -426,7 +419,7 @@ func TestSyncingAContractHistoryStillAsksForOnlyTheSymbolAndTheLookback(t *testi
 	}
 
 	assert.Equal(t, map[string]bool{"symbol": true, "lookbackDays": true}, boxes)
-	progressBoxes := abilityNamed(t, "trading_get_contract_k_candle_history_sync").Parameters
+	progressBoxes := toolNamed(t, "trading_get_contract_k_candle_history_sync").Parameters
 	require.Len(t, progressBoxes, 1)
 	assert.Equal(t, "id", progressBoxes[0].Name)
 }

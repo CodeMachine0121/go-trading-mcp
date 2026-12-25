@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -30,24 +29,7 @@ const (
 func listedTools(t *testing.T) *mcp.ListToolsResult {
 	t.Helper()
 
-	server := buildMcpServer(ApplicationConfig{
-		LiveUpdateWaitLimit:              10 * time.Second,
-		TradingServiceLongRequestTimeout: 210 * time.Second,
-		TradingServiceReplayTimeout:      300 * time.Second,
-	}, nil)
-
-	serverTransport, clientTransport := mcp.NewInMemoryTransports()
-	serverSession, connectServerError := server.Connect(context.Background(), serverTransport, nil)
-	require.NoError(t, connectServerError)
-	t.Cleanup(func() { _ = serverSession.Close() })
-
-	clientSession, connectClientError := mcp.NewClient(
-		&mcp.Implementation{Name: "budget-check", Version: "test"}, nil).
-		Connect(context.Background(), clientTransport, nil)
-	require.NoError(t, connectClientError)
-	t.Cleanup(func() { _ = clientSession.Close() })
-
-	listed, listError := clientSession.ListTools(context.Background(), nil)
+	listed, listError := connectedServer(t).session.ListTools(context.Background(), nil)
 	require.NoError(t, listError)
 
 	return listed
@@ -68,7 +50,7 @@ func approximateTokensOf(text string) int {
 
 func TestNoLongSentenceIsRepeatedAcrossAbilities(t *testing.T) {
 	abilityNamesBySentence := map[string][]string{}
-	for _, definition := range everyDefinition() {
+	for _, definition := range everyTool(t) {
 		sentences := map[string]bool{}
 		for _, sentence := range strings.FieldsFunc(definition.Description, func(character rune) bool {
 			return strings.ContainsRune("。；\n", character)

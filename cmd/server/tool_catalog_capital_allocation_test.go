@@ -19,7 +19,7 @@ func TestWritingAStrategyBotForwardsTheCapitalAllocationsAsGiven(t *testing.T) {
 			`{"capital":"1000","capitalAllocations":[{"symbol":"SOLUSDT","allocationPercentage":"10"}]}`,
 		} {
 			t.Run(abilityName+" "+givenPositionPlan, func(t *testing.T) {
-				request, buildError := apiToolNamed(t, abilityName).BuildRequest(aBotWriteForm(map[string]json.RawMessage{
+				request, buildError := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
 					"symbols":      json.RawMessage(`["BTCUSDT","ETHUSDT"]`),
 					"positionPlan": json.RawMessage(givenPositionPlan),
 				}))
@@ -34,7 +34,7 @@ func TestWritingAStrategyBotForwardsTheCapitalAllocationsAsGiven(t *testing.T) {
 func TestWritingAStrategyBotWithoutCapitalAllocationsSendsNone(t *testing.T) {
 	for _, abilityName := range bothStrategyBotWrites {
 		t.Run(abilityName, func(t *testing.T) {
-			request, buildError := apiToolNamed(t, abilityName).BuildRequest(aBotWriteForm(map[string]json.RawMessage{
+			request, buildError := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
 				"symbols":      json.RawMessage(`["BTCUSDT","ETHUSDT","SOLUSDT"]`),
 				"positionPlan": json.RawMessage(`{"capital":"1000"}`),
 			}))
@@ -65,11 +65,11 @@ func TestWritingAStrategyBotSaysHowToGiveCapitalAllocations(t *testing.T) {
 }
 
 func TestWritingAStrategyBotSaysTheCapitalIsTheBotsTotalSplitAcrossItsSymbols(t *testing.T) {
-	create := abilityNamed(t, "trading_create_strategy_bot").Description
+	create := toolNamed(t, "trading_create_strategy_bot").Description
 	assert.Contains(t, create, "分到的資金＝capital × 分配比例 ÷ 100，沒用到的不借給別的標的")
 
 	for _, abilityName := range bothStrategyBotWrites {
-		described := abilityNamed(t, abilityName).Description + positionPlanDescriptionOf(t, abilityName)
+		described := toolNamed(t, abilityName).Description + positionPlanDescriptionOf(t, abilityName)
 		assert.Contains(t, described, "capital 是整台機器人的總金額（合約為保證金、非名目）", abilityName)
 		assert.NotContains(t, described, "各自照整份算", abilityName)
 		assert.NotContains(t, described, "N 倍", abilityName)
@@ -77,7 +77,7 @@ func TestWritingAStrategyBotSaysTheCapitalIsTheBotsTotalSplitAcrossItsSymbols(t 
 }
 
 func TestRewritingAStrategyBotSaysWhenTheAllocationIsKeptOrSplitAgain(t *testing.T) {
-	description := abilityNamed(t, "trading_update_strategy_bot").Description
+	description := toolNamed(t, "trading_update_strategy_bot").Description
 
 	for _, phrase := range []string{
 		"positionPlan 整組改寫",

@@ -16,15 +16,14 @@ const aTwoAxisSweep = `{"axes":[{"field":"strategyScriptParameter","strategyScri
 func TestEveryReplayCanSendAParameterSweep(t *testing.T) {
 	for _, abilityName := range replayAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
-			box, isDeclared := boxNamed(abilityNamed(t, abilityName), "parameterSweep")
+			box, isDeclared := boxNamed(toolNamed(t, abilityName), "parameterSweep")
 			require.True(t, isDeclared)
 			assert.False(t, box.IsRequired)
 			assert.Equal(t, string(vo.ToolParameterKindObject), box.Kind)
 			assert.Contains(t, box.Description, "trading_get_backtest_run")
 
-			swept, sweptError := apiToolNamed(t, abilityName).BuildRequest(
-				replayArgumentsWith(map[string]json.RawMessage{"parameterSweep": json.RawMessage(aTwoAxisSweep)}))
-			single, singleError := apiToolNamed(t, abilityName).BuildRequest(replayArgumentsWith(nil))
+			swept, sweptError := requestOf(t, abilityName, replayArgumentsWith(map[string]json.RawMessage{"parameterSweep": json.RawMessage(aTwoAxisSweep)}))
+			single, singleError := requestOf(t, abilityName, replayArgumentsWith(nil))
 
 			require.NoError(t, sweptError)
 			require.NoError(t, singleError)
@@ -52,7 +51,7 @@ func TestLookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest(t *testin
 		assert.Contains(t, hint, taught)
 	}
 
-	description := apiToolNamed(t, "trading_get_backtest_run").ToDefinitionDto().Description
+	description := toolNamed(t, "trading_get_backtest_run").Description
 	for _, taught := range []string{
 		"最多兩軸、預設 100 格，**送出前先算格數**",
 		"stopLossPercentage", "takeProfitPercentage", "entryCostPercentage", "exitCostPercentage",
@@ -61,7 +60,7 @@ func TestLookingAtABacktestRunTeachesReadingASweepWithoutClaimingABest(t *testin
 		assert.Contains(t, description, taught)
 	}
 
-	listing := apiToolNamed(t, "trading_list_backtest_runs").ToDefinitionDto().Description
+	listing := toolNamed(t, "trading_list_backtest_runs").Description
 	assert.Contains(t, listing, "改看 parameterSweep")
 }
 
@@ -69,7 +68,7 @@ func TestARefusedSweepReachesTheAssistantInTheTradingServicesOwnWords(t *testing
 	refusal := `{"message":"parameter sweep invalid: 一次參數掃描最多 100 格，這次是 110 格"}`
 
 	for _, abilityName := range replayAbilityNames {
-		relayed := apiToolNamed(t, abilityName).Relayed(vo.TradingServiceResponseVo{
+		relayed := answerOf(t, abilityName, vo.TradingServiceResponseVo{
 			Outcome: vo.TradingServiceRefused, Content: refusal,
 		})
 
@@ -82,7 +81,7 @@ func TestAnAcceptedSweepRunReachesTheAssistantAsTheTradingServiceAnswered(t *tes
 		`{"label":"回測止損距離","values":["1","2"]}],"cellCount":6}}`
 
 	for _, abilityName := range replayAbilityNames {
-		relayed := apiToolNamed(t, abilityName).Relayed(vo.TradingServiceResponseVo{
+		relayed := answerOf(t, abilityName, vo.TradingServiceResponseVo{
 			Outcome: vo.TradingServiceSucceeded, Content: accepted,
 		})
 

@@ -1,14 +1,11 @@
 package main
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 // waitLimits is how long one tool waits: for an answer, or for the first live update. Zero is the usual wait.
@@ -40,14 +37,6 @@ var waitLimitsOfTheSlowTools = map[string]waitLimits{
 // No golden file shows how long a tool waits, so every one of them is compared here. The required parameters are filled
 // in from the declaration: a tool that could not be asked would otherwise be skipped without a word.
 func TestEveryToolWaitsAsLongAsWrittenHere(t *testing.T) {
-	valuesByKind := map[string]json.RawMessage{
-		"string":  json.RawMessage(`"1"`),
-		"integer": json.RawMessage(`1`),
-		"number":  json.RawMessage(`1`),
-		"boolean": json.RawMessage(`true`),
-		"object":  json.RawMessage(`{}`),
-		"array":   json.RawMessage(`[]`),
-	}
 	expected := map[string]waitLimits{}
 	for toolName := range everyAbilityTheTradingServiceOffers {
 		expected[toolName] = waitLimitsOfTheSlowTools[toolName]
@@ -58,16 +47,10 @@ func TestEveryToolWaitsAsLongAsWrittenHere(t *testing.T) {
 	}
 
 	actual := map[string]waitLimits{}
-	for _, tool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
-		arguments := map[string]json.RawMessage{}
-		for _, parameter := range tool.ToDefinitionDto().Parameters {
-			if parameter.IsRequired {
-				arguments[parameter.Name] = valuesByKind[parameter.Kind]
-			}
-		}
-		request, err := tool.BuildRequest(domains.NewToolArgumentsDomain(arguments))
-		require.NoError(t, err, tool.Name())
-		actual[tool.Name()] = waitLimits{response: request.ResponseWaitLimit, liveUpdate: request.LiveUpdateWaitLimit}
+	for _, tool := range everyTool(t) {
+		request, err := tool.RequestFrom(t, tool.RequiredArguments())
+		require.NoError(t, err, tool.Name)
+		actual[tool.Name] = waitLimits{response: request.ResponseWaitLimit, liveUpdate: request.LiveUpdateWaitLimit}
 	}
 
 	assert.Equal(t, expected, actual)

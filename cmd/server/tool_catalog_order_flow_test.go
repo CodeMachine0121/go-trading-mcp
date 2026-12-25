@@ -6,8 +6,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
 
 // Each kind is pinned next to what it is, so swapping two definitions fails rather than passes.
@@ -27,7 +25,7 @@ func TestEveryParameterBoxNamesTheFourKindsTheSameWay(t *testing.T) {
 		"trading_calculate_indicator", "trading_calculate_contract_indicator",
 		"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script",
 	} {
-		box, hasBox := boxNamed(abilityNamed(t, abilityName), "parameters")
+		box, hasBox := boxNamed(toolNamed(t, abilityName), "parameters")
 		require.True(t, hasBox, abilityName)
 
 		assert.Contains(t, box.Description, "旋鈕（見系統說明）", abilityName)
@@ -42,9 +40,9 @@ func TestOnlyARunsParameterBoxTalksAboutThisTimesValues(t *testing.T) {
 		"trading_calculate_indicator": true, "trading_calculate_contract_indicator": true,
 		"trading_backtest_strategy_script": true, "trading_backtest_contract_strategy_script": true,
 	} {
-		_, hasValuesBox := boxNamed(abilityNamed(t, abilityName), "parameterValues")
+		_, hasValuesBox := boxNamed(toolNamed(t, abilityName), "parameterValues")
 		assert.Equal(t, takesValues, hasValuesBox, abilityName)
-		box, hasBox := boxNamed(abilityNamed(t, abilityName), "parameters")
+		box, hasBox := boxNamed(toolNamed(t, abilityName), "parameters")
 		require.True(t, hasBox, abilityName)
 		assert.NotContains(t, box.Description, "parameterValues", abilityName)
 	}
@@ -52,7 +50,7 @@ func TestOnlyARunsParameterBoxTalksAboutThisTimesValues(t *testing.T) {
 }
 
 func TestTheContractScriptNoteNamesTheFootprint(t *testing.T) {
-	description := abilityNamed(t, "trading_create_strategy_script").Description
+	description := toolNamed(t, "trading_create_strategy_script").Description
 	for _, phrase := range []string{
 		"Footprint（PriceStep、由低到高的 Levels〔Price、BuyVolume、SellVolume、TradeCount〕、Delta、PointOfControl）",
 		"**訂單流足跡**要宣告 kind 為 orderFlowPriceStep 的旋鈕才有",
@@ -63,7 +61,7 @@ func TestTheContractScriptNoteNamesTheFootprint(t *testing.T) {
 }
 
 func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
-	canonical := abilityNamed(t, "trading_backtest_contract_strategy_script").Description
+	canonical := toolNamed(t, "trading_backtest_contract_strategy_script").Description
 	for _, phrase := range []string{
 		"一次至多 31 個 UTC 日曆日，回看根數與暖機都算在內",
 		"單格至多 1,000 價位、一次至多 2,000,000 價位",
@@ -79,7 +77,7 @@ func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
 		"trading_create_strategy_script", "trading_calculate_contract_indicator",
 		"trading_backtest_contract_trading_strategy", "trading_create_strategy_bot",
 	} {
-		description := abilityNamed(t, abilityName).Description
+		description := toolNamed(t, abilityName).Description
 		assert.Contains(t, description, "訂單流", abilityName)
 		assert.Contains(t, description, "trading_backtest_contract_strategy_script", abilityName)
 	}
@@ -89,13 +87,12 @@ func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
 func TestAnOrderFlowPriceStepIsForwardedUntouched(t *testing.T) {
 	declared := `[{"name":"寬","kind":"orderFlowPriceStep","defaultValue":0.5}]`
 
-	request, buildError := apiToolNamed(t, "trading_create_strategy_script").
-		BuildRequest(domains.NewToolArgumentsDomain(map[string]json.RawMessage{
-			"name":           json.RawMessage(`"足跡"`),
-			"script":         json.RawMessage(`"package main"`),
-			"marketDataKind": json.RawMessage(`"contractKCandle"`),
-			"parameters":     json.RawMessage(declared),
-		}))
+	request, buildError := requestOf(t, "trading_create_strategy_script", map[string]json.RawMessage{
+		"name":           json.RawMessage(`"足跡"`),
+		"script":         json.RawMessage(`"package main"`),
+		"marketDataKind": json.RawMessage(`"contractKCandle"`),
+		"parameters":     json.RawMessage(declared),
+	})
 
 	require.NoError(t, buildError)
 	sentBody := map[string]json.RawMessage{}
@@ -105,7 +102,7 @@ func TestAnOrderFlowPriceStepIsForwardedUntouched(t *testing.T) {
 
 // The comparison refuses nothing up front and offers no stretch to change, so it gets its own words.
 func TestTheTradeComparisonSaysWhereAnOrderFlowLimitShowsUp(t *testing.T) {
-	description := abilityNamed(t, "trading_compare_contract_trades_with_backtest").Description
+	description := toolNamed(t, "trading_compare_contract_trades_with_backtest").Description
 
 	assert.Contains(t, description, "期間由實單決定")
 	assert.Contains(t, description, "用了訂單流而超過 31 天時那一列會說出原因，只能改那份交易策略")

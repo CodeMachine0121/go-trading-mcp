@@ -11,7 +11,7 @@ import (
 func positionPlanDescriptionOf(t *testing.T, abilityName string) string {
 	t.Helper()
 
-	positionPlan, isDeclared := boxNamed(abilityNamed(t, abilityName), "positionPlan")
+	positionPlan, isDeclared := boxNamed(toolNamed(t, abilityName), "positionPlan")
 	require.True(t, isDeclared)
 
 	return positionPlan.Description
@@ -32,7 +32,7 @@ func TestWritingABotNamesWhenTheVenueRefusesAContractSuggestion(t *testing.T) {
 }
 
 func TestReadingABotsRoundsNamesTheContractRunDetails(t *testing.T) {
-	description := abilityNamed(t, "trading_list_strategy_bot_runs").Description
+	description := toolNamed(t, "trading_list_strategy_bot_runs").Description
 
 	for _, phrase := range []string{
 		"**合約輪次**另帶",
@@ -47,7 +47,7 @@ func TestReadingABotsRoundsNamesTheContractRunDetails(t *testing.T) {
 // Running a round now answers with the bot, not the round, so it points to the round's
 // record instead of describing fields its own answer does not carry.
 func TestRunningABotNowPointsToTheRoundsRecord(t *testing.T) {
-	description := abilityNamed(t, "trading_run_strategy_bot_now").Description
+	description := toolNamed(t, "trading_run_strategy_bot_now").Description
 
 	assert.Contains(t, description, "這一輪的紀錄用 trading_list_strategy_bot_runs 讀")
 	assert.NotContains(t, description, "suggestedDirection")

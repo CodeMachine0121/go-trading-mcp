@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
@@ -23,7 +22,7 @@ var replayAbilityNames = []string{
 	"trading_backtest_contract_trading_strategy",
 }
 
-func replayArgumentsWith(extra map[string]json.RawMessage) domains.ToolArgumentsDomain {
+func replayArgumentsWith(extra map[string]json.RawMessage) map[string]json.RawMessage {
 	arguments := map[string]json.RawMessage{
 		"id":             json.RawMessage(`11`),
 		"script":         json.RawMessage(`"package main"`),
@@ -36,13 +35,13 @@ func replayArgumentsWith(extra map[string]json.RawMessage) domains.ToolArguments
 		arguments[name] = value
 	}
 
-	return domains.NewToolArgumentsDomain(arguments)
+	return arguments
 }
 
 func TestEveryReplayForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
 	for _, abilityName := range replayAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
-			request, buildError := apiToolNamed(t, abilityName).BuildRequest(replayArgumentsWith(map[string]json.RawMessage{
+			request, buildError := requestOf(t, abilityName, replayArgumentsWith(map[string]json.RawMessage{
 				"fillTiming":          json.RawMessage(`"nextOpen"`),
 				"validationStartTime": json.RawMessage(`"2026-01-21T00:00:00Z"`),
 			}))
@@ -56,7 +55,7 @@ func TestEveryReplayForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
 
 func TestAReplayWithNeitherSendsWhatItSentBefore(t *testing.T) {
 	for _, abilityName := range replayAbilityNames {
-		request, buildError := apiToolNamed(t, abilityName).BuildRequest(replayArgumentsWith(nil))
+		request, buildError := requestOf(t, abilityName, replayArgumentsWith(nil))
 
 		require.NoError(t, buildError)
 		assert.NotContains(t, string(request.Body), "fillTiming", abilityName)
@@ -83,8 +82,8 @@ func TestEachAbilityWaitsAsLongAsItsTierSaysAndNoLonger(t *testing.T) {
 
 	foundLong := 0
 	foundReplay := 0
-	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
-		request, buildError := apiTool.BuildRequest(replayArgumentsWith(map[string]json.RawMessage{
+	for _, apiTool := range everyTool(t) {
+		request, buildError := apiTool.RequestFrom(t, replayArgumentsWith(map[string]json.RawMessage{
 			"market": json.RawMessage(`"crypto"`),
 		}))
 		if buildError != nil {
@@ -92,15 +91,15 @@ func TestEachAbilityWaitsAsLongAsItsTierSaysAndNoLonger(t *testing.T) {
 		}
 
 		switch {
-		case longWaiting[apiTool.Name()]:
+		case longWaiting[apiTool.Name]:
 			foundLong++
-			assert.Equal(t, 210*time.Second, request.ResponseWaitLimit, apiTool.Name())
-		case replayWaiting[apiTool.Name()]:
+			assert.Equal(t, 210*time.Second, request.ResponseWaitLimit, apiTool.Name)
+		case replayWaiting[apiTool.Name]:
 			foundReplay++
-			assert.Equal(t, 300*time.Second, request.ResponseWaitLimit, apiTool.Name())
+			assert.Equal(t, 300*time.Second, request.ResponseWaitLimit, apiTool.Name)
 		default:
 			assert.Zero(t, request.ResponseWaitLimit,
-				"只有長耗時同步能力、當場重演與看一筆輪次該等比較久：%s", apiTool.Name())
+				"只有長耗時同步能力、當場重演與看一筆輪次該等比較久：%s", apiTool.Name)
 		}
 	}
 
@@ -116,18 +115,18 @@ func TestOnlyLookingAtABacktestRunCondensesWhatItHandsOn(t *testing.T) {
 	longResult := `{"summary":{},"equityCurve":[` + strings.Join(equityPoints, ",") + `]}`
 	succeeded := vo.TradingServiceResponseVo{Outcome: vo.TradingServiceSucceeded, Content: longResult}
 
-	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
-		relayed := apiTool.Relayed(succeeded).Content
-		if apiTool.Name() == "trading_get_backtest_run" {
+	for _, apiTool := range everyTool(t) {
+		relayed := apiTool.AnswerTo(t, succeeded).Content
+		if apiTool.Name == "trading_get_backtest_run" {
 			assert.Contains(t, relayed, `"equityCurvePointTotalCount":300`)
 			continue
 		}
-		assert.Equal(t, longResult, relayed, "只有看一筆回測輪次會精簡：%s", apiTool.Name())
+		assert.Equal(t, longResult, relayed, "只有看一筆回測輪次會精簡：%s", apiTool.Name)
 	}
 }
 
 func TestEveryReplayTeachesShortTermReplaying(t *testing.T) {
-	assert.Contains(t, abilityNamed(t, "trading_backtest_strategy_script").Description,
+	assert.Contains(t, toolNamed(t, "trading_backtest_strategy_script").Description,
 		"研發策略時給 validationStartTime：只拿調參段調參數，只拿驗證段判斷好壞")
 	for _, abilityName := range replayAbilityNames {
 		assert.Contains(t, boxDescription(t, abilityName, "fillTiming"), "研發短線策略請用 nextOpen", abilityName)
@@ -147,7 +146,7 @@ func TestEveryReplayTeachesShortTermReplaying(t *testing.T) {
 }
 
 func TestTheSpotScriptReplayNoLongerSaysItHasNoEquityCurve(t *testing.T) {
-	description := apiToolNamed(t, "trading_backtest_strategy_script").ToDefinitionDto().Description
+	description := toolNamed(t, "trading_backtest_strategy_script").Description
 
 	assert.NotContains(t, description, "沒有資金曲線")
 }
@@ -169,7 +168,7 @@ func TestTheOtherReplaysPointBackToTheRiskAdjustedReturnRules(t *testing.T) {
 	// Every kind of replay is read at the same place, so the contract one gets the same rules.
 	assert.Contains(t, readingHintOf(t, "trading_get_backtest_run", aContractReportReply),
 		readingHintOf(t, "trading_get_backtest_run", aSpotReportReply))
-	assert.Contains(t, abilityNamed(t, "trading_get_backtest_run").Description, "怎麼讀成績單寫在 result.readingHint")
+	assert.Contains(t, toolNamed(t, "trading_get_backtest_run").Description, "怎麼讀成績單寫在 result.readingHint")
 }
 
 func TestLookingAtABacktestRunSaysTheRatiosCameFromTheFullCurve(t *testing.T) {
@@ -206,8 +205,7 @@ func TestCondensingABacktestRunLeavesTheRiskAdjustedReturnsAlone(t *testing.T) {
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			result := `{"summary":` + testCase.summary + `,"equityCurve":[` + strings.Join(equityPoints, ",") + `]}`
-			relayed := apiToolNamed(t, "trading_get_backtest_run").Relayed(
-				vo.TradingServiceResponseVo{Outcome: vo.TradingServiceSucceeded, Content: result}).Content
+			relayed := answerOf(t, "trading_get_backtest_run", vo.TradingServiceResponseVo{Outcome: vo.TradingServiceSucceeded, Content: result}).Content
 
 			condensed := struct {
 				Summary     map[string]any    `json:"summary"`

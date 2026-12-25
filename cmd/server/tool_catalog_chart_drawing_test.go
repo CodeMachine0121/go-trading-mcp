@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -55,8 +54,7 @@ func TestEveryChartDrawingAbilityAsksTheRightBoard(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName+" "+testCase.expectedPath, func(t *testing.T) {
-			request, buildError := apiToolNamed(t, testCase.abilityName).BuildRequest(
-				filledInArguments(testCase.arguments))
+			request, buildError := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
 
 			require.NoError(t, buildError)
 			assert.Equal(t, testCase.expectedVerb, request.Verb)
@@ -77,8 +75,7 @@ func TestReadingOrRemovingSendsNothingInTheContents(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			request, buildError := apiToolNamed(t, testCase.abilityName).BuildRequest(
-				filledInArguments(testCase.arguments))
+			request, buildError := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
 
 			require.NoError(t, buildError)
 			assert.Nil(t, request.Body)
@@ -111,7 +108,7 @@ func TestAddingDrawingsHandsTheIntervalAndEveryDrawingOverUntouched(t *testing.T
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			request, buildError := apiToolNamed(t, "trading_add_chart_drawings").BuildRequest(filledInArguments(
+			request, buildError := requestOf(t, "trading_add_chart_drawings", filledInArguments(
 				map[string]string{"market": `"contract"`, "symbol": `"BTCUSDT"`,
 					"interval": testCase.interval, "drawings": testCase.drawings}))
 
@@ -139,8 +136,7 @@ func TestEveryChartDrawingAbilityNeedsItsBoxesFilledIn(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName+" without "+testCase.missingName, func(t *testing.T) {
-			_, buildError := apiToolNamed(t, testCase.abilityName).BuildRequest(
-				filledInArguments(testCase.arguments))
+			_, buildError := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
 
 			require.ErrorIs(t, buildError, domains.ErrRequiredArgumentMissing)
 			assert.Contains(t, buildError.Error(), testCase.missingName)
@@ -149,7 +145,7 @@ func TestEveryChartDrawingAbilityNeedsItsBoxesFilledIn(t *testing.T) {
 }
 
 func TestRemovingNamesWhichDrawingsAsOptionalText(t *testing.T) {
-	box, isDeclared := boxNamed(abilityNamed(t, "trading_remove_chart_drawings"), "ids")
+	box, isDeclared := boxNamed(toolNamed(t, "trading_remove_chart_drawings"), "ids")
 
 	require.True(t, isDeclared)
 	assert.False(t, box.IsRequired)
@@ -158,14 +154,14 @@ func TestRemovingNamesWhichDrawingsAsOptionalText(t *testing.T) {
 }
 
 func TestNoAbilityCanRewriteAWholeChartDrawingBoard(t *testing.T) {
-	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
+	for _, apiTool := range everyTool(t) {
 		arguments := map[string]string{}
-		for _, parameter := range apiTool.ToDefinitionDto().Parameters {
+		for _, parameter := range apiTool.Parameters {
 			arguments[parameter.Name] = `"filled"`
 		}
 
-		request, buildError := apiTool.BuildRequest(filledInArguments(arguments))
-		require.NoError(t, buildError, apiTool.Name())
+		request, buildError := apiTool.RequestFrom(t, filledInArguments(arguments))
+		require.NoError(t, buildError, apiTool.Name)
 		if !strings.HasPrefix(request.Path, "/users/me/chart-drawings/") {
 			continue
 		}
@@ -174,7 +170,7 @@ func TestNoAbilityCanRewriteAWholeChartDrawingBoard(t *testing.T) {
 		isTouchingAssistantDrawings := (request.Verb == vo.RequestVerbSubmit || request.Verb == vo.RequestVerbRemove) &&
 			strings.HasSuffix(request.Path, "/assistant-drawings")
 		assert.True(t, isReadingTheBoard || isTouchingAssistantDrawings,
-			"外掛只能讀繪圖板、新增與移除助手繪圖：%s", apiTool.Name())
+			"外掛只能讀繪圖板、新增與移除助手繪圖：%s", apiTool.Name)
 	}
 }
 
@@ -201,7 +197,7 @@ func TestChartDrawingAbilitiesTeachTheAssistantToDrawOnlyItsOwnLines(t *testing.
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			description := abilityNamed(t, testCase.abilityName).Description
+			description := toolNamed(t, testCase.abilityName).Description
 
 			for _, phrase := range testCase.taught {
 				assert.Contains(t, description, phrase)
@@ -211,7 +207,7 @@ func TestChartDrawingAbilitiesTeachTheAssistantToDrawOnlyItsOwnLines(t *testing.
 }
 
 func TestAddingDrawingsPointsOnlyAtSeriesThatHonourTheInterval(t *testing.T) {
-	description := abilityNamed(t, "trading_add_chart_drawings").Description
+	description := toolNamed(t, "trading_add_chart_drawings").Description
 
 	for _, oneMinuteOnly := range []string{"trading_list_k_candles", "trading_list_contract_k_candles"} {
 		assert.NotContains(t, description, oneMinuteOnly)
@@ -219,7 +215,7 @@ func TestAddingDrawingsPointsOnlyAtSeriesThatHonourTheInterval(t *testing.T) {
 }
 
 func TestAddingDrawingsSpellsOutEveryAllowedValue(t *testing.T) {
-	ability := abilityNamed(t, "trading_add_chart_drawings")
+	ability := toolNamed(t, "trading_add_chart_drawings")
 	intervalBox, _ := boxNamed(ability, "interval")
 	drawingsBox, _ := boxNamed(ability, "drawings")
 
@@ -241,7 +237,7 @@ func TestAddingDrawingsSpellsOutEveryAllowedValue(t *testing.T) {
 func TestEveryChartDrawingAbilityNamesTheBoardByMarketAndSymbol(t *testing.T) {
 	for _, abilityName := range chartDrawingAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
-			ability := abilityNamed(t, abilityName)
+			ability := toolNamed(t, abilityName)
 
 			for _, boxName := range []string{"market", "symbol"} {
 				box, isDeclared := boxNamed(ability, boxName)
@@ -267,7 +263,7 @@ func TestChartDrawingAbilitiesWaitOnlyTheUsualTime(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			request, buildError := apiToolNamed(t, testCase.abilityName).BuildRequest(filledInArguments(testCase.arguments))
+			request, buildError := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
 
 			require.NoError(t, buildError)
 			assert.Zero(t, request.ResponseWaitLimit)

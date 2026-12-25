@@ -52,7 +52,7 @@ func TestEverySpotAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			filledIn := everyBoxFilledIn()
+			filledIn := everyBoxFilledIn(t)
 			filledIn["id"] = json.RawMessage(`"7"`)
 			filledIn["fillId"] = json.RawMessage(`"3"`)
 
@@ -79,7 +79,7 @@ func TestRecordingASpotTradeSendsTheFirstBuyNested(t *testing.T) {
 func TestASpotTradeOffersNoDirectionAndNoLeverage(t *testing.T) {
 	for _, abilityName := range everySpotTradeJournalAbility {
 		for _, forbiddenBox := range []string{"direction", "leverage", "liquidity"} {
-			_, isDeclared := boxNamed(abilityNamed(t, abilityName), forbiddenBox)
+			_, isDeclared := boxNamed(toolNamed(t, abilityName), forbiddenBox)
 			assert.False(t, isDeclared, "%s 不該有 %s", abilityName, forbiddenBox)
 		}
 	}
@@ -120,7 +120,7 @@ func TestEachSpotAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) 
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			ability := abilityNamed(t, testCase.abilityName)
+			ability := toolNamed(t, testCase.abilityName)
 			require.Len(t, ability.Parameters, len(testCase.requiredness), "宣告了沒被釘住的欄位")
 			for boxName, isRequired := range testCase.requiredness {
 				box, isDeclared := boxNamed(ability, boxName)
@@ -158,7 +158,7 @@ func TestEverySpotAbilitySaysWhatWillGetItRefusedAndWhatToDo(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			description := abilityNamed(t, testCase.abilityName).Description
+			description := toolNamed(t, testCase.abilityName).Description
 			for _, phrase := range testCase.requiredPhrases {
 				assert.Contains(t, description, phrase)
 			}
@@ -262,7 +262,7 @@ func TestSpotDefaultsAreLeftToTheTradingService(t *testing.T) {
 
 func TestNoSpotAbilityLetsTheAssistantNameAnOwner(t *testing.T) {
 	for _, abilityName := range everySpotTradeJournalAbility {
-		for _, parameter := range abilityNamed(t, abilityName).Parameters {
+		for _, parameter := range toolNamed(t, abilityName).Parameters {
 			assert.NotContains(t, strings.ToLower(parameter.Name), "owner", abilityName)
 			assert.NotContains(t, strings.ToLower(parameter.Name), "user", abilityName)
 		}
@@ -271,7 +271,7 @@ func TestNoSpotAbilityLetsTheAssistantNameAnOwner(t *testing.T) {
 
 func TestOnlyTheSpotBacktestComparisonWaitsLikeAReplay(t *testing.T) {
 	for _, abilityName := range everySpotTradeJournalAbility {
-		filledIn := everyBoxFilledIn()
+		filledIn := everyBoxFilledIn(t)
 		filledIn["id"] = json.RawMessage(`"7"`)
 		filledIn["fillId"] = json.RawMessage(`"3"`)
 

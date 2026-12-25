@@ -14,18 +14,17 @@ import (
 // A contract script replay goes to the contract replay with the contract conditions
 // the assistant filled in, and only those.
 func TestTheContractScriptReplayForwardsTheContractConditions(t *testing.T) {
-	request, buildError := apiToolNamed(t, "trading_backtest_contract_strategy_script").
-		BuildRequest(domains.NewToolArgumentsDomain(map[string]json.RawMessage{
-			"strategyScriptId":    json.RawMessage(`21`),
-			"symbol":              json.RawMessage(`"BTCUSDT"`),
-			"aggregationInterval": json.RawMessage(`"1h"`),
-			"startTime":           json.RawMessage(`"2026-08-01T00:00:00Z"`),
-			"endTime":             json.RawMessage(`"2026-09-01T00:00:00Z"`),
-			"initialCapital":      json.RawMessage(`"10000"`),
-			"leverage":            json.RawMessage(`"5"`),
-			"tradingMode":         json.RawMessage(`"shortOnly"`),
-			"slippagePercentage":  json.RawMessage(`"0.05"`),
-		}))
+	request, buildError := requestOf(t, "trading_backtest_contract_strategy_script", map[string]json.RawMessage{
+		"strategyScriptId":    json.RawMessage(`21`),
+		"symbol":              json.RawMessage(`"BTCUSDT"`),
+		"aggregationInterval": json.RawMessage(`"1h"`),
+		"startTime":           json.RawMessage(`"2026-08-01T00:00:00Z"`),
+		"endTime":             json.RawMessage(`"2026-09-01T00:00:00Z"`),
+		"initialCapital":      json.RawMessage(`"10000"`),
+		"leverage":            json.RawMessage(`"5"`),
+		"tradingMode":         json.RawMessage(`"shortOnly"`),
+		"slippagePercentage":  json.RawMessage(`"0.05"`),
+	})
 
 	require.NoError(t, buildError)
 	assert.Equal(t, vo.RequestVerbSubmit, request.Verb)
@@ -42,14 +41,13 @@ func TestTheContractScriptReplayForwardsTheContractConditions(t *testing.T) {
 // What the assistant left blank never leaves as a value: the trading service's own
 // defaults decide — one times, long and short, no slippage.
 func TestTheContractScriptReplaySendsNothingForWhatWasLeftBlank(t *testing.T) {
-	request, buildError := apiToolNamed(t, "trading_backtest_contract_strategy_script").
-		BuildRequest(domains.NewToolArgumentsDomain(map[string]json.RawMessage{
-			"script":         json.RawMessage(`"package main"`),
-			"symbol":         json.RawMessage(`"BTCUSDT"`),
-			"startTime":      json.RawMessage(`"2026-08-01T00:00:00Z"`),
-			"endTime":        json.RawMessage(`"2026-09-01T00:00:00Z"`),
-			"initialCapital": json.RawMessage(`"10000"`),
-		}))
+	request, buildError := requestOf(t, "trading_backtest_contract_strategy_script", map[string]json.RawMessage{
+		"script":         json.RawMessage(`"package main"`),
+		"symbol":         json.RawMessage(`"BTCUSDT"`),
+		"startTime":      json.RawMessage(`"2026-08-01T00:00:00Z"`),
+		"endTime":        json.RawMessage(`"2026-09-01T00:00:00Z"`),
+		"initialCapital": json.RawMessage(`"10000"`),
+	})
 
 	require.NoError(t, buildError)
 	for _, blank := range []string{"leverage", "tradingMode", "slippagePercentage"} {
@@ -64,13 +62,12 @@ func TestTheContractReplaysHoldBackAMissingSymbol(t *testing.T) {
 		"trading_backtest_contract_trading_strategy",
 	} {
 		t.Run(abilityName, func(t *testing.T) {
-			_, buildError := apiToolNamed(t, abilityName).
-				BuildRequest(domains.NewToolArgumentsDomain(map[string]json.RawMessage{
-					"id":             json.RawMessage(`"11"`),
-					"startTime":      json.RawMessage(`"2026-08-01T00:00:00Z"`),
-					"endTime":        json.RawMessage(`"2026-09-01T00:00:00Z"`),
-					"initialCapital": json.RawMessage(`"10000"`),
-				}))
+			_, buildError := requestOf(t, abilityName, map[string]json.RawMessage{
+				"id":             json.RawMessage(`"11"`),
+				"startTime":      json.RawMessage(`"2026-08-01T00:00:00Z"`),
+				"endTime":        json.RawMessage(`"2026-09-01T00:00:00Z"`),
+				"initialCapital": json.RawMessage(`"10000"`),
+			})
 
 			require.ErrorIs(t, buildError, domains.ErrRequiredArgumentMissing)
 			assert.ErrorContains(t, buildError, "symbol")
@@ -81,11 +78,11 @@ func TestTheContractReplaysHoldBackAMissingSymbol(t *testing.T) {
 // A contract trading strategy replay goes under the trading strategy it replays, and is
 // told its trading mode by the run: a trading strategy no longer says its own direction.
 func TestTheContractTradingStrategyReplayIsToldItsTradingModeByTheRun(t *testing.T) {
-	ability := abilityNamed(t, "trading_backtest_contract_trading_strategy")
+	ability := toolNamed(t, "trading_backtest_contract_trading_strategy")
 	tradingMode, isDeclared := boxNamed(ability, "tradingMode")
 	assert.True(t, isDeclared)
 	assert.Contains(t, tradingMode.Description, "longShort（預設，多空反手）／longOnly／shortOnly")
-	assert.Contains(t, abilityNamed(t, "trading_create_trading_strategy").Description, "合約回測（tradingMode）")
+	assert.Contains(t, toolNamed(t, "trading_create_trading_strategy").Description, "合約回測（tradingMode）")
 	assert.NotContains(t, ability.Description, "沒有 tradingMode 那一格")
 	assert.NotContains(t, ability.Description, "要換交易模式請用 trading_update_trading_strategy")
 
@@ -97,8 +94,7 @@ func TestTheContractTradingStrategyReplayIsToldItsTradingModeByTheRun(t *testing
 		"initialCapital": json.RawMessage(`"10000"`),
 		"leverage":       json.RawMessage(`"3"`),
 	}
-	leftOutRequest, leftOutError := apiToolNamed(t, "trading_backtest_contract_trading_strategy").
-		BuildRequest(domains.NewToolArgumentsDomain(form))
+	leftOutRequest, leftOutError := requestOf(t, "trading_backtest_contract_trading_strategy", form)
 	require.NoError(t, leftOutError)
 	assert.Equal(t, "/trading-strategies/11/contract-backtests", leftOutRequest.Path)
 	assert.Contains(t, string(leftOutRequest.Body), `"leverage":"3"`)
@@ -106,8 +102,7 @@ func TestTheContractTradingStrategyReplayIsToldItsTradingModeByTheRun(t *testing
 	assert.NotContains(t, string(leftOutRequest.Body), "tradingMode")
 
 	form["tradingMode"] = json.RawMessage(`"shortOnly"`)
-	givenRequest, givenError := apiToolNamed(t, "trading_backtest_contract_trading_strategy").
-		BuildRequest(domains.NewToolArgumentsDomain(form))
+	givenRequest, givenError := requestOf(t, "trading_backtest_contract_trading_strategy", form)
 	require.NoError(t, givenError)
 	assert.Contains(t, string(givenRequest.Body), `"tradingMode":"shortOnly"`)
 }
@@ -119,7 +114,7 @@ func TestBothContractReplaysOfferTheThreeTradingModes(t *testing.T) {
 		"trading_backtest_contract_trading_strategy",
 	} {
 		t.Run(abilityName, func(t *testing.T) {
-			tradingMode, isDeclared := boxNamed(abilityNamed(t, abilityName), "tradingMode")
+			tradingMode, isDeclared := boxNamed(toolNamed(t, abilityName), "tradingMode")
 			require.True(t, isDeclared)
 			assert.False(t, tradingMode.IsRequired)
 
@@ -135,9 +130,9 @@ func TestBothContractReplaysOfferTheThreeTradingModes(t *testing.T) {
 // spot one — word for word — without what only spot can do, and with the leverage and the
 // trading mode. The symbol and the starting capital are its own, because it demands them.
 func TestBothContractReplaysShareOneListExtendingTheSpotOne(t *testing.T) {
-	scriptReplay := abilityNamed(t, "trading_backtest_contract_strategy_script")
-	strategyReplay := abilityNamed(t, "trading_backtest_contract_trading_strategy")
-	spotReplay := abilityNamed(t, "trading_backtest_trading_strategy")
+	scriptReplay := toolNamed(t, "trading_backtest_contract_strategy_script")
+	strategyReplay := toolNamed(t, "trading_backtest_contract_trading_strategy")
+	spotReplay := toolNamed(t, "trading_backtest_trading_strategy")
 
 	for _, strategyReplayBox := range strategyReplay.Parameters {
 		if strategyReplayBox.Name == "id" {
@@ -171,14 +166,14 @@ func TestBothContractReplaysShareOneListExtendingTheSpotOne(t *testing.T) {
 // The contract script replay says how a contract account is replayed, the other one points
 // to it, and the figures an assistant would otherwise misread are explained on the result.
 func TestBothContractReplaysSayHowTheContractAccountIsReplayed(t *testing.T) {
-	scriptReplay := abilityNamed(t, "trading_backtest_contract_strategy_script").Description
+	scriptReplay := toolNamed(t, "trading_backtest_contract_strategy_script").Description
 	for _, phrase := range []string{
 		"逐倉合約帳戶", "成本照名目（保證金 × 槓桿）收", "資金費率一律計入", "強平看標記價格", "還沒有交易規格的標的會被拒絕",
 	} {
 		assert.Contains(t, scriptReplay, phrase)
 	}
 
-	strategyReplay := abilityNamed(t, "trading_backtest_contract_trading_strategy").Description
+	strategyReplay := toolNamed(t, "trading_backtest_contract_trading_strategy").Description
 	assert.Contains(t, strategyReplay, "合約帳戶規則與訂單流上限見 trading_backtest_contract_strategy_script")
 
 	hint := readingHintOf(t, "trading_get_backtest_run", aContractReportReply)
@@ -198,7 +193,7 @@ func TestTheSpotReplaysTakeNoneOfTheContractBoxes(t *testing.T) {
 		"trading_backtest_trading_strategy",
 	} {
 		t.Run(abilityName, func(t *testing.T) {
-			_, isDeclared := boxNamed(abilityNamed(t, abilityName), "leverage")
+			_, isDeclared := boxNamed(toolNamed(t, abilityName), "leverage")
 			assert.False(t, isDeclared)
 		})
 	}
@@ -206,7 +201,7 @@ func TestTheSpotReplaysTakeNoneOfTheContractBoxes(t *testing.T) {
 
 // Slippage is one box, declared once and shared word for word by every replay, spot and contract.
 func TestEveryReplayDeclaresTheSameSingleSlippageBox(t *testing.T) {
-	spotBox, isDeclared := boxNamed(abilityNamed(t, "trading_backtest_strategy_script"), "slippagePercentage")
+	spotBox, isDeclared := boxNamed(toolNamed(t, "trading_backtest_strategy_script"), "slippagePercentage")
 	require.True(t, isDeclared)
 
 	for _, abilityName := range []string{
@@ -216,7 +211,7 @@ func TestEveryReplayDeclaresTheSameSingleSlippageBox(t *testing.T) {
 	} {
 		t.Run(abilityName, func(t *testing.T) {
 			declaredCount := 0
-			for _, parameter := range abilityNamed(t, abilityName).Parameters {
+			for _, parameter := range toolNamed(t, abilityName).Parameters {
 				if parameter.Name == "slippagePercentage" {
 					declaredCount++
 					assert.Equal(t, spotBox, parameter)
@@ -236,7 +231,7 @@ func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) 
 		"trading_update_trading_strategy",
 	} {
 		t.Run(abilityName, func(t *testing.T) {
-			ability := abilityNamed(t, abilityName)
+			ability := toolNamed(t, abilityName)
 
 			marketDataKind, isDeclared := boxNamed(ability, "marketDataKind")
 			require.True(t, isDeclared)
@@ -250,17 +245,16 @@ func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) 
 	}
 
 	assert.Contains(t, serverInstructions(t), "marketDataKind：kCandle（現貨 K 線，建立時的預設）或 contractKCandle（永續合約）")
-	assert.Contains(t, abilityNamed(t, "trading_update_trading_strategy").Description, "marketDataKind 不給時保留原本的")
+	assert.Contains(t, toolNamed(t, "trading_update_trading_strategy").Description, "marketDataKind 不給時保留原本的")
 
-	request, buildError := apiToolNamed(t, "trading_update_trading_strategy").
-		BuildRequest(domains.NewToolArgumentsDomain(map[string]json.RawMessage{
-			"id":            json.RawMessage(`"11"`),
-			"name":          json.RawMessage(`"合約黃金交叉"`),
-			"signalSources": json.RawMessage(`[]`),
-			"buyCondition":  json.RawMessage(`{}`),
-			"sellCondition": json.RawMessage(`{}`),
-			"tradingMode":   json.RawMessage(`"longOnly"`),
-		}))
+	request, buildError := requestOf(t, "trading_update_trading_strategy", map[string]json.RawMessage{
+		"id":            json.RawMessage(`"11"`),
+		"name":          json.RawMessage(`"合約黃金交叉"`),
+		"signalSources": json.RawMessage(`[]`),
+		"buyCondition":  json.RawMessage(`{}`),
+		"sellCondition": json.RawMessage(`{}`),
+		"tradingMode":   json.RawMessage(`"longOnly"`),
+	})
 	require.NoError(t, buildError)
 	assert.NotContains(t, string(request.Body), "tradingMode")
 	assert.NotContains(t, string(request.Body), "marketDataKind")
@@ -269,16 +263,16 @@ func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) 
 // Each contract replay says which kind of script or trading strategy gets it refused,
 // and where that one goes instead.
 func TestTheContractReplaysSayWhatTheyRefuseAndWhereItGoes(t *testing.T) {
-	assert.Contains(t, abilityNamed(t, "trading_backtest_contract_strategy_script").Description,
+	assert.Contains(t, toolNamed(t, "trading_backtest_contract_strategy_script").Description,
 		"吃 K 線的用 trading_backtest_strategy_script")
-	assert.Contains(t, abilityNamed(t, "trading_backtest_contract_trading_strategy").Description,
+	assert.Contains(t, toolNamed(t, "trading_backtest_contract_trading_strategy").Description,
 		"吃 K 線的用 trading_backtest_trading_strategy")
 }
 
 // A rewrite keeps only the market kind when it is left out; the trading mode is no longer
 // one of the exceptions, because it is no longer there at all.
 func TestRewritingATradingStrategySaysOnlyTheKindIsKept(t *testing.T) {
-	description := abilityNamed(t, "trading_update_trading_strategy").Description
+	description := toolNamed(t, "trading_update_trading_strategy").Description
 
 	assert.Contains(t, description, "只有 marketDataKind 不給時保留原本的")
 	assert.NotContains(t, description, "與 tradingMode")
@@ -289,17 +283,17 @@ func TestRewritingATradingStrategySaysOnlyTheKindIsKept(t *testing.T) {
 // must know it is the finest one and that coarser sources only hear finished bars.
 func TestTradingStrategyToolsExplainSourcesOnDifferentIntervals(t *testing.T) {
 	for _, abilityName := range []string{"trading_backtest_trading_strategy", "trading_backtest_contract_trading_strategy"} {
-		description := abilityNamed(t, abilityName).Description
+		description := toolNamed(t, abilityName).Description
 
 		assert.Contains(t, description, "各來源刻度不同時，以最細的為步調，較粗的只聽已走完的最後一根", abilityName)
 	}
 
 	for _, abilityName := range []string{"trading_backtest_strategy_script", "trading_backtest_contract_strategy_script"} {
-		assert.NotContains(t, abilityNamed(t, abilityName).Description, "各來源刻度不同", abilityName)
+		assert.NotContains(t, toolNamed(t, abilityName).Description, "各來源刻度不同", abilityName)
 	}
 
 	for _, abilityName := range []string{"trading_create_trading_strategy", "trading_update_trading_strategy"} {
-		signalSources, declared := boxNamed(abilityNamed(t, abilityName), "signalSources")
+		signalSources, declared := boxNamed(toolNamed(t, abilityName), "signalSources")
 
 		require.True(t, declared, abilityName)
 		assert.Contains(t, signalSources.Description, "各來源刻度可以不同", abilityName)
@@ -307,6 +301,6 @@ func TestTradingStrategyToolsExplainSourcesOnDifferentIntervals(t *testing.T) {
 }
 
 func TestReplayToolsSayEachRunSeesOnlyItsLookback(t *testing.T) {
-	assert.Contains(t, abilityNamed(t, "trading_backtest_strategy_script").Description,
+	assert.Contains(t, toolNamed(t, "trading_backtest_strategy_script").Description,
 		"每一格只看得到腳本宣告的最大回看根數，指標需要幾根就宣告多大")
 }

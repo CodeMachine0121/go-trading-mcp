@@ -4,12 +4,10 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
@@ -30,32 +28,31 @@ func TestEveryAbilityThatAnswersWithAStrategyBotSaysAutoOrderReallyTrades(t *tes
 			}
 		})
 	}
-	assert.Contains(t, abilityNamed(t, "trading_list_strategy_bots").Description, "trading_get_strategy_bot 回覆的 readingHint")
+	assert.Contains(t, toolNamed(t, "trading_list_strategy_bots").Description, "trading_get_strategy_bot 回覆的 readingHint")
 }
 
 func TestNoAbilitySaysAutoOrderDoesNotPlaceOrdersYet(t *testing.T) {
-	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
-		definitionDto := apiTool.ToDefinitionDto()
-		assert.NotContains(t, definitionDto.Description, "還不會下單", apiTool.Name())
-		for _, parameter := range definitionDto.Parameters {
-			assert.NotContains(t, parameter.Description, "還不會下單", apiTool.Name()+" "+parameter.Name)
+	for _, apiTool := range everyTool(t) {
+		assert.NotContains(t, apiTool.Description, "還不會下單", apiTool.Name)
+		for _, parameter := range apiTool.Parameters {
+			assert.NotContains(t, parameter.Description, "還不會下單", apiTool.Name+" "+parameter.Name)
 		}
 	}
 }
 
 func TestReadingTheBinanceTradingKeyStatusAsksTheStatusViewOnly(t *testing.T) {
-	ability := apiToolNamed(t, "trading_get_binance_trading_key_status")
+	ability := toolNamed(t, "trading_get_binance_trading_key_status")
 
-	request, buildError := ability.BuildRequest(domains.NewToolArgumentsDomain(nil))
+	request, buildError := ability.RequestFrom(t, nil)
 
 	require.NoError(t, buildError)
 	assert.Equal(t, vo.RequestVerbRead, request.Verb)
 	assert.Equal(t, "/users/me/binance-trading-key/status", request.Path)
-	assert.Empty(t, ability.ToDefinitionDto().Parameters)
+	assert.Empty(t, ability.Parameters)
 }
 
 func TestReadingTheBinanceTradingKeyStatusSaysHowToReportEachAnswer(t *testing.T) {
-	description := abilityNamed(t, "trading_get_binance_trading_key_status").Description
+	description := toolNamed(t, "trading_get_binance_trading_key_status").Description
 
 	for _, phrase := range []string{
 		"configured", "可交易哪些市場",
@@ -67,18 +64,18 @@ func TestReadingTheBinanceTradingKeyStatusSaysHowToReportEachAnswer(t *testing.T
 }
 
 func TestNoAbilityWritesABinanceTradingKeyOrSwitchesAutoOrder(t *testing.T) {
-	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
+	for _, apiTool := range everyTool(t) {
 		everyBoxFilledIn := map[string]json.RawMessage{}
-		for _, parameter := range apiTool.ToDefinitionDto().Parameters {
+		for _, parameter := range apiTool.Parameters {
 			everyBoxFilledIn[parameter.Name] = json.RawMessage(`"7"`)
 		}
-		request, buildError := apiTool.BuildRequest(domains.NewToolArgumentsDomain(everyBoxFilledIn))
-		require.NoError(t, buildError, apiTool.Name())
+		request, buildError := apiTool.RequestFrom(t, everyBoxFilledIn)
+		require.NoError(t, buildError, apiTool.Name)
 
-		assert.NotContains(t, request.Path, "/auto-order", apiTool.Name())
+		assert.NotContains(t, request.Path, "/auto-order", apiTool.Name)
 		if strings.HasPrefix(request.Path, "/users/me/binance-trading-key") {
-			assert.Equal(t, vo.RequestVerbRead, request.Verb, apiTool.Name())
-			assert.Equal(t, "/users/me/binance-trading-key/status", request.Path, apiTool.Name())
+			assert.Equal(t, vo.RequestVerbRead, request.Verb, apiTool.Name)
+			assert.Equal(t, "/users/me/binance-trading-key/status", request.Path, apiTool.Name)
 		}
 	}
 }
@@ -86,11 +83,10 @@ func TestNoAbilityWritesABinanceTradingKeyOrSwitchesAutoOrder(t *testing.T) {
 func TestWritingAStrategyBotNeverForwardsAutoOrder(t *testing.T) {
 	for _, abilityName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
 		t.Run(abilityName, func(t *testing.T) {
-			_, isDeclared := boxNamed(abilityNamed(t, abilityName), "autoOrderEnabled")
+			_, isDeclared := boxNamed(toolNamed(t, abilityName), "autoOrderEnabled")
 			assert.False(t, isDeclared)
 
-			request, buildError := apiToolNamed(t, abilityName).BuildRequest(
-				aBotWriteForm(map[string]json.RawMessage{"autoOrderEnabled": json.RawMessage(`true`)}))
+			request, buildError := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"autoOrderEnabled": json.RawMessage(`true`)}))
 
 			require.NoError(t, buildError)
 			assert.NotContains(t, string(request.Body), "autoOrderEnabled")
@@ -105,10 +101,10 @@ func TestWritingAStrategyBotSaysAutoOrderIsSwitchedOnlyOnTheWeb(t *testing.T) {
 	assert.Contains(t, instructions, "絕不要請使用者把 API Key 或 Secret Key 貼進對話")
 	assert.Contains(t, instructions, "不要複述、不要轉送")
 
-	create := abilityNamed(t, "trading_create_strategy_bot").Description
+	create := toolNamed(t, "trading_create_strategy_bot").Description
 	assert.Contains(t, create, "**新建的自動下單一律是關的**，只能由使用者在網頁打開，打開後會真的下單")
 
-	update := abilityNamed(t, "trading_update_strategy_bot").Description
+	update := toolNamed(t, "trading_update_strategy_bot").Description
 	assert.Contains(t, keptWhenLeftOutOf(t, update), "自動下單")
 	assert.Contains(t, update, "請使用者到網頁關掉自動下單")
 }

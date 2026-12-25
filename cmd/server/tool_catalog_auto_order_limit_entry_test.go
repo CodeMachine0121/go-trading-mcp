@@ -18,7 +18,7 @@ var bothStrategyBotWrites = []string{"trading_create_strategy_bot", "trading_upd
 func TestWritingAStrategyBotOffersAnOptionalEntrySlippageTolerance(t *testing.T) {
 	for _, abilityName := range bothStrategyBotWrites {
 		t.Run(abilityName, func(t *testing.T) {
-			box, isDeclared := boxNamed(abilityNamed(t, abilityName), entrySlippageToleranceBox)
+			box, isDeclared := boxNamed(toolNamed(t, abilityName), entrySlippageToleranceBox)
 
 			require.True(t, isDeclared)
 			assert.False(t, box.IsRequired)
@@ -31,8 +31,7 @@ func TestAGivenEntrySlippageToleranceTravelsAsGiven(t *testing.T) {
 	for _, abilityName := range bothStrategyBotWrites {
 		for _, givenTolerance := range []string{`"0.05"`, `"0"`} {
 			t.Run(abilityName+" "+givenTolerance, func(t *testing.T) {
-				request, buildError := apiToolNamed(t, abilityName).BuildRequest(
-					aBotWriteForm(map[string]json.RawMessage{entrySlippageToleranceBox: json.RawMessage(givenTolerance)}))
+				request, buildError := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{entrySlippageToleranceBox: json.RawMessage(givenTolerance)}))
 
 				require.NoError(t, buildError)
 				assert.Contains(t, string(request.Body), `"`+entrySlippageToleranceBox+`":`+givenTolerance)
@@ -44,7 +43,7 @@ func TestAGivenEntrySlippageToleranceTravelsAsGiven(t *testing.T) {
 func TestAnUngivenEntrySlippageToleranceIsNotSentSoTheTradingServiceDefaultsOrKeepsIt(t *testing.T) {
 	for _, abilityName := range bothStrategyBotWrites {
 		t.Run(abilityName, func(t *testing.T) {
-			request, buildError := apiToolNamed(t, abilityName).BuildRequest(aBotWriteForm(nil))
+			request, buildError := requestOf(t, abilityName, aBotWriteForm(nil))
 
 			require.NoError(t, buildError)
 			assert.NotContains(t, string(request.Body), entrySlippageToleranceBox)
@@ -53,7 +52,7 @@ func TestAnUngivenEntrySlippageToleranceIsNotSentSoTheTradingServiceDefaultsOrKe
 }
 
 func TestTheEntrySlippageToleranceSaysWhatItMeansBeforeAnythingIsSent(t *testing.T) {
-	box, _ := boxNamed(abilityNamed(t, "trading_create_strategy_bot"), entrySlippageToleranceBox)
+	box, _ := boxNamed(toolNamed(t, "trading_create_strategy_bot"), entrySlippageToleranceBox)
 
 	for _, phrase := range []string{
 		"進場滑價容忍度", "0 到 5", "建立時預設 0.1",
@@ -69,7 +68,7 @@ func TestTheEntrySlippageToleranceSaysWhatItMeansBeforeAnythingIsSent(t *testing
 }
 
 func TestRewritingAStrategyBotSaysTheEntrySlippageToleranceIsKeptWhenNotGiven(t *testing.T) {
-	description := abilityNamed(t, "trading_update_strategy_bot").Description
+	description := toolNamed(t, "trading_update_strategy_bot").Description
 
 	assert.Contains(t, description, "整份改寫")
 	assert.Contains(t, description, "**已停止的**策略機器人")
@@ -89,7 +88,7 @@ func keptWhenLeftOutOf(t *testing.T, description string) string {
 }
 
 func TestReadingABotsRoundsSaysHowEachAutoOrderEntryWent(t *testing.T) {
-	canonical := abilityNamed(t, "trading_list_strategy_bot_runs").Description
+	canonical := toolNamed(t, "trading_list_strategy_bot_runs").Description
 	for _, phrase := range []string{
 		"autoOrder（下單結果）",
 		"pending", "partiallyDone（平倉已成、新倉沒開成）",
@@ -101,11 +100,11 @@ func TestReadingABotsRoundsSaysHowEachAutoOrderEntryWent(t *testing.T) {
 		assert.Contains(t, canonical, phrase)
 	}
 
-	assert.Contains(t, abilityNamed(t, "trading_run_strategy_bot_now").Description, "trading_list_strategy_bot_runs")
+	assert.Contains(t, toolNamed(t, "trading_run_strategy_bot_now").Description, "trading_list_strategy_bot_runs")
 }
 
 func TestDeletingABotSaysWhatToDoWhileItsEntryOrderStillRests(t *testing.T) {
-	description := abilityNamed(t, "trading_delete_strategy_bot").Description
+	description := toolNamed(t, "trading_delete_strategy_bot").Description
 
 	for _, phrase := range []string{
 		"autoOrderEntryOutstanding",

@@ -30,7 +30,7 @@ func TestEveryScreeningAbilitySaysOnlyAdministratorsMayUseItAndNotToRetry(t *tes
 		"**標【管理員】的能力**：被拒絕時照原話轉達、不要重試，也不要教使用者怎麼變成管理員")
 
 	markedAbilityNames := []string{}
-	for _, definition := range everyDefinition() {
+	for _, definition := range everyTool(t) {
 		if strings.HasPrefix(definition.Description, "【管理員】") {
 			markedAbilityNames = append(markedAbilityNames, definition.Name)
 		}
@@ -67,7 +67,7 @@ func TestEveryScreeningAbilityAsksTheRightPlace(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			request, buildError := apiToolNamed(t, testCase.abilityName).BuildRequest(filledInArguments(testCase.arguments))
+			request, buildError := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
 
 			require.NoError(t, buildError)
 			assert.Equal(t, testCase.expectedVerb, request.Verb)
@@ -94,8 +94,7 @@ func TestSubmittingAScreeningSendsThePastedListUntouched(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			pastedJson, _ := json.Marshal(testCase.pasted)
 
-			request, buildError := apiToolNamed(t, "trading_submit_symbol_screening_run").BuildRequest(
-				filledInArguments(map[string]string{"profileId": `4`, "symbols": string(pastedJson)}))
+			request, buildError := requestOf(t, "trading_submit_symbol_screening_run", filledInArguments(map[string]string{"profileId": `4`, "symbols": string(pastedJson)}))
 
 			require.NoError(t, buildError)
 			sent := map[string]json.RawMessage{}
@@ -109,7 +108,7 @@ func TestSubmittingAScreeningSendsThePastedListUntouched(t *testing.T) {
 }
 
 func TestSubmittingAScreeningNeedsAProfileAndSymbols(t *testing.T) {
-	ability := abilityNamed(t, "trading_submit_symbol_screening_run")
+	ability := toolNamed(t, "trading_submit_symbol_screening_run")
 
 	for _, requiredName := range []string{"profileId", "symbols"} {
 		box, isDeclared := boxNamed(ability, requiredName)
@@ -135,8 +134,7 @@ func TestLookingAtAScreeningCanWaitAWhile(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			request, buildError := apiToolNamed(t, "trading_get_symbol_screening_run").BuildRequest(
-				filledInArguments(testCase.arguments))
+			request, buildError := requestOf(t, "trading_get_symbol_screening_run", filledInArguments(testCase.arguments))
 
 			require.NoError(t, buildError)
 			assert.Equal(t, "/symbol-screening-runs/9", request.Path)
@@ -172,8 +170,7 @@ func TestCreatingAProfileSendsOnlyWhatTheUserSaid(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			request, buildError := apiToolNamed(t, "trading_create_symbol_screening_profile").BuildRequest(
-				filledInArguments(testCase.arguments))
+			request, buildError := requestOf(t, "trading_create_symbol_screening_profile", filledInArguments(testCase.arguments))
 
 			require.NoError(t, buildError)
 			sent := map[string]json.RawMessage{}
@@ -191,8 +188,8 @@ func TestCreatingAProfileSendsOnlyWhatTheUserSaid(t *testing.T) {
 }
 
 func TestBothProfileWritesTakeTheSameBoxes(t *testing.T) {
-	createBoxes := abilityNamed(t, "trading_create_symbol_screening_profile").Parameters
-	updateAbility := abilityNamed(t, "trading_update_symbol_screening_profile")
+	createBoxes := toolNamed(t, "trading_create_symbol_screening_profile").Parameters
+	updateAbility := toolNamed(t, "trading_update_symbol_screening_profile")
 
 	for _, createBox := range createBoxes {
 		updateBox, isDeclared := boxNamed(updateAbility, createBox.Name)
@@ -215,7 +212,7 @@ func TestLookingAtAScreeningTeachesHowToReadTheVerdicts(t *testing.T) {
 }
 
 func TestAskingWhoIAmSaysWhetherIAmAnAdministrator(t *testing.T) {
-	description := abilityNamed(t, "trading_get_current_user").Description
+	description := toolNamed(t, "trading_get_current_user").Description
 
 	assert.Contains(t, description, "isAdmin")
 	assert.Contains(t, description, "管理員")
@@ -239,7 +236,7 @@ func TestEveryScreeningAbilityHandsBackWhatTheTradingServiceSaidWordForWord(t *t
 	for _, abilityName := range symbolScreeningAbilityNames {
 		for _, testCase := range testCases {
 			t.Run(abilityName+" "+testCase.name, func(t *testing.T) {
-				assert.Equal(t, testCase.response, apiToolNamed(t, abilityName).Relayed(testCase.response))
+				assert.Equal(t, testCase.response, answerOf(t, abilityName, testCase.response))
 			})
 		}
 	}

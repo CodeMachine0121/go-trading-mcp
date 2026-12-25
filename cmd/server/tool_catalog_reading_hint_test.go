@@ -3,13 +3,11 @@ package main
 import (
 	"encoding/json"
 	"testing"
-	"time"
 	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/dto"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
@@ -39,20 +37,10 @@ func assertRefusalReaches(t *testing.T, abilityName string, refusal string) {
 	assert.Equal(t, reply, relayedBy(t, abilityName, vo.TradingServiceRefused, reply), abilityName)
 }
 
-// everyDefinition is the whole catalogue as the assistant is told about it.
-func everyDefinition() []dto.ToolDefinitionDto {
-	definitions := []dto.ToolDefinitionDto{}
-	for _, apiTool := range apiToolCatalog(10*time.Second, 210*time.Second, 300*time.Second) {
-		definitions = append(definitions, apiTool.ToDefinitionDto())
-	}
-
-	return definitions
-}
-
 func relayedBy(t *testing.T, abilityName string, outcome vo.TradingServiceOutcome, reply string) string {
 	t.Helper()
 
-	return apiToolNamed(t, abilityName).Relayed(vo.TradingServiceResponseVo{Outcome: outcome, Content: reply}).Content
+	return answerOf(t, abilityName, vo.TradingServiceResponseVo{Outcome: outcome, Content: reply}).Content
 }
 
 // readingHintOf is the guide that arrives with this ability's answer, wherever it is put.

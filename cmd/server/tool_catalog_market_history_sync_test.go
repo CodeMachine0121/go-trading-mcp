@@ -31,7 +31,7 @@ func TestTheSpotHistorySyncAbilitiesSayWhatAPresumedClosedDayIs(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			ability := abilityNamed(t, testCase.abilityName)
+			ability := toolNamed(t, testCase.abilityName)
 			described := ability.Description
 			for _, parameter := range ability.Parameters {
 				described += parameter.Description

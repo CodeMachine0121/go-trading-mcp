@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/vo"
 )
 
@@ -42,7 +41,7 @@ func buildTradeJournalRequest(
 ) vo.TradingServiceRequestVo {
 	t.Helper()
 
-	request, buildError := apiToolNamed(t, abilityName).BuildRequest(domains.NewToolArgumentsDomain(boxes))
+	request, buildError := requestOf(t, abilityName, boxes)
 	require.NoError(t, buildError)
 
 	return request
@@ -64,7 +63,7 @@ func TestTheTagAndFeeRateAbilitiesAskTheRightWayAtTheRightAddress(t *testing.T) 
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			filledIn := everyBoxFilledIn()
+			filledIn := everyBoxFilledIn(t)
 			filledIn["id"] = json.RawMessage(`"7"`)
 
 			request := buildTradeJournalRequest(t, testCase.abilityName, filledIn)
@@ -89,7 +88,7 @@ func TestRecordingATradeSendsTheFirstEntryFillNested(t *testing.T) {
 }
 
 func TestRecordingATradeRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
-	ability := abilityNamed(t, "trading_record_contract_trade")
+	ability := toolNamed(t, "trading_record_contract_trade")
 
 	for boxName, isRequired := range map[string]bool{
 		"symbol": true, "direction": true, "firstEntryFill": true,
@@ -129,7 +128,7 @@ func TestEachAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			ability := abilityNamed(t, testCase.abilityName)
+			ability := toolNamed(t, testCase.abilityName)
 			for boxName, isRequired := range testCase.requiredness {
 				box, isDeclared := boxNamed(ability, boxName)
 
@@ -141,7 +140,7 @@ func TestEachAbilityRequiresOnlyWhatTheTradingServiceRequires(t *testing.T) {
 }
 
 func TestRecordingATradeTellsTheAssistantWhatToReportBack(t *testing.T) {
-	description := abilityNamed(t, "trading_record_contract_trade").Description
+	description := toolNamed(t, "trading_record_contract_trade").Description
 
 	for _, phrase := range []string{"回覆時說出編號、開倉均價、計畫風險與時間"} {
 		assert.Contains(t, description, phrase)
@@ -189,7 +188,7 @@ func TestGivenFillTimeIsForwarded(t *testing.T) {
 
 func TestTheFillTimeSaysNowIsTheDefaultAndHowToReportIt(t *testing.T) {
 	for _, abilityName := range []string{"trading_add_contract_trade_fill", "trading_update_contract_trade_fill"} {
-		filledAt, isDeclared := boxNamed(abilityNamed(t, abilityName), "filledAt")
+		filledAt, isDeclared := boxNamed(toolNamed(t, abilityName), "filledAt")
 
 		require.True(t, isDeclared, abilityName)
 		assert.False(t, filledAt.IsRequired, abilityName)
@@ -255,7 +254,7 @@ func TestEveryAbilitySaysWhatWillGetItRefused(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			description := abilityNamed(t, testCase.abilityName).Description
+			description := toolNamed(t, testCase.abilityName).Description
 			for _, phrase := range testCase.requiredPhrases {
 				assert.Contains(t, description, phrase)
 			}
@@ -285,7 +284,7 @@ func TestTheDefaultsTheDescriptionsPromiseAreLeftToTheTradingService(t *testing.
 
 func TestNoTradeJournalAbilityLetsTheAssistantNameAnOwner(t *testing.T) {
 	for _, abilityName := range everyTradeJournalAbility {
-		for _, parameter := range abilityNamed(t, abilityName).Parameters {
+		for _, parameter := range toolNamed(t, abilityName).Parameters {
 			assert.NotContains(t, strings.ToLower(parameter.Name), "owner", abilityName)
 			assert.NotContains(t, strings.ToLower(parameter.Name), "user", abilityName)
 		}
@@ -294,7 +293,7 @@ func TestNoTradeJournalAbilityLetsTheAssistantNameAnOwner(t *testing.T) {
 
 func TestOnlyTheBacktestComparisonWaitsLikeAReplay(t *testing.T) {
 	for _, abilityName := range everyTradeJournalAbility {
-		filledIn := everyBoxFilledIn()
+		filledIn := everyBoxFilledIn(t)
 		filledIn["id"] = json.RawMessage(`"7"`)
 
 		request := buildTradeJournalRequest(t, abilityName, filledIn)
@@ -310,7 +309,7 @@ func TestOnlyTheBacktestComparisonWaitsLikeAReplay(t *testing.T) {
 func boxDescription(t *testing.T, abilityName string, boxName string) string {
 	t.Helper()
 
-	box, isDeclared := boxNamed(abilityNamed(t, abilityName), boxName)
+	box, isDeclared := boxNamed(toolNamed(t, abilityName), boxName)
 	require.True(t, isDeclared, "%s 沒有 %s", abilityName, boxName)
 
 	return box.Description
@@ -325,7 +324,7 @@ func TestRecordingATradeShowsAnEntryRecordAndItsRequiredFields(t *testing.T) {
 
 func TestNoContractJournalAbilitySpeaksOfFills(t *testing.T) {
 	for _, abilityName := range everyTradeJournalAbility {
-		definition := abilityNamed(t, abilityName)
+		definition := toolNamed(t, abilityName)
 		assert.NotContains(t, definition.Description, "成交", abilityName)
 		for _, parameter := range definition.Parameters {
 			assert.NotContains(t, parameter.Description, "成交", "%s 的 %s", abilityName, parameter.Name)

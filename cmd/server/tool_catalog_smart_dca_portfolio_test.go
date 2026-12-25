@@ -77,7 +77,7 @@ func TestTheSpotReplaysSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 				arguments := maps.Clone(expectedBody)
 				arguments["id"] = json.RawMessage(`11`)
 
-				request, buildError := apiToolNamed(t, abilityName).BuildRequest(domains.NewToolArgumentsDomain(arguments))
+				request, buildError := requestOf(t, abilityName, arguments)
 
 				require.NoError(t, buildError)
 				assert.Equal(t, path, request.Path)
@@ -102,7 +102,7 @@ func TestOnlyTheSpotReplaysOfferSmartDcaAndPortfolios(t *testing.T) {
 		_, isSpot := spotReplayPaths[abilityName]
 		for _, boxName := range spotOnlyReplayBoxes {
 			t.Run(abilityName+" "+boxName, func(t *testing.T) {
-				box, isDeclared := boxNamed(abilityNamed(t, abilityName), boxName)
+				box, isDeclared := boxNamed(toolNamed(t, abilityName), boxName)
 
 				assert.Equal(t, isSpot, isDeclared)
 				if isSpot {
@@ -118,13 +118,13 @@ func TestAContractReplayWithoutStartingCapitalIsHeldBack(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_contract_strategy_script", "trading_backtest_contract_trading_strategy",
 	} {
-		_, buildError := apiToolNamed(t, abilityName).BuildRequest(domains.NewToolArgumentsDomain(
+		_, buildError := requestOf(t, abilityName,
 			map[string]json.RawMessage{
 				"id":        json.RawMessage(`11`),
 				"symbol":    json.RawMessage(`"BTCUSDT"`),
 				"startTime": json.RawMessage(`"2026-01-01T00:00:00Z"`),
 				"endTime":   json.RawMessage(`"2026-02-01T00:00:00Z"`),
-			}))
+			})
 
 		require.ErrorIs(t, buildError, domains.ErrRequiredArgumentMissing, abilityName)
 		assert.ErrorContains(t, buildError, "initialCapital", abilityName)
@@ -132,7 +132,7 @@ func TestAContractReplayWithoutStartingCapitalIsHeldBack(t *testing.T) {
 }
 
 func TestLookingAtABacktestRunTeachesSubmittingASmartDcaAndAPortfolio(t *testing.T) {
-	guide := abilityNamed(t, "trading_get_backtest_run").Description
+	guide := toolNamed(t, "trading_get_backtest_run").Description
 	for _, taught := range []string{
 		"executionMode 給 dcaAccumulation", "**只買不賣**", "只限現貨",
 		`recurringDeposit：{"amount":"10000","interval":"monthly","forceDeployDaysBeforeEnd":2}`, "weekly", "0 即不強制",
@@ -145,7 +145,7 @@ func TestLookingAtABacktestRunTeachesSubmittingASmartDcaAndAPortfolio(t *testing
 	}
 
 	for abilityName := range spotReplayPaths {
-		description := abilityNamed(t, abilityName).Description
+		description := toolNamed(t, abilityName).Description
 		assert.Contains(t, description, "定期定額累積", abilityName)
 		assert.Contains(t, description, "投資組合", abilityName)
 		for _, pointingBox := range []string{"executionMode", "portfolio"} {
@@ -155,7 +155,7 @@ func TestLookingAtABacktestRunTeachesSubmittingASmartDcaAndAPortfolio(t *testing
 }
 
 func TestListingBacktestRunsTellsASmartDcaAndAPortfolioApart(t *testing.T) {
-	description := abilityNamed(t, "trading_list_backtest_runs").Description
+	description := toolNamed(t, "trading_list_backtest_runs").Description
 	assert.Contains(t, description, "executionMode 為 dcaAccumulation 的是定期定額累積")
 	assert.Contains(t, description, "投資組合的 symbol 是各標的以逗號相連")
 
@@ -226,7 +226,7 @@ func TestARefusedSmartDcaOrPortfolioReachesTheAssistantWordForWord(t *testing.T)
 
 	for _, refusal := range refusals {
 		for abilityName := range spotReplayPaths {
-			relayed := apiToolNamed(t, abilityName).Relayed(vo.TradingServiceResponseVo{
+			relayed := answerOf(t, abilityName, vo.TradingServiceResponseVo{
 				Outcome: vo.TradingServiceRefused, Content: refusal,
 			})
 
