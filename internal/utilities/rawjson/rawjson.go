@@ -89,14 +89,16 @@ func Count(count int) json.RawMessage {
 	return json.RawMessage(strconv.Itoa(count))
 }
 
-// IsPresent returns false for a value that was left out and for null.
+// IsPresent returns false for a value that was left out and for null, whatever spaces are around it.
 func IsPresent(value json.RawMessage) bool {
-	return len(value) > 0 && string(value) != "null"
+	trimmed := bytes.TrimSpace(value)
+
+	return len(trimmed) > 0 && string(trimmed) != "null"
 }
 
-// OrNull is the value itself, or null for one that was left out.
+// OrNull is the value itself, or null for one that was left out. Nothing but spaces is left out too.
 func OrNull(value json.RawMessage) json.RawMessage {
-	if len(value) == 0 {
+	if len(bytes.TrimSpace(value)) == 0 {
 		return json.RawMessage("null")
 	}
 

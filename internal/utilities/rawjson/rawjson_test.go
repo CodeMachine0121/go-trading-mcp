@@ -106,6 +106,9 @@ func TestIsPresentAndOrNull(t *testing.T) {
 		{name: "an empty text", value: `""`, isPresent: true, orNull: `""`},
 		{name: "null", value: `null`, orNull: `null`},
 		{name: "left out", value: ``, orNull: `null`},
+		{name: "a value between spaces", value: " 0\n", isPresent: true, orNull: " 0\n"},
+		{name: "null between spaces", value: "\t null ", orNull: "\t null "},
+		{name: "nothing but spaces", value: " \r\n\t", orNull: `null`},
 	}
 
 	for _, tt := range tests {
