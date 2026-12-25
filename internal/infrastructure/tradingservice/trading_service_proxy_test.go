@@ -51,6 +51,31 @@ func standingInFor(t *testing.T, answer func(http.ResponseWriter)) (*TradingServ
 	return NewTradingServiceProxy(standIn.URL, 5*time.Second), seen
 }
 
+// holdingAnswers starts a trading service that keeps every answer back until the test ends. Of each answer, begin writes
+// what arrives before that.
+func holdingAnswers(t *testing.T, begin func(http.ResponseWriter)) *httptest.Server {
+	t.Helper()
+
+	testEnds := make(chan struct{})
+	standIn := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		begin(writer)
+		<-testEnds
+	}))
+	t.Cleanup(func() {
+		close(testEnds)
+		standIn.Close()
+	})
+
+	return standIn
+}
+
+func holdBackEverything(http.ResponseWriter) {}
+
+func holdBackTheBody(writer http.ResponseWriter) {
+	writer.WriteHeader(http.StatusOK)
+	writer.(http.Flusher).Flush()
+}
+
 func TestEachVerbLeavesAsTheMethodThatMeansIt(t *testing.T) {
 	testCases := []struct {
 		verb           apitool.RequestVerb
@@ -185,11 +210,11 @@ func TestWatchingStopsAtTheFirstUpdate(t *testing.T) {
 }
 
 func TestWatchingAQuietMarketIsNotAFailure(t *testing.T) {
-	proxy, _ := standingInFor(t, func(writer http.ResponseWriter) {
+	standIn := holdingAnswers(t, func(writer http.ResponseWriter) {
 		writer.Header().Set("Content-Type", "text/event-stream")
 		writer.(http.Flusher).Flush()
-		time.Sleep(400 * time.Millisecond)
 	})
+	proxy := NewTradingServiceProxy(standIn.URL, 5*time.Second)
 
 	response, err := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
 		Verb:                apitool.RequestVerbRead,
@@ -305,41 +330,70 @@ func TestAnAnswerOverTheCeilingIsNeverHandedOnCutAsASuccess(t *testing.T) {
 	}
 }
 
-func TestAnAskThatWaitsLongerOutlastsTheUsualWait(t *testing.T) {
+func TestTradingServiceProxy_GivesUpOnceItsWaitIsOver(t *testing.T) {
 	testCases := []struct {
 		name              string
+		usualWaitLimit    time.Duration
 		responseWaitLimit time.Duration
-		wantsAnswer       bool
 	}{
-		{name: "the usual wait gives up on a slow answer", responseWaitLimit: 0, wantsAnswer: false},
-		{name: "a longer wait receives it", responseWaitLimit: 2 * time.Second, wantsAnswer: true},
-		{name: "a longer wait still gives up past its own limit", responseWaitLimit: 100 * time.Millisecond, wantsAnswer: false},
+		{name: "the usual wait", usualWaitLimit: 50 * time.Millisecond},
+		{name: "the longer wait of one request", usualWaitLimit: 10 * time.Millisecond, responseWaitLimit: 50 * time.Millisecond},
 	}
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			// The trading service takes 300ms; the usual wait is 150ms.
-			standIn := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-				time.Sleep(300 * time.Millisecond)
-				_, _ = writer.Write([]byte(`{"summary":{}}`))
-			}))
-			t.Cleanup(standIn.Close)
-			proxy := NewTradingServiceProxy(standIn.URL, 150*time.Millisecond)
+			proxy := NewTradingServiceProxy(holdingAnswers(t, holdBackEverything).URL, testCase.usualWaitLimit)
 
-			response, err := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
+			_, err := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
 				Verb: apitool.RequestVerbSubmit, Path: "/backtests", ResponseWaitLimit: testCase.responseWaitLimit,
 			}, "")
 
-			if testCase.wantsAnswer {
-				require.NoError(t, err)
-				assert.Equal(t, apitool.TradingServiceSucceeded, response.Outcome)
-
-				return
-			}
 			assert.ErrorIs(t, err, domainerror.ErrTradingServiceTimedOut)
 			assert.NotErrorIs(t, err, domainerror.ErrTradingServiceUnreachable)
 		})
 	}
+}
+
+func TestAnAskThatWaitsLongerOutlastsTheUsualWait(t *testing.T) {
+	const patientPath, usualPath = "/backtests", "/k-candles"
+	patientArrived := make(chan struct{})
+	releasePatient := make(chan struct{})
+	usualGaveUp := make(chan struct{})
+	standIn := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == usualPath {
+			<-usualGaveUp
+			return
+		}
+		close(patientArrived)
+		<-releasePatient
+		_, _ = writer.Write([]byte(`{"summary":{}}`))
+	}))
+	t.Cleanup(standIn.Close)
+	proxy := NewTradingServiceProxy(standIn.URL, 50*time.Millisecond)
+
+	type answer struct {
+		response apitool.TradingServiceResponseVo
+		err      error
+	}
+	patientAnswer := make(chan answer, 1)
+	go func() {
+		response, err := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
+			Verb: apitool.RequestVerbSubmit, Path: patientPath, ResponseWaitLimit: time.Minute,
+		}, "")
+		patientAnswer <- answer{response: response, err: err}
+	}()
+	<-patientArrived
+
+	// A request that begins later and gives up shows that the usual wait has passed for the first one too.
+	_, err := proxy.Send(context.Background(),
+		apitool.TradingServiceRequestVo{Verb: apitool.RequestVerbRead, Path: usualPath}, "")
+	close(usualGaveUp)
+	close(releasePatient)
+
+	assert.ErrorIs(t, err, domainerror.ErrTradingServiceTimedOut)
+	patient := <-patientAnswer
+	require.NoError(t, patient.err)
+	assert.Equal(t, apitool.TradingServiceSucceeded, patient.response.Outcome)
 }
 
 func TestInspectingAConnectorAuthorizationPostsTheTokenAsAFormAndReadsTheJudgement(t *testing.T) {
@@ -572,17 +626,14 @@ func TestAnOversizedAnswerStopsDrainingAtTheCeiling(t *testing.T) {
 func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.T) {
 	testCases := []struct {
 		name        string
-		answer      func(writer http.ResponseWriter)
+		begin       func(writer http.ResponseWriter)
 		call        func(proxy *TradingServiceProxy) error
 		expectedErr error
 		notErr      error
 	}{
 		{
-			name: "Send 標頭逾時回逾時哨兵",
-			answer: func(writer http.ResponseWriter) {
-				time.Sleep(250 * time.Millisecond)
-				_, _ = writer.Write([]byte(`{}`))
-			},
+			name:  "Send 標頭逾時回逾時哨兵",
+			begin: holdBackEverything,
 			call: func(proxy *TradingServiceProxy) error {
 				_, err := proxy.Send(context.Background(),
 					apitool.TradingServiceRequestVo{Verb: apitool.RequestVerbRead, Path: "/slow"}, "")
@@ -592,13 +643,8 @@ func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.
 			notErr:      domainerror.ErrTradingServiceUnreachable,
 		},
 		{
-			name: "Send 讀取內文逾時回逾時哨兵",
-			answer: func(writer http.ResponseWriter) {
-				writer.WriteHeader(http.StatusOK)
-				writer.(http.Flusher).Flush()
-				time.Sleep(250 * time.Millisecond)
-				_, _ = writer.Write([]byte(`{}`))
-			},
+			name:  "Send 讀取內文逾時回逾時哨兵",
+			begin: holdBackTheBody,
 			call: func(proxy *TradingServiceProxy) error {
 				_, err := proxy.Send(context.Background(),
 					apitool.TradingServiceRequestVo{Verb: apitool.RequestVerbRead, Path: "/slow-body"}, "")
@@ -608,11 +654,8 @@ func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.
 			notErr:      domainerror.ErrTradingServiceUnreachable,
 		},
 		{
-			name: "Inspect 標頭逾時回逾時哨兵",
-			answer: func(writer http.ResponseWriter) {
-				time.Sleep(250 * time.Millisecond)
-				_, _ = writer.Write([]byte(`{"active":true}`))
-			},
+			name:  "Inspect 標頭逾時回逾時哨兵",
+			begin: holdBackEverything,
 			call: func(proxy *TradingServiceProxy) error {
 				_, err := proxy.Inspect(context.Background(), "token")
 				return err
@@ -621,13 +664,8 @@ func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.
 			notErr:      domainerror.ErrTradingServiceUnreachable,
 		},
 		{
-			name: "Inspect 讀取內文逾時回逾時哨兵",
-			answer: func(writer http.ResponseWriter) {
-				writer.WriteHeader(http.StatusOK)
-				writer.(http.Flusher).Flush()
-				time.Sleep(250 * time.Millisecond)
-				_, _ = writer.Write([]byte(`{"active":true}`))
-			},
+			name:  "Inspect 讀取內文逾時回逾時哨兵",
+			begin: holdBackTheBody,
 			call: func(proxy *TradingServiceProxy) error {
 				_, err := proxy.Inspect(context.Background(), "token")
 				return err
@@ -639,11 +677,7 @@ func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			standIn := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-				testCase.answer(writer)
-			}))
-			t.Cleanup(standIn.Close)
-			proxy := NewTradingServiceProxy(standIn.URL, 100*time.Millisecond)
+			proxy := NewTradingServiceProxy(holdingAnswers(t, testCase.begin).URL, 100*time.Millisecond)
 
 			err := testCase.call(proxy)
 
