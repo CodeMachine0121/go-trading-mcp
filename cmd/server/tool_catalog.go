@@ -57,26 +57,19 @@ func condensedKCandleSeries(content string) string {
 	return domains.NewKCandleSeriesResponseDomain(content).ToCondensedContent()
 }
 
-func strategyScriptWriteParameters() []apitool.ToolParameterVo {
-	return []apitool.ToolParameterVo{
-		bodyParameter("name", apitool.ToolParameterKindString, "策略腳本名稱", true),
-		bodyParameter("description", apitool.ToolParameterKindString, "市集讀者唯一看得到的說明", false),
-		bodyParameter("script", apitool.ToolParameterKindString,
-			"Go 純運算算式：package main／import \"indicator\"／func Calculate(data []indicator.KCandle) 回傳 resultType；吃合約行情的收 []indicator.ContractKCandle。可用 math／sort，禁 os／net／time／亂數", true),
-		bodyParameter("resultType", apitool.ToolParameterKindString,
-			"float（預設）／floatList／bool／boolList／signal（回測必用）", false),
-		bodyParameter("marketDataKind", apitool.ToolParameterKindString,
-			"行情種類，建立後不得更換", false),
-		bodyParameter("parameters", apitool.ToolParameterKindArray,
-			"算式宣告的旋鈕（見系統說明）", false),
-	}
-}
-
-// strategyScriptUsageParameter is the one box naming a strategy script's usage, taken by creating a script and by
-// switching one. Rewriting a script deliberately does not take it: the trading service refuses a rewrite carrying a
-// usage, so the box stays off the list the two writes share.
-func strategyScriptUsageParameter(whenLeftOut string, isRequired bool) apitool.ToolParameterVo {
-	return bodyParameter("usage", apitool.ToolParameterKindString, "chart 或 calculation"+whenLeftOut, isRequired)
+// strategyScriptWriteParameters are shared by creating a script and rewriting one. The usage is not among them: the
+// trading service refuses a rewrite that carries one, so only creating and switching take it.
+var strategyScriptWriteParameters = []apitool.ToolParameterVo{
+	apitool.NewRequiredBodyParameterVo("name", apitool.ToolParameterKindString, "策略腳本名稱"),
+	apitool.NewOptionalBodyParameterVo("description", apitool.ToolParameterKindString, "市集讀者唯一看得到的說明"),
+	apitool.NewRequiredBodyParameterVo("script", apitool.ToolParameterKindString,
+		"Go 純運算算式：package main／import \"indicator\"／func Calculate(data []indicator.KCandle) 回傳 resultType；吃合約行情的收 []indicator.ContractKCandle。可用 math／sort，禁 os／net／time／亂數"),
+	apitool.NewOptionalBodyParameterVo("resultType", apitool.ToolParameterKindString,
+		"float（預設）／floatList／bool／boolList／signal（回測必用）"),
+	apitool.NewOptionalBodyParameterVo("marketDataKind", apitool.ToolParameterKindString,
+		"行情種類，建立後不得更換"),
+	apitool.NewOptionalBodyParameterVo("parameters", apitool.ToolParameterKindArray,
+		"算式宣告的旋鈕（見系統說明）"),
 }
 
 // backtestParameters are the account rules a replay trades by. Shared by replaying a
@@ -95,31 +88,29 @@ func strategyScriptUsageParameter(whenLeftOut string, isRequired bool) apitool.T
 // extend it too (spotBacktestParameters): only they accumulate or replay a portfolio,
 // which is also why the symbol and the starting capital are not here — a contract
 // replay always needs both, and a spot one does not.
-func backtestParameters() []apitool.ToolParameterVo {
-	return []apitool.ToolParameterVo{
-		bodyParameter("startTime", apitool.ToolParameterKindString, "起點", true),
-		bodyParameter("endTime", apitool.ToolParameterKindString, "終點", true),
-		bodyParameter("fillTiming", apitool.ToolParameterKindString,
-			"close（預設，當根收盤價）或 nextOpen（下根開盤價，最後一根不成交）。研發短線策略請用 nextOpen", false),
-		bodyParameter("validationStartTime", apitool.ToolParameterKindString,
-			"切成調參段（inSample）與驗證段（validation）的時刻，兩段各自空手重演；不給則只有整段", false),
-		bodyParameter("positionSizingMode", apitool.ToolParameterKindString,
-			"allIn（預設）／percentage／fixedAmount", false),
-		bodyParameter("positionSizingValue", apitool.ToolParameterKindString,
-			"搭配 positionSizingMode 的數字", false),
-		bodyParameter("stopLossPercentage", apitool.ToolParameterKindString,
-			"止損距進場價。不給就是不模擬止損。與機器人 positionPlan 同名、不同事", false),
-		bodyParameter("takeProfitPercentage", apitool.ToolParameterKindString,
-			"止盈距進場價，可單獨給。同一根同時碰到止損與止盈算止損", false),
-		bodyParameter("entryCostPercentage", apitool.ToolParameterKindString,
-			"開倉手續費，佔押下去的金額（合約為名目）。不給就是不計，成績偏樂觀；比較不同交易頻率時務必填", false),
-		bodyParameter("exitCostPercentage", apitool.ToolParameterKindString,
-			"平倉手續費與稅。不給時沿用 entryCostPercentage。參考（先向使用者確認）：台股買 0.0855、賣 0.3855；幣安吃單各 0.1", false),
-		bodyParameter("slippagePercentage", apitool.ToolParameterKindString,
-			"每次成交的不利滑點（強平不算）。不給就是不計，成績偏樂觀", false),
-		bodyParameter("parameterSweep", apitool.ToolParameterKindObject, "參數掃描，寫法見 trading_get_backtest_run", false),
-		bodyParameter("walkForwardValidation", apitool.ToolParameterKindObject, "滾動驗證，寫法見 trading_get_backtest_run", false),
-	}
+var backtestParameters = []apitool.ToolParameterVo{
+	apitool.NewRequiredBodyParameterVo("startTime", apitool.ToolParameterKindString, "起點"),
+	apitool.NewRequiredBodyParameterVo("endTime", apitool.ToolParameterKindString, "終點"),
+	apitool.NewOptionalBodyParameterVo("fillTiming", apitool.ToolParameterKindString,
+		"close（預設，當根收盤價）或 nextOpen（下根開盤價，最後一根不成交）。研發短線策略請用 nextOpen"),
+	apitool.NewOptionalBodyParameterVo("validationStartTime", apitool.ToolParameterKindString,
+		"切成調參段（inSample）與驗證段（validation）的時刻，兩段各自空手重演；不給則只有整段"),
+	apitool.NewOptionalBodyParameterVo("positionSizingMode", apitool.ToolParameterKindString,
+		"allIn（預設）／percentage／fixedAmount"),
+	apitool.NewOptionalBodyParameterVo("positionSizingValue", apitool.ToolParameterKindString,
+		"搭配 positionSizingMode 的數字"),
+	apitool.NewOptionalBodyParameterVo("stopLossPercentage", apitool.ToolParameterKindString,
+		"止損距進場價。不給就是不模擬止損。與機器人 positionPlan 同名、不同事"),
+	apitool.NewOptionalBodyParameterVo("takeProfitPercentage", apitool.ToolParameterKindString,
+		"止盈距進場價，可單獨給。同一根同時碰到止損與止盈算止損"),
+	apitool.NewOptionalBodyParameterVo("entryCostPercentage", apitool.ToolParameterKindString,
+		"開倉手續費，佔押下去的金額（合約為名目）。不給就是不計，成績偏樂觀；比較不同交易頻率時務必填"),
+	apitool.NewOptionalBodyParameterVo("exitCostPercentage", apitool.ToolParameterKindString,
+		"平倉手續費與稅。不給時沿用 entryCostPercentage。參考（先向使用者確認）：台股買 0.0855、賣 0.3855；幣安吃單各 0.1"),
+	apitool.NewOptionalBodyParameterVo("slippagePercentage", apitool.ToolParameterKindString,
+		"每次成交的不利滑點（強平不算）。不給就是不計，成績偏樂觀"),
+	apitool.NewOptionalBodyParameterVo("parameterSweep", apitool.ToolParameterKindObject, "參數掃描，寫法見 trading_get_backtest_run"),
+	apitool.NewOptionalBodyParameterVo("walkForwardValidation", apitool.ToolParameterKindObject, "滾動驗證，寫法見 trading_get_backtest_run"),
 }
 
 // apiToolCatalog is everything this connector can do.
@@ -161,13 +152,13 @@ func apiToolCatalog(
 		strategyBotApiTools,
 		telegramDeliveryApiTools,
 		binanceTradingKeyApiTools,
+		strategyScriptApiTools,
+		tradingStrategyApiTools,
+		backtestRunApiTools,
+		backtestApiTools,
+		contractBacktestApiTools,
 	)
 	built = slices.Concat(
-		strategyScriptApiTools(),
-		tradingStrategyApiTools(),
-		backtestApiTools(),
-		contractBacktestApiTools(),
-		backtestRunApiTools(replayWaitLimit),
 		tradeJournalApiTools(replayWaitLimit),
 		spotTradeJournalApiTools(replayWaitLimit),
 	)
