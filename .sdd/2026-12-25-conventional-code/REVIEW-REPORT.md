@@ -49,3 +49,49 @@ Each break was made in a copy of the sources.
 
 `TradingServiceProxy.Send`, `InspectConnectorAuthorization` and `send`, `ApiToolDomain.BuildRequest` and
 `FailureReasonDomain`. No function in `internal/` is nested deeper than 3.
+
+## Wave 1 — independent review
+
+**Verdict: PASS**
+
+- **Date:** 2026-12-25
+- **Reviewer:** Gemini (independent model, fresh context)
+- **Reviewed range:** `eed6261..3ea45b4` · working tree clean
+- **Files reviewed:** 39 code/test/tool files (5 `.sdd/**` files outside diff count per `.sdd/REVIEW.md`, with `.sdd/REVIEW.md` Sensitive paths verified)
+- **Scanners & ceiling:** `sec_scan.py` ran (built-in secret scan: 0 candidates; no external SARIF scanners installed; KEV data fresh `2026-12-24`, 0 KEV hits; 0 outside-diff candidates). Manual integration, edge-case, concurrency, and security passes completed. Contract audit is a static conformance audit supplemented by running the existing verification suite.
+- **Independent checks run on `3ea45b4`:** `go build ./...`, `go vet ./...`, `go vet -tags acceptance ./test/acceptance/...`, `golangci-lint run` (0 issues), `go run ./tools/singleuse` (0 issues; baseline 29, ceiling 29, agreed exceptions 0), `go generate ./...` (clean), `go test -race ./...` (420 unit tests, green), `go test -tags acceptance ./test/acceptance -count=1` (24 acceptance tests, green), coverage `95.9%` (baseline `95.6%`), `git diff eed6261..3ea45b4 -- test/acceptance/testdata` (empty, byte-identical).
+
+### Contract audit (`DESIGN.md` §5 Wave 1)
+
+| Clause | Scope | Shadow audit | Jev audit | Status |
+|---|---|---|---|---|
+| W1-01 | Wait table pins all 114 tools (`cmd/server/tool_catalog_waiting_test.go:14-71`) | asserts-oracle / produces-oracle | asserts-oracle 0.77 / unclear 0.41 (test-only clause; verified all 13 `Waiting`/`Watching` declarations in `cmd/server/tool_catalog*.go`) | conforms |
+| W1-02 | R1-1: refuse undeclared tool name before sending (`api_tool_service.go:47-63`) | asserts-oracle / produces-oracle | asserts-oracle 0.83 / produces-oracle 1.00 | conforms |
+| W1-03 | R1-2: refuse oversized 2xx answer without 16 MiB string copy, keeping 401/refusal cut text (`trading_service_proxy.go:105-124`) | asserts-oracle / produces-oracle | asserts-oracle 0.87 / produces-oracle 0.87 | conforms |
+| W1-04 | R1-3: 1 s health client timeout + context cancellation (`tools/backendanswers/backend_program.go:126-168`) | asserts-oracle / produces-oracle | asserts-oracle 0.67 / produces-oracle 0.91 | conforms |
+| W1-05 | `internal/utilities/rawjson` contract (§5.1) | asserts-oracle / produces-oracle | asserts-oracle 0.84 / produces-oracle 0.79 | conforms |
+| W1-06 | `CondensedBy` function field replaces `ResponseCondensationKind` switch (`api_tool_domain.go:45-161`) | asserts-oracle / produces-oracle | asserts-oracle 0.97 / produces-oracle 0.96 | conforms |
+| W1-07 | Live SSE peek extracted to `liveAnswer.FirstUpdate` (`live_answer.go:17-70`) | asserts-oracle / produces-oracle | asserts-oracle 0.63 / produces-oracle 0.60 | conforms |
+| W1-08 | Gzip `Accept-Encoding` negotiation on `acceptedEncodings`/`encodingParameters` (`gzip_response_middleware.go:85-156`) | asserts-oracle / produces-oracle | asserts-oracle 0.31 / produces-oracle 0.68 (remaining cases at lines 17-62, 105-185 verified directly) | conforms |
+| W1-09 | Coalesced authorization inspection in `verdictInspections` + inline `verify` in `Guard` (`verdict_inspections.go:14-64`, `connector_authorization_controller.go:38-61`) | asserts-oracle / produces-oracle | asserts-oracle 0.76 / produces-oracle 0.83 | conforms |
+
+### Focus checks
+
+1. **Behaviour unchanged:** `test/acceptance/testdata` has zero diff; zero existing test functions were removed or had expected values edited (only `baselineCeiling` lowered `31 -> 29` per plan and `.CondensingXxx()` builder calls updated to `.CondensedBy(...)`). All rewrites (`rawjson`, K-candle, strategy-bot, strategy-script, chart-drawing, replay/recordList/runResult, parameter-sweep, walk-forward, reading hint, `live_answer`, `gzip`, `verdict_inspections`) preserve exact byte-level output and edge-case semantics across empty, `null`, huge/decimal numbers, unicode, HTML characters (`SetEscapeHTML(false)`), duplicate keys (last wins for `Object`, first-seen order for `sweepSegment`), malformed JSON, `Accept-Encoding` q-value / `Vary` edge cases, and singleflight concurrency.
+2. **Wait test:** `TestEveryToolWaitsAsLongAsWrittenHere` fills every required parameter by kind, asserts `require.NoError` for every tool (none skipped), and compares all 114 `{response, liveUpdate}` pairs against `everyAbilityTheTradingServiceOffers` using three distinct timeout values (`10s`, `210s`, `300s`). Matches all 13 `Waiting`/`Watching` declarations in `cmd/server/tool_catalog*.go`.
+3. **Three nit fixes (R1-1, R1-2, R1-3):** All three fixes are correct and covered by targeted unit tests that fail without the fix.
+4. **Cajex rules & `.sdd/REVIEW.md` fail conditions:** No fail condition triggered. All touched/added functions in `internal/` do ≤5 things with nesting ≤3; `singleuse` baseline decreased `31 -> 29` with zero agreed exceptions; behaviour lives on data-owning objects (`boardDrawing`, `scriptEntry`, `recordList`, `replayPart`, `runResult`, `sweepMatrix`, `sweepCell`, `sweepSegment`, `walkForwardWindow`, `liveAnswer`, `acceptedEncodings`, `encodingParameters`, `verdictInspections`); `rawjson` has zero internal imports and decodes no numbers.
+5. **Sensitive paths:** `trading_service_proxy.go`, `live_answer.go` (added to Sensitive paths), `connector_authorization_controller.go`, `connector_authorization_service.go`, and `verdict_inspections.go` (added to Sensitive paths) retain all size ceilings (`16 MiB`), body-close/drain guarantees, `Authorization` token hygiene (never logged; SHA-256 singleflight key), `context.WithoutCancel` sibling protection, non-caching of failures, and separation of `401` (`auth.ErrInvalidToken`) from timeout/unreachable errors.
+
+### Findings
+
+| ID | Grade | Tags | Location | Failing scenario | Status |
+|---|---|---|---|---|---|
+| W1-N1 | Nit | | `cmd/server/tool_catalog_waiting_test.go:51-55` | Given a future edit that adds an entry with a misspelled or removed tool name to `waitLimitsOfTheSlowTools` (without modifying an existing slow tool), the loop over `everyAbilityTheTradingServiceOffers` silently ignores the unknown key instead of failing the test. All 13 current keys match real tools, so all 114 tools are pinned today. | open |
+| W1-N2 | Nit | | `internal/utilities/rawjson/rawjson.go:92-104` | Given a `json.RawMessage` not pre-trimmed by `json.Unmarshal` (e.g. `json.RawMessage(" null ")` or `json.RawMessage("   ")`), `IsPresent` returns `true` instead of `false`, and `OrNull` returns whitespace instead of `"null"` (emitting invalid JSON if passed to `Fields.Encode()`). Safe today because every current caller passes `json.Unmarshal` output, which Go's `encoding/json` already trims. | open |
+
+- **Important:** 0 (0 security)
+- **Nit:** 2
+- **Pre-existing:** 0
+- **Spec gaps:** none
+
