@@ -19,8 +19,5 @@ func TestConnector_IsHealthyWhileTheTradingServiceIsDown(t *testing.T) {
 }
 
 func TestConnector_ListsEveryTool(t *testing.T) {
-	backend := startBackendStandIn(t, answerWith(http.StatusOK, []byte(`{}`)))
-
-	assert.Len(t, startConnector(t, backend.URL).ListedTools(t), offeredToolCount)
-	assert.Empty(t, backend.Received(), "listing the tools must not ask the trading service for anything")
+	assert.Len(t, startConnector(t, unusedBackend(t).URL).ListedTools(t), offeredToolCount)
 }

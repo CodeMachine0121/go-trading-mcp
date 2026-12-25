@@ -3,6 +3,7 @@
 package acceptance
 
 import (
+	"flag"
 	"fmt"
 	"os"
 	"os/exec"
@@ -18,6 +19,12 @@ func TestMain(m *testing.M) {
 }
 
 func run(m *testing.M) int {
+	flag.Parse()
+	if *updateGoldens && os.Getenv("CI") != "" {
+		fmt.Fprintln(os.Stderr, "-update is refused in CI: a golden only changes on purpose, on a developer's machine")
+		return 1
+	}
+
 	folder, err := os.MkdirTemp("", "go-trading-mcp-acceptance-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "make build folder:", err)
@@ -33,5 +40,13 @@ func run(m *testing.M) int {
 		return 1
 	}
 
-	return m.Run()
+	if code := m.Run(); code != 0 || !ranEveryTest() {
+		return code
+	}
+	if err := checkTestdataIsUsed(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+
+	return 0
 }
