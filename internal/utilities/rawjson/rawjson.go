@@ -37,6 +37,27 @@ type Field struct {
 // Fields are an object whose keys are written in the order given here.
 type Fields []Field
 
+// ParseFields keeps the order the keys were written in, and every one of two equal keys. It returns false for anything
+// that is not an object.
+func ParseFields(content []byte) (Fields, bool) {
+	if _, isObject := ParseObject(content); !isObject {
+		return nil, false
+	}
+
+	fields := Fields{}
+	decoder := json.NewDecoder(bytes.NewReader(content))
+	// The content was read whole as an object, so stepping through it cannot fail.
+	_, _ = decoder.Token()
+	for decoder.More() {
+		name, _ := decoder.Token()
+		field := Field{Name: name.(string)}
+		_ = decoder.Decode(&field.Value)
+		fields = append(fields, field)
+	}
+
+	return fields, true
+}
+
 // Encode writes every value byte for byte.
 func (f Fields) Encode() json.RawMessage {
 	encodedFields := make([][]byte, 0, len(f))

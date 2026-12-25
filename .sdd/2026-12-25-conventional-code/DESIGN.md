@@ -311,7 +311,7 @@ Files stay where they are. Long functions are split into objects that own their 
 | `List.Encode()` | joins the elements with commas | **every element byte for byte** |
 | `List.Sampled(limit)`, `List.Last(limit)` | evenly, both ends kept: `index*last/(limit-1)`; the end of the list | the integer division |
 | `List.Equal(list)` | the same values, written the same way | |
-| `Fields.Encode()` | an object with its keys in the order given | every value byte for byte |
+| `ParseFields(content)`, `Fields.Encode()` | an object with its keys in the order they were written, or are given | every value byte for byte |
 | `Encode(value)`, `Text(string)`, `Count(int)` | one encoded value; `Encode` is for a struct whose keys have an order | no HTML escaping |
 | `IsPresent(value)`, `OrNull(value)` | whether a value is there and not null; null for one left out | |
 | `AppendField(content, name, value)` | adds the last key to an object as text | every other byte, the spaces between them too |

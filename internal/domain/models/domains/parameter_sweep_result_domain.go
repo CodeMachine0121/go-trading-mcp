@@ -1,9 +1,10 @@
 package domains
 
 import (
-	"bytes"
 	"encoding/json"
-	"strconv"
+	"slices"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/rawjson"
 )
 
 // ParameterSweepResultDomain is a finished parameter sweep's matrix as the trading service
@@ -27,192 +28,168 @@ func NewParameterSweepResultDomain(content []byte) ParameterSweepResultDomain {
 // ToCondensedContent is the matrix laid out as tables; false means this is not a matrix it
 // can read, and the caller passes the answer on untouched.
 func (parameterSweepResultDomain ParameterSweepResultDomain) ToCondensedContent() (string, bool) {
+	matrix, isMatrix := newSweepMatrix(parameterSweepResultDomain.content)
+	if !isMatrix || !matrix.IsInOrder() {
+		return "", false
+	}
+
+	segments := rawjson.Fields{}
+	for _, segment := range matrix.Segments() {
+		segments = append(segments, rawjson.Field{Name: segment.name, Value: segment.Tables(matrix.ColumnCount())})
+	}
+	failedCells := rawjson.List{}
+	for _, cell := range matrix.cells {
+		if cell.HasFailed() {
+			failedCells = append(failedCells, rawjson.Fields{
+				{Name: "values", Value: cell.Values.Encode()},
+				{Name: "failureReason", Value: cell.FailureReason},
+			}.Encode())
+		}
+	}
+
+	return string(rawjson.Fields{
+		{Name: "axes", Value: matrix.axes.Encode()},
+		{Name: "cellCount", Value: rawjson.Count(len(matrix.cells))},
+		{Name: "segments", Value: segments.Encode()},
+		{Name: "failedCells", Value: failedCells.Encode()},
+	}.Encode()), true
+}
+
+// sweepMatrix is the one or two axes of a sweep and its cells.
+type sweepMatrix struct {
+	axes         rawjson.List
+	valuesByAxis []rawjson.List
+	cells        []sweepCell
+}
+
+// newSweepMatrix returns false for content that has no cells, or not one or two axes with values.
+func newSweepMatrix(content []byte) (sweepMatrix, bool) {
 	matrix := struct {
-		Axes  []json.RawMessage `json:"axes"`
-		Cells []struct {
-			Values            []json.RawMessage `json:"values"`
-			Summary           json.RawMessage   `json:"summary"`
-			InSampleSummary   json.RawMessage   `json:"inSampleSummary"`
-			ValidationSummary json.RawMessage   `json:"validationSummary"`
-			FailureReason     json.RawMessage   `json:"failureReason"`
-		} `json:"cells"`
+		Axes  rawjson.List `json:"axes"`
+		Cells []sweepCell  `json:"cells"`
 	}{}
-	if json.Unmarshal(parameterSweepResultDomain.content, &matrix) != nil ||
+	if json.Unmarshal(content, &matrix) != nil ||
 		len(matrix.Axes) == 0 || len(matrix.Axes) > 2 || matrix.Cells == nil {
-		return "", false
+		return sweepMatrix{}, false
 	}
 
-	axisValueCounts, valuesByAxis := []int{}, [][]json.RawMessage{}
+	valuesByAxis := make([]rawjson.List, 0, len(matrix.Axes))
 	for _, axis := range matrix.Axes {
-		axisValues := struct {
-			Values []json.RawMessage `json:"values"`
+		parsedAxis := struct {
+			Values rawjson.List `json:"values"`
 		}{}
-		if json.Unmarshal(axis, &axisValues) != nil || len(axisValues.Values) == 0 {
-			return "", false
+		if json.Unmarshal(axis, &parsedAxis) != nil || len(parsedAxis.Values) == 0 {
+			return sweepMatrix{}, false
 		}
-		axisValueCounts = append(axisValueCounts, len(axisValues.Values))
-		valuesByAxis = append(valuesByAxis, axisValues.Values)
+		valuesByAxis = append(valuesByAxis, parsedAxis.Values)
 	}
-	// One axis is one row across; two are the first axis down and the second across.
-	rowCount, columnCount := 1, axisValueCounts[0]
-	if len(axisValueCounts) == 2 {
-		rowCount, columnCount = axisValueCounts[0], axisValueCounts[1]
+
+	return sweepMatrix{axes: matrix.Axes, valuesByAxis: valuesByAxis, cells: matrix.Cells}, true
+}
+
+// ColumnCount is how many cells one row has. One axis is one row across; two are the first axis down and the second
+// across.
+func (m sweepMatrix) ColumnCount() int {
+	return len(m.valuesByAxis[len(m.valuesByAxis)-1])
+}
+
+// IsInOrder is whether there is one cell for every combination and each carries the values its position stands for. Cells
+// are placed by position, so a matrix in any other order would be laid out wrongly.
+func (m sweepMatrix) IsInOrder() bool {
+	cellCount := 1
+	for _, values := range m.valuesByAxis {
+		cellCount *= len(values)
 	}
-	if len(matrix.Cells) != rowCount*columnCount {
-		return "", false
+	if len(m.cells) != cellCount {
+		return false
 	}
-	// Cells are placed by position, so each must carry the values its position stands for;
-	// a matrix in any other order is passed on untouched rather than laid out wrongly.
-	for cellIndex, cell := range matrix.Cells {
-		if len(cell.Values) != len(valuesByAxis) {
-			return "", false
+
+	for index, cell := range m.cells {
+		expected := rawjson.List{}
+		if len(m.valuesByAxis) == 2 {
+			expected = append(expected, m.valuesByAxis[0][index/m.ColumnCount()])
 		}
-		expectedValues := []json.RawMessage{valuesByAxis[0][cellIndex%len(valuesByAxis[0])]}
-		if len(valuesByAxis) == 2 {
-			expectedValues = []json.RawMessage{
-				valuesByAxis[0][cellIndex/columnCount], valuesByAxis[1][cellIndex%columnCount],
-			}
-		}
-		for valueIndex, value := range cell.Values {
-			if !bytes.Equal(bytes.TrimSpace(value), bytes.TrimSpace(expectedValues[valueIndex])) {
-				return "", false
-			}
+		expected = append(expected, m.valuesByAxis[len(m.valuesByAxis)-1][index%m.ColumnCount()])
+		if !cell.Values.Equal(expected) {
+			return false
 		}
 	}
 
-	isPresent := func(raw json.RawMessage) bool {
-		return len(bytes.TrimSpace(raw)) > 0 && !bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
-	}
+	return true
+}
+
+// Segments are the stretches of time the cells report on: the whole of it, or the in-sample and the validation part of a
+// matrix that was split.
+func (m sweepMatrix) Segments() []sweepSegment {
+	whole := sweepSegment{name: "whole"}
+	inSample, validation := sweepSegment{name: "inSample"}, sweepSegment{name: "validation"}
 	isSplit := false
-	for _, cell := range matrix.Cells {
-		isSplit = isSplit || isPresent(cell.InSampleSummary)
+	for _, cell := range m.cells {
+		whole.Add(cell.Summary)
+		inSample.Add(cell.InSampleSummary)
+		validation.Add(cell.ValidationSummary)
+		isSplit = isSplit || rawjson.IsPresent(cell.InSampleSummary)
 	}
-
-	// scalarFieldsOf reads a summary's scalar fields in the order the trading service wrote
-	// them; nested objects and lists are not figures a table can hold.
-	scalarFieldsOf := func(summary json.RawMessage) ([]string, map[string]json.RawMessage) {
-		names, values := []string{}, map[string]json.RawMessage{}
-		if !isPresent(summary) {
-			return names, values
-		}
-		decoder := json.NewDecoder(bytes.NewReader(summary))
-		if openingToken, _ := decoder.Token(); openingToken != json.Delim('{') {
-			return names, values
-		}
-		// The summary was already read whole as JSON, so stepping through it cannot fail.
-		for decoder.More() {
-			nameToken, _ := decoder.Token()
-			value := json.RawMessage{}
-			_ = decoder.Decode(&value)
-			name, _ := nameToken.(string)
-			trimmed := bytes.TrimSpace(value)
-			if trimmed[0] == '{' || trimmed[0] == '[' {
-				continue
-			}
-			names, values[name] = append(names, name), trimmed
-		}
-
-		return names, values
-	}
-
-	writeString := func(buffer *bytes.Buffer, text string) {
-		encoder := json.NewEncoder(buffer)
-		encoder.SetEscapeHTML(false)
-		_ = encoder.Encode(text)
-		buffer.Truncate(buffer.Len() - 1)
-	}
-
-	segmentNames := []string{"whole"}
 	if isSplit {
-		segmentNames = []string{"inSample", "validation"}
+		return []sweepSegment{inSample, validation}
 	}
 
-	output := bytes.Buffer{}
-	output.WriteString(`{"axes":[`)
-	for axisIndex, axis := range matrix.Axes {
-		if axisIndex > 0 {
-			output.WriteByte(',')
-		}
-		output.Write(bytes.TrimSpace(axis))
-	}
-	output.WriteString(`],"cellCount":`)
-	output.WriteString(strconv.Itoa(len(matrix.Cells)))
-	output.WriteString(`,"segments":{`)
-	for segmentIndex, segmentName := range segmentNames {
-		figureNames, figuresByCell := []string{}, make([]map[string]json.RawMessage, len(matrix.Cells))
-		seenNames := map[string]bool{}
-		for cellIndex, cell := range matrix.Cells {
-			summary := cell.Summary
-			switch segmentName {
-			case "inSample":
-				summary = cell.InSampleSummary
-			case "validation":
-				summary = cell.ValidationSummary
-			}
-			names, values := scalarFieldsOf(summary)
-			figuresByCell[cellIndex] = values
-			for _, name := range names {
-				if !seenNames[name] {
-					seenNames[name] = true
-					figureNames = append(figureNames, name)
-				}
-			}
-		}
+	return []sweepSegment{whole}
+}
 
-		if segmentIndex > 0 {
-			output.WriteByte(',')
-		}
-		writeString(&output, segmentName)
-		output.WriteString(":{")
-		for figureIndex, figureName := range figureNames {
-			if figureIndex > 0 {
-				output.WriteByte(',')
-			}
-			writeString(&output, figureName)
-			output.WriteString(":[")
-			for row := range rowCount {
-				if row > 0 {
-					output.WriteByte(',')
-				}
-				output.WriteByte('[')
-				for column := range columnCount {
-					if column > 0 {
-						output.WriteByte(',')
-					}
-					figure, hasFigure := figuresByCell[row*columnCount+column][figureName]
-					if !hasFigure {
-						figure = json.RawMessage("null")
-					}
-					output.Write(figure)
-				}
-				output.WriteByte(']')
-			}
-			output.WriteByte(']')
-		}
-		output.WriteByte('}')
-	}
-	output.WriteString(`},"failedCells":[`)
-	failedCount := 0
-	for _, cell := range matrix.Cells {
-		if isPresent(cell.Summary) || !isPresent(cell.FailureReason) {
+// sweepCell is one combination of values and what came of it.
+type sweepCell struct {
+	Values            rawjson.List    `json:"values"`
+	Summary           json.RawMessage `json:"summary"`
+	InSampleSummary   json.RawMessage `json:"inSampleSummary"`
+	ValidationSummary json.RawMessage `json:"validationSummary"`
+	FailureReason     json.RawMessage `json:"failureReason"`
+}
+
+// HasFailed is whether the cell has a reason in place of a summary.
+func (c sweepCell) HasFailed() bool {
+	return !rawjson.IsPresent(c.Summary) && rawjson.IsPresent(c.FailureReason)
+}
+
+// sweepSegment is what all cells report on one stretch of time.
+type sweepSegment struct {
+	name string
+	// figureNames are in the order the trading service first wrote them.
+	figureNames []string
+	// figuresByCell has one entry for each cell, also for one without a summary.
+	figuresByCell []rawjson.Object
+}
+
+// Add takes in the summary of the next cell. Objects and lists in it are not figures a table can hold.
+func (s *sweepSegment) Add(summary json.RawMessage) {
+	figures := rawjson.Object{}
+	fields, _ := rawjson.ParseFields(summary)
+	for _, field := range fields {
+		if field.Value[0] == '{' || field.Value[0] == '[' {
 			continue
 		}
-		if failedCount > 0 {
-			output.WriteByte(',')
+		figures[field.Name] = field.Value
+		if !slices.Contains(s.figureNames, field.Name) {
+			s.figureNames = append(s.figureNames, field.Name)
 		}
-		failedCount++
-		output.WriteString(`{"values":[`)
-		for valueIndex, value := range cell.Values {
-			if valueIndex > 0 {
-				output.WriteByte(',')
-			}
-			output.Write(bytes.TrimSpace(value))
-		}
-		output.WriteString(`],"failureReason":`)
-		output.Write(bytes.TrimSpace(cell.FailureReason))
-		output.WriteByte('}')
 	}
-	output.WriteString(`]}`)
+	s.figuresByCell = append(s.figuresByCell, figures)
+}
 
-	return output.String(), true
+// Tables is one table for each figure. A cell without the figure is null in it.
+func (s sweepSegment) Tables(columnCount int) json.RawMessage {
+	tables := rawjson.Fields{}
+	for _, name := range s.figureNames {
+		rows := rawjson.List{}
+		for rowOfCells := range slices.Chunk(s.figuresByCell, columnCount) {
+			row := make(rawjson.List, 0, columnCount)
+			for _, figures := range rowOfCells {
+				row = append(row, rawjson.OrNull(figures[name]))
+			}
+			rows = append(rows, row.Encode())
+		}
+		tables = append(tables, rawjson.Field{Name: name, Value: rows.Encode()})
+	}
+
+	return tables.Encode()
 }

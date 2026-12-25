@@ -61,6 +61,32 @@ func TestFields_EncodeKeepsTheOrderAndEveryByte(t *testing.T) {
 	}
 }
 
+func TestParseFields_KeepsTheOrderTheKeysWereWrittenIn(t *testing.T) {
+	tests := []struct {
+		name     string
+		content  string
+		want     Fields
+		isObject bool
+	}{
+		{name: "Success: order, spaces and equal keys", content: ` { "b" : 1.10 , "a" : [1, 2] , "b" : null } `,
+			want: Fields{{Name: "b", Value: json.RawMessage(`1.10`)}, {Name: "a", Value: json.RawMessage(`[1, 2]`)},
+				{Name: "b", Value: json.RawMessage(`null`)}}, isObject: true},
+		{name: "Success: an empty object", content: `{}`, want: Fields{}, isObject: true},
+		{name: "Failure: null", content: `null`},
+		{name: "Failure: a list", content: `[1]`},
+		{name: "Failure: left out", content: ``},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fields, isObject := ParseFields([]byte(tt.content))
+
+			assert.Equal(t, tt.isObject, isObject)
+			assert.Equal(t, tt.want, fields)
+		})
+	}
+}
+
 func TestText_EscapesOnlyWhatJSONNeeds(t *testing.T) {
 	assert.Equal(t, `"<a> & \"b\"\n無法計算"`, string(Text("<a> & \"b\"\n無法計算")))
 }
