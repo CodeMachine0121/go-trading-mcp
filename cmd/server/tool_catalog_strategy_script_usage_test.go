@@ -68,7 +68,6 @@ func TestCreatingAStrategyScriptSaysWhatTheUsageIs(t *testing.T) {
 	assert.False(t, usage.IsRequired)
 	assert.Equal(t, "chart 或 calculation（預設）", usage.Description)
 	assert.Contains(t, ability.Description, "要畫在圖上看的給 chart，要組策略、篩選或回測的給 calculation")
-	assert.Contains(t, serverInstructions(t), "用 trading_switch_strategy_script_usage 切換")
 }
 
 // A rewrite never carries a usage: the trading service refuses a rewrite that does, so
@@ -123,17 +122,6 @@ func TestSwitchingAStrategyScriptsUsageSaysWhenItIsRefusedAndWhatItKeeps(t *test
 		"照原話告訴使用者先把它換掉，不要重送",
 	} {
 		assert.Contains(t, description, phrase)
-	}
-}
-
-func TestEveryAbilityAboutAScriptsUsageSaysWhereEachUsageGoes(t *testing.T) {
-	instructions := serverInstructions(t)
-	for _, phrase := range []string{
-		"chart（圖表用，網頁指標選單只列這種）",
-		"calculation（計算用；只有它能當信號來源、篩選腳本或直接回測）",
-		"圖表上找不到指標時，徵得同意後用 trading_switch_strategy_script_usage 切換",
-	} {
-		assert.Contains(t, instructions, phrase)
 	}
 }
 

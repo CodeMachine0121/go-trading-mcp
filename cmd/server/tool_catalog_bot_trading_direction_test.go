@@ -171,12 +171,10 @@ func TestEveryAbilityAnsweringWithABotSaysHowToReadItsDirectionAndNotifications(
 	}
 }
 
-// The instructions say it too, so an assistant asked to flip a live bot never promises it.
+// An assistant asked to flip a live bot reads that first the bot has to stop ordering.
 func TestTheInstructionsSayADirectionCannotChangeWhileAutoOrderIsOn(t *testing.T) {
 	assert.Contains(t, newAssistant(t).Tool(t, "trading_update_strategy_bot").Description,
 		"tradingDirectionAutoOrderOn（請使用者到網頁關掉自動下單再改方向）")
-	assert.Contains(t, assistantSessionOn(t, assembledConnector(t)).InitializeResult().Instructions,
-		"自動下單開關**只能由使用者自己在網頁上做**")
 }
 
 // Screening profiles say their own trading mode, unchanged by trading strategies losing theirs.

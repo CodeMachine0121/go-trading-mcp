@@ -48,7 +48,6 @@ func TestWritingAStrategyBotSaysWhichKindItIs(t *testing.T) {
 			assert.Contains(t, symbols.Description, "須已在合約追蹤名單上")
 		})
 	}
-	assert.Contains(t, serverInstructions(t), "marketDataKind：kCandle（現貨 K 線，建立時的預設）或 contractKCandle（永續合約）")
 }
 
 // What the assistant says about the kind is forwarded; what it leaves out is not

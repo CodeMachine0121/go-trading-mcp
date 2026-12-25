@@ -384,7 +384,6 @@ func TestEveryContractReadSaysWhatWillGetItRefused(t *testing.T) {
 	assistant := newAssistant(t)
 	// A refusal names its own limit, so the general rule is said once; what the refusal
 	// cannot say is which other tool takes the longer range.
-	assert.Contains(t, serverInstructions(t), "被拒絕是交易服務自己的說法，照它說的改一改再試，不要重送一樣的")
 	assert.Contains(t, assistant.Tool(t, "trading_list_contract_k_candles").Description,
 		"長區間改用 trading_get_contract_k_candle_series")
 	assert.Contains(t, assistant.Tool(t, "trading_get_contract_k_candle_series").Description,

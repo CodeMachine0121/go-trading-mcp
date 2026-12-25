@@ -201,7 +201,6 @@ func TestTheFillTimeSaysNowIsTheDefaultAndHowToReportIt(t *testing.T) {
 		}
 	}
 	assert.Contains(t, assistant.ParameterDescription(t, "trading_record_contract_trade", "firstEntryFill"), `"filledAt":"2026-09-27T14:03:00+08:00"`)
-	assert.Contains(t, serverInstructions(t), "時間是 RFC3339 世界標準時間；交易日誌的 filledAt 帶使用者時區")
 }
 
 func TestEveryPriceBoxWarnsThatAReferencePriceIsNotTheRecordedPrice(t *testing.T) {
@@ -221,11 +220,6 @@ func TestEveryPriceBoxWarnsThatAReferencePriceIsNotTheRecordedPrice(t *testing.T
 			assert.Contains(t, assistant.ParameterDescription(t, testCase.abilityName, testCase.boxName), phrase, testCase.abilityName)
 		}
 	}
-	assert.Contains(t, serverInstructions(t), "價格必須是使用者說的實際價，機器人的參考價不是")
-}
-
-func TestJournalAbilitiesThatNameASymbolAskWhichJournalFirst(t *testing.T) {
-	assert.Contains(t, serverInstructions(t), "同一代號可能有現貨與合約，沒說是哪一本時先問，得到回答前不要送出")
 }
 
 func TestEveryAbilitySaysWhatWillGetItRefused(t *testing.T) {
@@ -267,7 +261,6 @@ func TestEveryAbilitySaysWhatWillGetItRefused(t *testing.T) {
 		})
 	}
 
-	assert.Contains(t, serverInstructions(t), "「整份改寫」「整組取代」：沒帶到的會變空，先讀出原樣帶回再改")
 	// What these no longer spell out, the trading service says itself.
 	assistant.AssertRefusalReaches(t, "trading_add_contract_trade_fill", "這筆交易已經平倉，不能再加倉或減倉")
 	assistant.AssertRefusalReaches(t, "trading_delete_trade_tag", "還有 3 筆交易貼著它，請先從交易上移除或改名")

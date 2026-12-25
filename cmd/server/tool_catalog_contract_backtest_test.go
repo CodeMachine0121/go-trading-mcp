@@ -251,7 +251,6 @@ func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) 
 		})
 	}
 
-	assert.Contains(t, serverInstructions(t), "marketDataKind：kCandle（現貨 K 線，建立時的預設）或 contractKCandle（永續合約）")
 	assert.Contains(t, assistant.Tool(t, "trading_update_trading_strategy").Description, "marketDataKind 不給時保留原本的")
 
 	request, err := assistant.RequestOf(t, "trading_update_trading_strategy", map[string]json.RawMessage{

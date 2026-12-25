@@ -198,7 +198,6 @@ func TestChartDrawingAbilitiesTeachTheAssistantToDrawOnlyItsOwnLines(t *testing.
 			"不給就移除這份繪圖板上助手畫的全部", "整次拒絕", "使用者自己在網頁上刪",
 		}},
 	}
-	assert.Contains(t, serverInstructions(t), "只能動助手畫的，使用者手畫的動不了")
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {

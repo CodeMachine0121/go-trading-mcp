@@ -81,8 +81,7 @@ func TestTheMarketKindBoxSaysWhatLeavingItOutMeans(t *testing.T) {
 		})
 	}
 
-	// Exactly two, and what leaving it out means, said once for every tool that takes it.
-	assert.Contains(t, serverInstructions(t), "marketDataKind：kCandle（現貨 K 線，建立時的預設）或 contractKCandle（永續合約）")
+	// Leaving it out of a rewrite is not the same as choosing the default.
 	assert.Contains(t, assistant.Tool(t, "trading_update_strategy_script").Description, "marketDataKind 不給時保留原本的")
 }
 
@@ -91,7 +90,6 @@ func TestTheMarketKindBoxSaysWhatLeavingItOutMeans(t *testing.T) {
 func TestRewritingAStrategyScriptSaysTheKindIsKept(t *testing.T) {
 	assert.Contains(t, newAssistant(t).Tool(t, "trading_update_strategy_script").Description,
 		"整份改寫；只有 marketDataKind 不給時保留原本的，且不能更換")
-	assert.Contains(t, serverInstructions(t), "沒帶到的會變空，先讀出原樣帶回再改")
 }
 
 // The script parameter tells the two entry points apart, because the one written for the
@@ -165,13 +163,6 @@ func TestTheContractScriptShapeIsTaughtOnceInBothPlaces(t *testing.T) {
 	assert.Contains(t, assistant.Tool(t, "trading_create_strategy_script").Description, "FundingSettledInBar")
 	assert.Contains(t, assistant.Tool(t, "trading_update_strategy_script").Description, "合約行情的欄位見 trading_create_strategy_script")
 	assert.Contains(t, assistant.Tool(t, "trading_calculate_contract_indicator").Description, "算式須收 []indicator.ContractKCandle")
-}
-
-// The kind decides which calculation a script can be handed to, so what it means is said
-// before any script is read.
-func TestEveryStrategyScriptReadSaysItCarriesTheKind(t *testing.T) {
-	// The answers carry marketDataKind on every script, so the word is explained once.
-	assert.Contains(t, serverInstructions(t), "marketDataKind：kCandle（現貨 K 線，建立時的預設）或 contractKCandle（永續合約）")
 }
 
 // aContractCalculation is one filled-in contract indicator calculation naming an

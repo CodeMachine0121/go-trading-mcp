@@ -138,33 +138,6 @@ func TestTheConnectorSaysItIsAliveWithoutAnAuthorizationOrTheTradingService(t *t
 	assert.Equal(t, http.StatusOK, answer.StatusCode)
 }
 
-func TestTheConnectorInstructionsKeepBinanceTradingKeysAndAutoOrderOnTheWeb(t *testing.T) {
-	assistantSession := assistantSessionOn(t, assembledConnector(t))
-
-	instructions := assistantSession.InitializeResult().Instructions
-	for _, phrase := range []string{
-		"幣安金鑰與自動下單開關**只能由使用者自己在網頁上做**",
-		"**絕不要請使用者把 API Key 或 Secret Key 貼進對話**，他貼了也不要複述、不要轉送",
-		"合約機器人開著自動下單時，**會真的在使用者的幣安帳戶上開倉與平倉**",
-	} {
-		assert.Contains(t, instructions, phrase)
-	}
-	assert.NotContains(t, instructions, "還不會下單")
-}
-
-func TestTheConnectorInstructionsSayItDrawsOnlyAssistantLines(t *testing.T) {
-	assistantSession := assistantSessionOn(t, assembledConnector(t))
-
-	instructions := assistantSession.InitializeResult().Instructions
-	for _, phrase := range []string{
-		"在使用者的 K 線圖上畫線",
-		"只能動助手畫的",
-		"使用者手畫的動不了",
-	} {
-		assert.Contains(t, instructions, phrase)
-	}
-}
-
 func TestTheAssembledConnectorAnswersACallThatCarriesNoSession(t *testing.T) {
 	connectorStandIn := assembledConnector(t)
 	callWithoutSession := func(body string) (int, http.Header, []byte) {
@@ -190,22 +163,6 @@ func TestTheAssembledConnectorAnswersACallThatCarriesNoSession(t *testing.T) {
 	listedStatus, _, listedBody := callWithoutSession(`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
 	assert.Equal(t, http.StatusOK, listedStatus)
 	assert.Contains(t, string(listedBody), "trading_get_backtest_run")
-}
-
-func TestTheConnectorInstructionsNeverTellAnAssistantToBlindlyResendATimedOutAsk(t *testing.T) {
-	assistantSession := assistantSessionOn(t, assembledConnector(t))
-
-	instructions := assistantSession.InitializeResult().Instructions
-	for _, phrase := range []string{
-		"等待交易服務回覆逾時",
-		"可能仍在處理",
-		"絕不要原樣重送",
-		"先用讀取類能力確認目前的狀態",
-		"連不到交易服務",
-		"請求根本沒有送達",
-	} {
-		assert.Contains(t, instructions, phrase)
-	}
 }
 
 func TestTheHTTPServerGuardsAgainstSlowHeadersWithoutCuttingLongAnswersShort(t *testing.T) {

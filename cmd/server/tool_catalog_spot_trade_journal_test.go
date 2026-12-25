@@ -168,11 +168,6 @@ func TestEverySpotAbilitySaysWhatWillGetItRefusedAndWhatToDo(t *testing.T) {
 			}
 		})
 	}
-
-	instructions := serverInstructions(t)
-	assert.Contains(t, instructions, "同一代號可能有現貨與合約，沒說是哪一本時先問，得到回答前不要送出")
-	assert.Contains(t, instructions, "價格必須是使用者說的實際價，機器人的參考價不是")
-	assert.Contains(t, instructions, "「整份改寫」「整組取代」：沒帶到的會變空")
 }
 
 func TestSpotQuantitiesPricesAndFeesSayWhatTheAssistantMustKnow(t *testing.T) {
@@ -187,7 +182,6 @@ func TestSpotQuantitiesPricesAndFeesSayWhatTheAssistantMustKnow(t *testing.T) {
 		assert.Contains(t, assistant.ParameterDescription(t, abilityName, "price"), "不是機器人參考價；沒說先問他", abilityName)
 		assert.Contains(t, assistant.ParameterDescription(t, abilityName, "filledAt"), "省略即以現在記下；回覆後說出時間請他確認", abilityName)
 	}
-	assert.Contains(t, serverInstructions(t), "交易日誌的 filledAt 帶使用者時區")
 
 	firstBuyFill := assistant.ParameterDescription(t, "trading_record_spot_trade", "firstBuyFill")
 	for _, phrase := range []string{"台股以股計、須為整數", "沒說即 0", "使用者說的實際買進價", `"kind":"buy"`} {

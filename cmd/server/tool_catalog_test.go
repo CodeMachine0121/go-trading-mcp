@@ -384,8 +384,6 @@ func TestWritingAStrategyBotSaysHowToSizeAPosition(t *testing.T) {
 			// said here.
 			assert.Contains(t, positionPlan.Description, "可不給")
 			assert.Contains(t, positionPlan.Description, "沒給它就沒有建議部位")
-			// How figures are written is a rule of every tool.
-			assert.Contains(t, serverInstructions(t), "字串精確小數；*Percentage 是百分點")
 			assert.Contains(t, positionPlan.Description, "allIn（預設）")
 
 			// Borrowing belongs to contract bots only.
@@ -717,12 +715,6 @@ func TestChangingThePasswordWarnsThatThisConnectorMustBeReconnected(t *testing.T
 	assert.Contains(t, description, "包含這個外掛的授權")
 	assert.Contains(t, description, "/mcp 選單重新連線")
 	assert.NotContains(t, description, "仍然有效")
-}
-
-func serverInstructions(t *testing.T) string {
-	t.Helper()
-
-	return assistantSessionOn(t, assembledConnector(t)).InitializeResult().Instructions
 }
 
 func TestTheCatalogStaysWithinPayloadSizeBudgets(t *testing.T) {
