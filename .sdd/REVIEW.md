@@ -5,7 +5,11 @@ model or AI provider runs the review. Keep it short and concrete; add a rule whe
 human finds a class of bug the review missed, or when the review keeps raising the same
 false alarm.
 
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-25
+
+> The code will move from layers to one folder per feature (`.claude/rules/architecture/go-package-by-feature.md`,
+> 「遷移狀態」). Nothing has moved yet, so the paths below are today's. The pull request that moves the code also updates
+> them: a path left behind silently lowers the risk of a security change.
 
 ---
 
@@ -22,13 +26,16 @@ A hit on any of these is always `Important`, even if the code otherwise works.
 - **Invalid test doubles or stale mocks:** Hand-written fake/stub repository or proxy types instead of generated mocks, or mocks under `internal/domain/interface/mocks/` out of sync with `internal/domain/interface/`.
 - **Interface / abstraction violations:** `interface` declared inside an implementation file or used to abstract pure data instead of behavior; external service interface named after a provider rather than a capability (`I{Capability}Proxy`).
 - **Catalogue budget:** a size limit raised, or how-to-read text added to a tool description instead of a `readingHint`.
+- **What the assistant sees changed without saying so:** a golden (`test/acceptance/testdata/golden/**`) or a recorded answer (`test/acceptance/testdata/backend/**`) differs, and the commit does not state the external change that caused it. A commit that claims to move or tidy code never changes one.
+- **A grown baseline:** an entry added to `tools/singleuse/baseline.go`, or its ceiling raised. An entry added to `tools/singleuse/exceptions.go` needs the owner's agreement.
+- **A test that no longer runs:** a move leaves fewer tests than before (`go test -list . ./...`), or an expected value was edited to make a refactor pass.
 
 ## Do not report
 
 Never raised, at any grade. Usually what linters and formatters already enforce.
 
-- Formatting issues covered by `gofmt -l ./cmd ./internal` (enforced by CI).
-- Diagnostics already enforced by `go vet ./...` (enforced by CI).
+- Anything `golangci-lint run` reports, formatting and import groups included (enforced by CI).
+- Diagnostics already enforced by `go vet ./...`, `tools/singleuse` or `govulncheck` (enforced by CI).
 - Missing comments or docstrings on self-explanatory code.
 - Naming taste or import ordering that does not violate `.claude/rules/naming.md` or `.sdd/UL-MAP.md`.
 
@@ -39,6 +46,10 @@ Excluded from the reviewed diff and from the size count in `/pr-prep`.
 - `internal/domain/interface/mocks/**`
 - `go.sum`
 - `.sdd/**`
+
+Left out of the **size count only**; reviewers still read its diff:
+
+- `test/acceptance/testdata/**`
 
 ## Evidence
 
@@ -63,6 +74,9 @@ be covered by CODEOWNERS (or the platform's equivalent).
 - `.github/workflows/**`
 - `Dockerfile`
 - `docker-compose.yml`
+- `.golangci.yml`
+- `tools/singleuse/baseline.go`
+- `test/acceptance/testdata/**`
 
 ## Security scanners
 
@@ -90,3 +104,4 @@ survives.
 | Date | Rule added or changed | Why |
 |---|---|---|
 | 2026-12-18 | Initial rules | Derived from `CLAUDE.md`, `.claude/rules/`, `Makefile`, and `.github/workflows/ci.yml` |
+| 2026-12-25 | Goldens, recorded answers and the `singleuse` baseline: fail conditions and Sensitive paths; lint replaces `gofmt` | They are what proves that the move to feature folders changes nothing, so a quiet edit to them hides exactly what they are there to show |
