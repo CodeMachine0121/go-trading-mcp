@@ -15,12 +15,17 @@ type ApiToolService struct {
 	tradingServiceProxy _interface.ITradingServiceProxy
 }
 
+// NewApiToolService panics when two abilities share a name. Kept in a map, the second would silently take the place of the
+// first, and an assistant would call something else than what was listed.
 func NewApiToolService(
 	apiTools []domains.ApiToolDomain,
 	tradingServiceProxy _interface.ITradingServiceProxy,
 ) *ApiToolService {
 	apiToolsPerNames := make(map[string]domains.ApiToolDomain, len(apiTools))
 	for _, apiTool := range apiTools {
+		if _, isDeclared := apiToolsPerNames[apiTool.Name()]; isDeclared {
+			panic(fmt.Sprintf("api tool %q is declared twice", apiTool.Name()))
+		}
 		apiToolsPerNames[apiTool.Name()] = apiTool
 	}
 

@@ -127,3 +127,15 @@ func TestListingAbilitiesDescribesEveryOneOfThem(t *testing.T) {
 		map[string]bool{"trading_list_strategy_scripts": true, "trading_health": true},
 		describedNames)
 }
+
+func TestAnAbilityDeclaredTwiceStopsTheConnectorFromStarting(t *testing.T) {
+	assert.PanicsWithValue(t, `api tool "trading_health" is declared twice`, func() {
+		newConnector(t, checkHealth(), listStrategyScripts(), checkHealth())
+	})
+}
+
+func TestAbilitiesOfDifferentNamesAreAllOffered(t *testing.T) {
+	assert.NotPanics(t, func() {
+		assert.Len(t, newConnector(t, checkHealth(), listStrategyScripts()).apiTools.ListApiTools(), 2)
+	})
+}
