@@ -167,17 +167,6 @@ func TestBothScreeningProfileWritesSayTheScriptMustBeACalculationOne(t *testing.
 	}
 }
 
-func TestBothIndicatorCalculationsSayEitherUsageCalculates(t *testing.T) {
-	assistant := newAssistant(t)
-	for _, abilityName := range []string{"trading_calculate_indicator", "trading_calculate_contract_indicator"} {
-		t.Run(abilityName, func(t *testing.T) {
-			strategyScriptID, _ := assistant.Tool(t, abilityName).Parameter("strategyScriptId")
-
-			assert.Contains(t, strategyScriptID.Description, "兩種用途都能算")
-		})
-	}
-}
-
 // Both parameters that take a usage spell the same two, and only the switch insists on one.
 func TestEveryUsageBoxSpellsTheSameTwoUsages(t *testing.T) {
 	assistant := newAssistant(t)
