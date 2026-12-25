@@ -1,9 +1,9 @@
 package domains
 
 import (
-	"bytes"
 	"encoding/json"
-	"strconv"
+
+	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/rawjson"
 )
 
 const (
@@ -29,104 +29,54 @@ func NewChartDrawingBoardResponseDomain(content string) ChartDrawingBoardRespons
 // sampled to 20 anchors, or the original content untouched when no brush exceeds the
 // limit or the payload is not the expected object shape.
 func (chartDrawingBoardResponseDomain ChartDrawingBoardResponseDomain) ToCondensedContent() string {
-	fields := map[string]json.RawMessage{}
-	if decodeError := json.Unmarshal([]byte(chartDrawingBoardResponseDomain.content), &fields); decodeError != nil || fields == nil {
+	board, isObject := rawjson.ParseObject([]byte(chartDrawingBoardResponseDomain.content))
+	if !isObject {
 		return chartDrawingBoardResponseDomain.content
 	}
 
-	rawDrawings, hasDrawings := fields["drawings"]
-	if !hasDrawings {
-		return chartDrawingBoardResponseDomain.content
-	}
-
-	drawings := []json.RawMessage{}
-	if decodeError := json.Unmarshal(rawDrawings, &drawings); decodeError != nil {
-		return chartDrawingBoardResponseDomain.content
-	}
-
+	// A board without a list of drawings has none here, and stays as it is.
+	drawings, _ := rawjson.ParseList(board["drawings"])
 	isShortened := false
-	for drawingIndex, rawDrawing := range drawings {
-		drawingFields := map[string]json.RawMessage{}
-		if decodeError := json.Unmarshal(rawDrawing, &drawingFields); decodeError != nil || drawingFields == nil {
-			continue
+	for index, drawing := range drawings {
+		if sampled, isSampled := (boardDrawing{content: drawing}).Sampled(); isSampled {
+			drawings[index] = sampled
+			isShortened = true
 		}
-
-		kind := ""
-		if decodeError := json.Unmarshal(drawingFields["kind"], &kind); decodeError != nil || kind != "brush" {
-			continue
-		}
-
-		anchors := []json.RawMessage{}
-		if decodeError := json.Unmarshal(drawingFields["anchors"], &anchors); decodeError != nil ||
-			len(anchors) <= condensedBrushAnchorLimit {
-			continue
-		}
-
-		sampledAnchors := make([]json.RawMessage, 0, condensedBrushAnchorLimit)
-		lastIndex := len(anchors) - 1
-		for sampleIndex := range condensedBrushAnchorLimit {
-			sampledAnchors = append(sampledAnchors,
-				anchors[sampleIndex*lastIndex/(condensedBrushAnchorLimit-1)])
-		}
-
-		estimatedAnchorListSize := len(sampledAnchors) + 1
-		for _, anchor := range sampledAnchors {
-			estimatedAnchorListSize += len(anchor)
-		}
-		joinedAnchors := bytes.Buffer{}
-		joinedAnchors.Grow(estimatedAnchorListSize)
-		joinedAnchors.WriteByte('[')
-		for anchorIndex, anchor := range sampledAnchors {
-			if anchorIndex > 0 {
-				joinedAnchors.WriteByte(',')
-			}
-			joinedAnchors.Write(anchor)
-		}
-		joinedAnchors.WriteByte(']')
-
-		drawingFields["anchors"] = joinedAnchors.Bytes()
-		drawingFields["anchorTotalCount"] = json.RawMessage(strconv.Itoa(len(anchors)))
-
-		drawingBuffer := bytes.Buffer{}
-		drawingBuffer.Grow(estimatedAnchorListSize + 128)
-		drawingEncoder := json.NewEncoder(&drawingBuffer)
-		drawingEncoder.SetEscapeHTML(false)
-		_ = drawingEncoder.Encode(drawingFields)
-
-		drawings[drawingIndex] = bytes.TrimSuffix(drawingBuffer.Bytes(), []byte{'\n'})
-		isShortened = true
 	}
-
 	if !isShortened {
 		return chartDrawingBoardResponseDomain.content
 	}
 
-	estimatedDrawingsSize := len(drawings) + 1
-	for _, drawing := range drawings {
-		estimatedDrawingsSize += len(drawing)
-	}
-	joinedDrawings := bytes.Buffer{}
-	joinedDrawings.Grow(estimatedDrawingsSize)
-	joinedDrawings.WriteByte('[')
-	for drawingIndex, drawing := range drawings {
-		if drawingIndex > 0 {
-			joinedDrawings.WriteByte(',')
-		}
-		joinedDrawings.Write(drawing)
-	}
-	joinedDrawings.WriteByte(']')
+	board["drawings"] = drawings.Encode()
 
-	fields["drawings"] = joinedDrawings.Bytes()
+	return string(board.Encode())
+}
 
-	estimatedObjectSize := 2
-	for fieldName, fieldValue := range fields {
-		estimatedObjectSize += len(fieldName) + len(fieldValue) + 4
+// boardDrawing is one drawing of a board, as the trading service wrote it.
+type boardDrawing struct {
+	content json.RawMessage
+}
+
+// Sampled is a brush stroke with fewer anchors and the number it had. False means the drawing stays as it is: it is of
+// another kind, or short enough.
+func (d boardDrawing) Sampled() (json.RawMessage, bool) {
+	drawing, isObject := rawjson.ParseObject(d.content)
+	if !isObject {
+		return nil, false
 	}
-	buffer := bytes.Buffer{}
-	buffer.Grow(estimatedObjectSize)
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	_ = encoder.Encode(fields)
 
-	return string(bytes.TrimSuffix(buffer.Bytes(), []byte{'\n'}))
+	kind := ""
+	if err := json.Unmarshal(drawing["kind"], &kind); err != nil || kind != "brush" {
+		return nil, false
+	}
+
+	anchors, isList := rawjson.ParseList(drawing["anchors"])
+	if !isList || len(anchors) <= condensedBrushAnchorLimit {
+		return nil, false
+	}
+
+	drawing["anchors"] = anchors.Sampled(condensedBrushAnchorLimit).Encode()
+	drawing["anchorTotalCount"] = rawjson.Count(len(anchors))
+
+	return drawing.Encode(), true
 }
