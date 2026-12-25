@@ -27,13 +27,6 @@ func NewHandler(apiToolUseCase *ApiToolUseCase) *Handler {
 // values, so the two cannot drift apart. The raw AddTool is on purpose: the generic one would write its own schemas and
 // refusals.
 func (h *Handler) Register(server *mcp.Server, apiTools ...ApiToolVo) {
-	for _, apiTool := range apiTools {
-		h.RegisterBuilt(server, apiTool.ToDomain(h.apiToolUseCase.waitLimits))
-	}
-}
-
-// RegisterBuilt is Register for tools that were put together with the methods of ApiToolDomain.
-func (h *Handler) RegisterBuilt(server *mcp.Server, apiTools ...ApiToolDomain) {
 	call := func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		arguments := map[string]json.RawMessage{}
 		if len(request.Params.Arguments) > 0 {
@@ -54,7 +47,7 @@ func (h *Handler) RegisterBuilt(server *mcp.Server, apiTools ...ApiToolDomain) {
 
 	for _, apiTool := range apiTools {
 		h.apiToolUseCase.Declare(apiTool)
-		server.AddTool(apiTool.tool.ToMcpTool(), call)
+		server.AddTool(apiTool.ToMcpTool(), call)
 	}
 }
 

@@ -463,16 +463,21 @@ curl localhost:8090/health   # {"status":"Healthy"}
 交易服務多了一個端點時，**只要在 `cmd/server/tool_catalog*.go` 的清單補一筆**：
 
 ```go
-domains.NewApiToolDomain(
-    "trading_do_the_new_thing",
-    "它做什麼、哪些欄位必填、什麼情況會被拒絕（這段是寫給助理看的）",
-    vo.RequestVerbSubmit, "/the/new/{id}",
-    pathParameter("id", "哪一個"),
-    bodyParameter("amount", vo.ToolParameterKindString, "多少", true),
-)
+{
+    Name:        "trading_do_the_new_thing",
+    Description: "它做什麼、什麼時候用（這段是寫給助理看的）",
+    Verb:        apitool.RequestVerbSubmit,
+    Path:        "/the/new/{id}",
+    Parameters: []apitool.ToolParameterVo{
+        apitool.NewPathParameterVo("id", "哪一個"),
+        apitool.NewRequiredBodyParameterVo("amount", apitool.ToolParameterKindString, "多少"),
+    },
+},
 ```
 
-**不必新增 handler、不必改 service、不必改 controller、不必改 proxy。**
+等比較久的加 `WaitTier`，回答要精簡的加 `Condense`，要附怎麼讀的加 `ReadingHint`。
+
+**不必新增 handler、不必改 use case、不必改 proxy。**
 六十幾件事共用同一段流程，差異全部收在這份清單裡。
 
 `cmd/server/tool_catalog_test.go` 有一份**手寫的**「交易服務有什麼」清單守著這件事：

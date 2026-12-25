@@ -24,11 +24,11 @@ func NewApiToolUseCase(toolRequestProxy IToolRequestProxy, waitLimits WaitLimits
 // take the place of the first, and an assistant would call something else than what was listed.
 //
 // Declaring ends before the first call. After that the names are only read, which is why nothing guards them.
-func (apiToolUseCase *ApiToolUseCase) Declare(apiTool ApiToolDomain) {
-	if _, isDeclared := apiToolUseCase.apiToolsPerNames[apiTool.Name()]; isDeclared {
-		panic(fmt.Sprintf("api tool %q is declared twice", apiTool.Name()))
+func (apiToolUseCase *ApiToolUseCase) Declare(apiTool ApiToolVo) {
+	if _, isDeclared := apiToolUseCase.apiToolsPerNames[apiTool.Name]; isDeclared {
+		panic(fmt.Sprintf("api tool %q is declared twice", apiTool.Name))
 	}
-	apiToolUseCase.apiToolsPerNames[apiTool.Name()] = apiTool
+	apiToolUseCase.apiToolsPerNames[apiTool.Name] = apiTool.ToDomain(apiToolUseCase.waitLimits)
 }
 
 // CallApiTool refuses a name that was never declared before anything is sent. The MCP server refuses such a name earlier

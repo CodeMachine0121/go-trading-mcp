@@ -28,79 +28,6 @@ type ApiToolDomain struct {
 	responseWaitLimit time.Duration
 }
 
-// NewApiToolDomain declares one tool; the methods below add what only some tools need. A tool that is written down as an
-// ApiToolVo needs neither.
-func NewApiToolDomain(
-	name string,
-	description string,
-	verb RequestVerb,
-	pathTemplate string,
-	parameters ...ToolParameterVo,
-) ApiToolDomain {
-	return ApiToolDomain{tool: ApiToolVo{
-		Name:        name,
-		Description: description,
-		Verb:        verb,
-		Path:        pathTemplate,
-		Parameters:  parameters,
-	}}
-}
-
-// Watching turns this ability into one that stays on the line for a while rather
-// than asking once, and says for how long.
-//
-// It is a separate step rather than a seventh argument on the constructor because
-// exactly one ability in the catalog needs it, and an argument every declaration has
-// to carry is an argument forty-nine of them would carry as zero.
-func (apiToolDomain ApiToolDomain) Watching(waitLimit time.Duration) ApiToolDomain {
-	apiToolDomain.liveUpdateWaitLimit = waitLimit
-
-	return apiToolDomain
-}
-
-// Name is what the assistant calls this ability.
-// Waiting gives this ability its own, longer wait for an answer. A replay can run for
-// as long as the trading service allows it, and waiting only the usual thirty seconds
-// would hand the assistant "cannot reach the trading service" about a replay that was
-// about to finish — or about to say itself that it ran out of time.
-func (apiToolDomain ApiToolDomain) Waiting(responseWaitLimit time.Duration) ApiToolDomain {
-	apiToolDomain.responseWaitLimit = responseWaitLimit
-
-	return apiToolDomain
-}
-
-// CondensedBy gives this ability the rule that makes a successful answer small enough for an assistant to read. The rule
-// must hand on whatever it does not recognise as it arrived: condensing is never the reason an answer gets lost.
-func (apiToolDomain ApiToolDomain) CondensedBy(condense func(content string) string) ApiToolDomain {
-	apiToolDomain.tool.Condense = condense
-
-	return apiToolDomain
-}
-
-// ExplainedBy marks this ability's successful answers as arriving with how they are to be
-// read. The field says which answers those are: one without it is handed on without a
-// guide (see ReadingHintDomain).
-func (apiToolDomain ApiToolDomain) ExplainedBy(
-	readingHint string, recognisedByField string,
-) ApiToolDomain {
-	apiToolDomain.tool.ReadingHint.Text = readingHint
-	apiToolDomain.tool.ReadingHint.RecognisedByField = recognisedByField
-
-	return apiToolDomain
-}
-
-// ExplainedOnceFinishedBy is ExplainedBy for an ability that answers with a run: one still
-// queued or running is handed on without a guide. Anything that keeps running by nature,
-// such as a strategy bot, is ExplainedBy instead, or its warnings would never arrive.
-func (apiToolDomain ApiToolDomain) ExplainedOnceFinishedBy(
-	readingHint string, recognisedByField string,
-) ApiToolDomain {
-	explainedApiToolDomain := apiToolDomain.ExplainedBy(readingHint, recognisedByField)
-	explainedApiToolDomain.tool.ReadingHint.NeedsFinishedRun = true
-
-	return explainedApiToolDomain
-}
-
 // Relayed is the trading service's answer as this ability hands it on. Only a
 // successful answer from an ability that declares how is condensed, and
 // only a successful one from an ability that explains its answers gets a guide; a
@@ -129,10 +56,6 @@ func (apiToolDomain ApiToolDomain) Relayed(
 	}
 
 	return response
-}
-
-func (apiToolDomain ApiToolDomain) Name() string {
-	return apiToolDomain.tool.Name
 }
 
 // BuildRequest turns one filled-in form into one ask.

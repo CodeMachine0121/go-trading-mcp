@@ -34,27 +34,31 @@ func connectedAssistant(
 	tradingServiceProxy := tradingservice.NewTradingServiceProxy(
 		tradingServiceStandIn.URL, 5*time.Second)
 	server := mcp.NewServer(&mcp.Implementation{Name: "go-trading-mcp", Version: "test"}, nil)
-	apitool.NewHandler(apitool.NewApiToolUseCase(tradingServiceProxy, apitool.WaitLimitsVo{})).RegisterBuilt(server,
-		apitool.NewApiToolDomain(
-			"trading_health", "確認交易服務活著", apitool.RequestVerbRead, "/health"),
-		apitool.NewApiToolDomain(
-			"trading_list_strategy_scripts", "列出你的策略腳本",
-			apitool.RequestVerbRead, "/strategy-scripts"),
-		apitool.NewApiToolDomain(
-			"trading_peek_live_k_candle",
-			"看一眼即時更新。unavailable 表示分不到名額，**不會自己好**，要改觀察清單",
-			apitool.RequestVerbRead, "/k-candles/live",
-			apitool.NewToolParameterVo(
-				"symbol", apitool.ToolParameterKindString, "交易標的", true, apitool.ToolParameterInQuery),
-		).Watching(time.Second),
-		apitool.NewApiToolDomain(
-			"trading_get_k_candle", "讀一根 K 線", apitool.RequestVerbRead,
-			"/k-candles/{symbol}/{openTime}",
-			apitool.NewToolParameterVo(
-				"symbol", apitool.ToolParameterKindString, "交易標的", true, apitool.ToolParameterInPath),
-			apitool.NewToolParameterVo(
-				"openTime", apitool.ToolParameterKindString, "起始時間", true, apitool.ToolParameterInPath),
-		),
+	apitool.NewHandler(apitool.NewApiToolUseCase(tradingServiceProxy, apitool.WaitLimitsVo{LiveUpdate: time.Second})).Register(server,
+		apitool.ApiToolVo{
+			Name: "trading_health", Description: "確認交易服務活著",
+			Verb: apitool.RequestVerbRead, Path: "/health",
+		},
+		apitool.ApiToolVo{
+			Name: "trading_list_strategy_scripts", Description: "列出你的策略腳本",
+			Verb: apitool.RequestVerbRead, Path: "/strategy-scripts",
+		},
+		apitool.ApiToolVo{
+			Name: "trading_peek_live_k_candle", Description: "看一眼即時更新。unavailable 表示分不到名額，**不會自己好**，要改觀察清單",
+			Verb: apitool.RequestVerbRead, Path: "/k-candles/live",
+			Parameters: []apitool.ToolParameterVo{
+				apitool.NewRequiredQueryParameterVo("symbol", apitool.ToolParameterKindString, "交易標的"),
+			},
+			WaitTier: apitool.WaitTierLiveUpdate,
+		},
+		apitool.ApiToolVo{
+			Name: "trading_get_k_candle", Description: "讀一根 K 線",
+			Verb: apitool.RequestVerbRead, Path: "/k-candles/{symbol}/{openTime}",
+			Parameters: []apitool.ToolParameterVo{
+				apitool.NewPathParameterVo("symbol", "交易標的"),
+				apitool.NewPathParameterVo("openTime", "起始時間"),
+			},
+		},
 	)
 
 	connectorStandIn := httptest.NewServer(mcp.NewStreamableHTTPHandler(

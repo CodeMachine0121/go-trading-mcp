@@ -45,47 +45,40 @@ type ToolParameterVo struct {
 	Location    ToolParameterLocation
 }
 
-// NewToolParameterVo declares one box.
-func NewToolParameterVo(
-	name string,
-	kind ToolParameterKind,
-	description string,
-	isRequired bool,
-	location ToolParameterLocation,
-) ToolParameterVo {
-	return ToolParameterVo{
-		Name:        name,
-		Kind:        kind,
-		Description: description,
-		IsRequired:  isRequired,
-		Location:    location,
-	}
-}
-
 // NewPathParameterVo is a value that names which thing, written into the address itself. Naming a thing is never optional,
 // so it is always required and always text.
 func NewPathParameterVo(name string, description string) ToolParameterVo {
-	return NewToolParameterVo(name, ToolParameterKindString, description, true, ToolParameterInPath)
+	return ToolParameterVo{
+		Name: name, Kind: ToolParameterKindString, Description: description, IsRequired: true, Location: ToolParameterInPath,
+	}
 }
 
 // NewRequiredQueryParameterVo is a value that narrows what comes back and has to be given.
 func NewRequiredQueryParameterVo(name string, kind ToolParameterKind, description string) ToolParameterVo {
-	return NewToolParameterVo(name, kind, description, true, ToolParameterInQuery)
+	return ToolParameterVo{
+		Name: name, Kind: kind, Description: description, IsRequired: true, Location: ToolParameterInQuery,
+	}
 }
 
 // NewOptionalQueryParameterVo is a value that narrows what comes back and may be left out.
 func NewOptionalQueryParameterVo(name string, kind ToolParameterKind, description string) ToolParameterVo {
-	return NewToolParameterVo(name, kind, description, false, ToolParameterInQuery)
+	return ToolParameterVo{
+		Name: name, Kind: kind, Description: description, IsRequired: false, Location: ToolParameterInQuery,
+	}
 }
 
 // NewRequiredBodyParameterVo is a part of what is submitted that has to be given.
 func NewRequiredBodyParameterVo(name string, kind ToolParameterKind, description string) ToolParameterVo {
-	return NewToolParameterVo(name, kind, description, true, ToolParameterInBody)
+	return ToolParameterVo{
+		Name: name, Kind: kind, Description: description, IsRequired: true, Location: ToolParameterInBody,
+	}
 }
 
 // NewOptionalBodyParameterVo is a part of what is submitted that may be left out.
 func NewOptionalBodyParameterVo(name string, kind ToolParameterKind, description string) ToolParameterVo {
-	return NewToolParameterVo(name, kind, description, false, ToolParameterInBody)
+	return ToolParameterVo{
+		Name: name, Kind: kind, Description: description, IsRequired: false, Location: ToolParameterInBody,
+	}
 }
 
 // WaitTier says how long a tool may keep its caller waiting. WaitLimitsVo turns it into a duration.

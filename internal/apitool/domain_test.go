@@ -22,14 +22,16 @@ func argumentsOf(t *testing.T, filledIn map[string]any) ToolArgumentsDomain {
 }
 
 func TestBuildRequestPlacesEachValueWhereItsDeclarationSays(t *testing.T) {
-	apiTool := NewApiToolDomain(
-		"trading_update_k_candle", "改一根 K 線", RequestVerbReplace,
-		"/k-candles/{symbol}/{openTime}",
-		NewToolParameterVo("symbol", ToolParameterKindString, "交易標的", true, ToolParameterInPath),
-		NewToolParameterVo("openTime", ToolParameterKindString, "起始時間", true, ToolParameterInPath),
-		NewToolParameterVo("interval", ToolParameterKindString, "刻度", false, ToolParameterInQuery),
-		NewToolParameterVo("close", ToolParameterKindString, "收盤價", true, ToolParameterInBody),
-	)
+	apiTool := ApiToolVo{
+		Name: "trading_update_k_candle", Description: "改一根 K 線",
+		Verb: RequestVerbReplace, Path: "/k-candles/{symbol}/{openTime}",
+		Parameters: []ToolParameterVo{
+			NewPathParameterVo("symbol", "交易標的"),
+			NewPathParameterVo("openTime", "起始時間"),
+			NewOptionalQueryParameterVo("interval", ToolParameterKindString, "刻度"),
+			NewRequiredBodyParameterVo("close", ToolParameterKindString, "收盤價"),
+		},
+	}.ToDomain(WaitLimitsVo{})
 
 	request, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{
 		"symbol":   "BTCUSDT",
@@ -46,10 +48,13 @@ func TestBuildRequestPlacesEachValueWhereItsDeclarationSays(t *testing.T) {
 }
 
 func TestBuildRequestEscapesAValueThatWouldOtherwiseNameSomethingElse(t *testing.T) {
-	apiTool := NewApiToolDomain(
-		"trading_remove_from_watchlist", "移出觀察清單", RequestVerbRemove, "/watchlist/{symbol}",
-		NewToolParameterVo("symbol", ToolParameterKindString, "代號", true, ToolParameterInPath),
-	)
+	apiTool := ApiToolVo{
+		Name: "trading_remove_from_watchlist", Description: "移出觀察清單",
+		Verb: RequestVerbRemove, Path: "/watchlist/{symbol}",
+		Parameters: []ToolParameterVo{
+			NewPathParameterVo("symbol", "代號"),
+		},
+	}.ToDomain(WaitLimitsVo{})
 
 	tests := []struct {
 		name     string
@@ -73,10 +78,13 @@ func TestBuildRequestEscapesAValueThatWouldOtherwiseNameSomethingElse(t *testing
 }
 
 func TestBuildRequestRefusesAPathValueThatWouldNameSomethingElse(t *testing.T) {
-	apiTool := NewApiToolDomain(
-		"trading_delete_strategy_script", "刪策略腳本", RequestVerbRemove, "/strategy-scripts/{id}",
-		NewToolParameterVo("id", ToolParameterKindString, "識別碼", true, ToolParameterInPath),
-	)
+	apiTool := ApiToolVo{
+		Name: "trading_delete_strategy_script", Description: "刪策略腳本",
+		Verb: RequestVerbRemove, Path: "/strategy-scripts/{id}",
+		Parameters: []ToolParameterVo{
+			NewPathParameterVo("id", "識別碼"),
+		},
+	}.ToDomain(WaitLimitsVo{})
 	for _, id := range []string{".", "..", "/", "a/b", "../watchlist"} {
 		t.Run("Failure: "+id, func(t *testing.T) {
 			_, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{"id": id}))
@@ -88,11 +96,14 @@ func TestBuildRequestRefusesAPathValueThatWouldNameSomethingElse(t *testing.T) {
 }
 
 func TestBuildRequestLeavesOutBoxesThatWereNotFilledIn(t *testing.T) {
-	apiTool := NewApiToolDomain(
-		"trading_list_k_candles", "查 K 線", RequestVerbRead, "/k-candles",
-		NewToolParameterVo("symbol", ToolParameterKindString, "交易標的", true, ToolParameterInQuery),
-		NewToolParameterVo("interval", ToolParameterKindString, "刻度", false, ToolParameterInQuery),
-	)
+	apiTool := ApiToolVo{
+		Name: "trading_list_k_candles", Description: "查 K 線",
+		Verb: RequestVerbRead, Path: "/k-candles",
+		Parameters: []ToolParameterVo{
+			NewRequiredQueryParameterVo("symbol", ToolParameterKindString, "交易標的"),
+			NewOptionalQueryParameterVo("interval", ToolParameterKindString, "刻度"),
+		},
+	}.ToDomain(WaitLimitsVo{})
 
 	request, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{"symbol": "BTCUSDT"}))
 
@@ -101,9 +112,10 @@ func TestBuildRequestLeavesOutBoxesThatWereNotFilledIn(t *testing.T) {
 }
 
 func TestBuildRequestSendsNoContentsWhenNothingBelongsInside(t *testing.T) {
-	apiTool := NewApiToolDomain(
-		"trading_list_trading_symbols", "列出交易標的", RequestVerbRead, "/trading-symbols",
-	)
+	apiTool := ApiToolVo{
+		Name: "trading_list_trading_symbols", Description: "列出交易標的",
+		Verb: RequestVerbRead, Path: "/trading-symbols",
+	}.ToDomain(WaitLimitsVo{})
 
 	request, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{}))
 
@@ -112,11 +124,14 @@ func TestBuildRequestSendsNoContentsWhenNothingBelongsInside(t *testing.T) {
 }
 
 func TestBuildRequestNamesTheRequiredBoxThatWasLeftEmpty(t *testing.T) {
-	apiTool := NewApiToolDomain(
-		"trading_sync_k_candle_history", "同步歷史", RequestVerbSubmit, "/k-candles/history",
-		NewToolParameterVo("symbol", ToolParameterKindString, "標的", true, ToolParameterInBody),
-		NewToolParameterVo("lookbackDays", ToolParameterKindInteger, "天數", true, ToolParameterInBody),
-	)
+	apiTool := ApiToolVo{
+		Name: "trading_sync_k_candle_history", Description: "同步歷史",
+		Verb: RequestVerbSubmit, Path: "/k-candles/history",
+		Parameters: []ToolParameterVo{
+			NewRequiredBodyParameterVo("symbol", ToolParameterKindString, "標的"),
+			NewRequiredBodyParameterVo("lookbackDays", ToolParameterKindInteger, "天數"),
+		},
+	}.ToDomain(WaitLimitsVo{})
 
 	_, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{"symbol": "BTCUSDT"}))
 
@@ -125,11 +140,14 @@ func TestBuildRequestNamesTheRequiredBoxThatWasLeftEmpty(t *testing.T) {
 }
 
 func TestBuildRequestRefusesARequiredPathValueThatWouldLeaveTheAddressUnfinished(t *testing.T) {
-	apiTool := NewApiToolDomain(
-		"trading_update_strategy_script", "改策略腳本", RequestVerbReplace, "/strategy-scripts/{id}",
-		NewToolParameterVo("id", ToolParameterKindString, "識別碼", true, ToolParameterInPath),
-		NewToolParameterVo("name", ToolParameterKindString, "名稱", true, ToolParameterInBody),
-	)
+	apiTool := ApiToolVo{
+		Name: "trading_update_strategy_script", Description: "改策略腳本",
+		Verb: RequestVerbReplace, Path: "/strategy-scripts/{id}",
+		Parameters: []ToolParameterVo{
+			NewPathParameterVo("id", "識別碼"),
+			NewRequiredBodyParameterVo("name", ToolParameterKindString, "名稱"),
+		},
+	}.ToDomain(WaitLimitsVo{})
 	tests := []struct {
 		name     string
 		filledIn map[string]any
@@ -162,10 +180,13 @@ func TestBuildRequestRefusesARequiredPathValueThatWouldLeaveTheAddressUnfinished
 }
 
 func TestBuildRequestWritesNumbersAndTextIntoTheAddressTheSameWayTheyRead(t *testing.T) {
-	apiTool := NewApiToolDomain(
-		"trading_get_strategy_script", "讀策略腳本", RequestVerbRead, "/strategy-scripts/{id}",
-		NewToolParameterVo("id", ToolParameterKindString, "識別碼", true, ToolParameterInPath),
-	)
+	apiTool := ApiToolVo{
+		Name: "trading_get_strategy_script", Description: "讀策略腳本",
+		Verb: RequestVerbRead, Path: "/strategy-scripts/{id}",
+		Parameters: []ToolParameterVo{
+			NewPathParameterVo("id", "識別碼"),
+		},
+	}.ToDomain(WaitLimitsVo{})
 
 	fromNumber, _ := apiTool.BuildRequest(argumentsOf(t, map[string]any{"id": 7}))
 	fromText, _ := apiTool.BuildRequest(argumentsOf(t, map[string]any{"id": "7"}))
@@ -175,9 +196,11 @@ func TestBuildRequestWritesNumbersAndTextIntoTheAddressTheSameWayTheyRead(t *tes
 }
 
 func TestWatchingSetsHowLongToStayOnTheLine(t *testing.T) {
-	apiTool := NewApiToolDomain(
-		"trading_peek_live_k_candle", "看一眼", RequestVerbRead, "/k-candles/live",
-	).Watching(7_000_000_000)
+	apiTool := ApiToolVo{
+		Name: "trading_peek_live_k_candle", Description: "看一眼",
+		Verb: RequestVerbRead, Path: "/k-candles/live",
+		WaitTier: WaitTierLiveUpdate,
+	}.ToDomain(WaitLimitsVo{LiveUpdate: 7_000_000_000})
 
 	request, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{}))
 
@@ -186,8 +209,11 @@ func TestWatchingSetsHowLongToStayOnTheLine(t *testing.T) {
 }
 
 func TestAnAbilityAnsweringWithARunExplainsOnlyFinishedSuccessfulAnswers(t *testing.T) {
-	explained := NewApiToolDomain("screening", "篩選", RequestVerbRead, "/s").
-		ExplainedOnceFinishedBy("通過不是買賣建議", "candidates")
+	explained := ApiToolVo{
+		Name: "screening", Description: "篩選",
+		Verb: RequestVerbRead, Path: "/s",
+		ReadingHint: ReadingHintVo{Text: "通過不是買賣建議", RecognisedByField: "candidates", NeedsFinishedRun: true},
+	}.ToDomain(WaitLimitsVo{})
 	testCases := []struct {
 		name     string
 		outcome  TradingServiceOutcome

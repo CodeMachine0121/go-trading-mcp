@@ -23,7 +23,7 @@ type connector struct {
 	tradingService *MockToolRequestProxy
 }
 
-func newConnector(t *testing.T, apiTools ...ApiToolDomain) *connector {
+func newConnector(t *testing.T, apiTools ...ApiToolVo) *connector {
 	t.Helper()
 
 	toolRequestProxy := NewMockToolRequestProxy(gomock.NewController(t))
@@ -35,7 +35,7 @@ func newConnector(t *testing.T, apiTools ...ApiToolDomain) *connector {
 		server:         mcp.NewServer(&mcp.Implementation{Name: "go-trading-mcp", Version: "test"}, nil),
 		tradingService: toolRequestProxy,
 	}
-	connector.handler.RegisterBuilt(connector.server, apiTools...)
+	connector.handler.Register(connector.server, apiTools...)
 
 	return connector
 }
@@ -57,15 +57,18 @@ func (connector *connector) offered(t *testing.T) []*mcp.Tool {
 	return listed.Tools
 }
 
-func listStrategyScripts() ApiToolDomain {
-	return NewApiToolDomain(
-		"trading_list_strategy_scripts", "列出策略腳本",
-		RequestVerbRead, "/strategy-scripts")
+func listStrategyScripts() ApiToolVo {
+	return ApiToolVo{
+		Name: "trading_list_strategy_scripts", Description: "列出策略腳本",
+		Verb: RequestVerbRead, Path: "/strategy-scripts",
+	}
 }
 
-func checkHealth() ApiToolDomain {
-	return NewApiToolDomain(
-		"trading_health", "確認活著", RequestVerbRead, "/health")
+func checkHealth() ApiToolVo {
+	return ApiToolVo{
+		Name: "trading_health", Description: "確認活著",
+		Verb: RequestVerbRead, Path: "/health",
+	}
 }
 
 func noArguments() map[string]json.RawMessage {
@@ -93,7 +96,7 @@ func (connector *connector) call(toolName string, accessToken string) ToolResult
 func TestEveryAbilityTravelsUnderTheConnectorAuthorizationTheCallerBrought(t *testing.T) {
 	testCases := []struct {
 		name     string
-		apiTool  ApiToolDomain
+		apiTool  ApiToolVo
 		toolName string
 	}{
 		{"個人資源的事", listStrategyScripts(), "trading_list_strategy_scripts"},
@@ -155,11 +158,14 @@ func TestNotReachingTheTradingServiceIsNotToldAsTheCallersMistake(t *testing.T) 
 }
 
 func TestAHalfFilledFormNamesTheMissingBoxAndIsNotSent(t *testing.T) {
-	connector := newConnector(t, NewApiToolDomain(
-		"trading_sync_k_candle_history", "同步歷史", RequestVerbSubmit, "/k-candles/history",
-		NewToolParameterVo("symbol", ToolParameterKindString, "標的", true, ToolParameterInBody),
-		NewToolParameterVo("lookbackDays", ToolParameterKindInteger, "天數", true, ToolParameterInBody),
-	))
+	connector := newConnector(t, ApiToolVo{
+		Name: "trading_sync_k_candle_history", Description: "同步歷史",
+		Verb: RequestVerbSubmit, Path: "/k-candles/history",
+		Parameters: []ToolParameterVo{
+			NewRequiredBodyParameterVo("symbol", ToolParameterKindString, "標的"),
+			NewRequiredBodyParameterVo("lookbackDays", ToolParameterKindInteger, "天數"),
+		},
+	})
 
 	resultDto := connector.apiTools.CallApiTool(context.Background(), ToolCallDto{
 		ToolName:    "trading_sync_k_candle_history",
@@ -209,7 +215,7 @@ func TestAnAbilityAnotherFeatureDeclaredStopsTheConnectorFromStarting(t *testing
 	connector := newConnector(t, checkHealth())
 
 	assert.PanicsWithValue(t, `api tool "trading_health" is declared twice`, func() {
-		connector.handler.RegisterBuilt(connector.server, listStrategyScripts(), checkHealth())
+		connector.handler.Register(connector.server, listStrategyScripts(), checkHealth())
 	})
 }
 

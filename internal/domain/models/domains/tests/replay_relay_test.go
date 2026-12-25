@@ -23,12 +23,12 @@ type connector struct {
 	tradingService *apitool.MockToolRequestProxy
 }
 
-func newConnector(t *testing.T, apiTools ...apitool.ApiToolDomain) *connector {
+func newConnector(t *testing.T, apiTools ...apitool.ApiToolVo) *connector {
 	t.Helper()
 
 	toolRequestProxy := apitool.NewMockToolRequestProxy(gomock.NewController(t))
 
-	apiToolUseCase := apitool.NewApiToolUseCase(toolRequestProxy, apitool.WaitLimitsVo{})
+	apiToolUseCase := apitool.NewApiToolUseCase(toolRequestProxy, apitool.WaitLimitsVo{Backtest: 120 * time.Second})
 	for _, apiTool := range apiTools {
 		apiToolUseCase.Declare(apiTool)
 	}
@@ -50,12 +50,15 @@ func refusedWith(content string) apitool.TradingServiceResponseVo {
 }
 
 // replayStrategyScript is a replay ability, which waits longer and condenses.
-func replayStrategyScript() apitool.ApiToolDomain {
-	return apitool.NewApiToolDomain(
-		"trading_backtest_strategy_script", "重演", apitool.RequestVerbSubmit, "/backtests",
-	).Waiting(120 * time.Second).CondensedBy(func(content string) string {
-		return domains.NewReplayResultDomain(content).ToCondensedContent()
-	})
+func replayStrategyScript() apitool.ApiToolVo {
+	return apitool.ApiToolVo{
+		Name: "trading_backtest_strategy_script", Description: "重演",
+		Verb: apitool.RequestVerbSubmit, Path: "/backtests",
+		WaitTier: apitool.WaitTierBacktest,
+		Condense: func(content string) string {
+			return domains.NewReplayResultDomain(content).ToCondensedContent()
+		},
+	}
 }
 
 func aLongReplayResult() string {
@@ -101,14 +104,24 @@ func TestARefusedReplayReachesTheAssistantInTheTradingServicesWords(t *testing.T
 func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing.T) {
 	const refusal = `{"message":"backtest validation failed: 滑點不得為負——負的滑點等於每一筆都成交得比市價好","field":"slippage"}`
 
-	for _, spotReplay := range []apitool.ApiToolDomain{
-		apitool.NewApiToolDomain("trading_backtest_strategy_script", "重演", apitool.RequestVerbSubmit, "/backtests",
-			apitool.NewToolParameterVo("slippagePercentage", apitool.ToolParameterKindString, "滑點", false, apitool.ToolParameterInBody)),
-		apitool.NewApiToolDomain("trading_backtest_trading_strategy", "重演", apitool.RequestVerbSubmit, "/trading-strategies/{id}/backtests",
-			apitool.NewToolParameterVo("id", apitool.ToolParameterKindInteger, "哪一份", true, apitool.ToolParameterInPath),
-			apitool.NewToolParameterVo("slippagePercentage", apitool.ToolParameterKindString, "滑點", false, apitool.ToolParameterInBody)),
+	for _, spotReplay := range []apitool.ApiToolVo{
+		{
+			Name: "trading_backtest_strategy_script", Description: "重演",
+			Verb: apitool.RequestVerbSubmit, Path: "/backtests",
+			Parameters: []apitool.ToolParameterVo{
+				apitool.NewOptionalBodyParameterVo("slippagePercentage", apitool.ToolParameterKindString, "滑點"),
+			},
+		},
+		{
+			Name: "trading_backtest_trading_strategy", Description: "重演",
+			Verb: apitool.RequestVerbSubmit, Path: "/trading-strategies/{id}/backtests",
+			Parameters: []apitool.ToolParameterVo{
+				apitool.NewPathParameterVo("id", "哪一份"),
+				apitool.NewOptionalBodyParameterVo("slippagePercentage", apitool.ToolParameterKindString, "滑點"),
+			},
+		},
 	} {
-		t.Run(spotReplay.Name(), func(t *testing.T) {
+		t.Run(spotReplay.Name, func(t *testing.T) {
 			connector := newConnector(t, spotReplay)
 			connector.tradingService.EXPECT().
 				Send(gomock.Any(), gomock.Any(), "james-token").
@@ -119,7 +132,7 @@ func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing
 				})
 
 			resultDto := connector.apiTools.CallApiTool(context.Background(), apitool.ToolCallDto{
-				ToolName: spotReplay.Name(),
+				ToolName: spotReplay.Name,
 				Arguments: map[string]json.RawMessage{
 					"id":                 json.RawMessage(`11`),
 					"slippagePercentage": json.RawMessage(`"-1"`),
@@ -135,11 +148,14 @@ func TestARefusedSlippageReachesTheAssistantInTheTradingServicesWords(t *testing
 
 func TestAReplayAbilityWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) {
 	longContent := aReplayResultWith(500, 0, "")
-	replay := apitool.NewApiToolDomain(
-		"trading_backtest_strategy_script", "重演", apitool.RequestVerbSubmit, "/backtests",
-	).Waiting(120 * time.Second).CondensedBy(func(content string) string {
-		return domains.NewReplayResultDomain(content).ToCondensedContent()
-	})
+	replay := apitool.ApiToolVo{
+		Name: "trading_backtest_strategy_script", Description: "重演",
+		Verb: apitool.RequestVerbSubmit, Path: "/backtests",
+		WaitTier: apitool.WaitTierBacktest,
+		Condense: func(content string) string {
+			return domains.NewReplayResultDomain(content).ToCondensedContent()
+		},
+	}.ToDomain(apitool.WaitLimitsVo{Backtest: 120 * time.Second})
 
 	request, buildError := replay.BuildRequest(apitool.NewToolArgumentsDomain(nil))
 	require.NoError(t, buildError)
@@ -155,7 +171,10 @@ func TestAReplayAbilityWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) {
 
 func TestAnOrdinaryAbilityNeitherWaitsLongerNorCondenses(t *testing.T) {
 	longContent := aReplayResultWith(500, 0, "")
-	ordinary := apitool.NewApiToolDomain("trading_list_k_candles", "查 K 線", apitool.RequestVerbRead, "/k-candles")
+	ordinary := apitool.ApiToolVo{
+		Name: "trading_list_k_candles", Description: "查 K 線",
+		Verb: apitool.RequestVerbRead, Path: "/k-candles",
+	}.ToDomain(apitool.WaitLimitsVo{})
 
 	request, buildError := ordinary.BuildRequest(apitool.NewToolArgumentsDomain(nil))
 	require.NoError(t, buildError)
@@ -168,47 +187,67 @@ func TestAnOrdinaryAbilityNeitherWaitsLongerNorCondenses(t *testing.T) {
 func TestEveryCondensationKindCondensesOnlyWhenSucceeded(t *testing.T) {
 	testCases := []struct {
 		name               string
-		tool               apitool.ApiToolDomain
+		tool               apitool.ApiToolVo
 		largePayload       string
 		expectedMarkerJson string
 	}{
 		{
 			name: "replay result",
-			tool: apitool.NewApiToolDomain("replay", "重演", apitool.RequestVerbRead, "/r").CondensedBy(func(content string) string {
-				return domains.NewReplayResultDomain(content).ToCondensedContent()
-			}),
+			tool: apitool.ApiToolVo{
+				Name: "replay", Description: "重演",
+				Verb: apitool.RequestVerbRead, Path: "/r",
+				Condense: func(content string) string {
+					return domains.NewReplayResultDomain(content).ToCondensedContent()
+				},
+			},
 			largePayload:       aReplayResultWith(300, 0, ""),
 			expectedMarkerJson: `"equityCurvePointTotalCount":300`,
 		},
 		{
 			name: "strategy script list",
-			tool: apitool.NewApiToolDomain("scripts", "清單", apitool.RequestVerbRead, "/s").CondensedBy(func(content string) string {
-				return domains.NewStrategyScriptListResponseDomain(content).ToCondensedContent()
-			}),
+			tool: apitool.ApiToolVo{
+				Name: "scripts", Description: "清單",
+				Verb: apitool.RequestVerbRead, Path: "/s",
+				Condense: func(content string) string {
+					return domains.NewStrategyScriptListResponseDomain(content).ToCondensedContent()
+				},
+			},
 			largePayload:       `{"mine":[{"id":1,"script":"package main"}],"adopted":[]}`,
 			expectedMarkerJson: `"scriptOmitted":true`,
 		},
 		{
 			name: "strategy bot runs",
-			tool: apitool.NewApiToolDomain("runs", "紀錄", apitool.RequestVerbRead, "/b").CondensedBy(func(content string) string {
-				return domains.NewStrategyBotRunsResponseDomain(content).ToCondensedContent()
-			}),
+			tool: apitool.ApiToolVo{
+				Name: "runs", Description: "紀錄",
+				Verb: apitool.RequestVerbRead, Path: "/b",
+				Condense: func(content string) string {
+					return domains.NewStrategyBotRunsResponseDomain(content).ToCondensedContent()
+				},
+			},
 			largePayload:       aBotRunsArrayWith(55),
 			expectedMarkerJson: `"totalCount":55`,
 		},
 		{
 			name: "k candle series",
-			tool: apitool.NewApiToolDomain("series", "序列", apitool.RequestVerbRead, "/k").CondensedBy(func(content string) string {
-				return domains.NewKCandleSeriesResponseDomain(content).ToCondensedContent()
-			}),
+			tool: apitool.ApiToolVo{
+				Name: "series", Description: "序列",
+				Verb: apitool.RequestVerbRead, Path: "/k",
+				Condense: func(content string) string {
+					return domains.NewKCandleSeriesResponseDomain(content).ToCondensedContent()
+				},
+			},
 			largePayload:       aKCandleSeriesWith(250),
 			expectedMarkerJson: `"kCandleTotalCount":250`,
 		},
 		{
 			name: "chart drawing board",
-			tool: apitool.NewApiToolDomain("board", "繪圖板", apitool.RequestVerbRead, "/d").CondensedBy(func(content string) string {
-				return domains.NewChartDrawingBoardResponseDomain(content).ToCondensedContent()
-			}),
+			tool: apitool.ApiToolVo{
+				Name: "board", Description: "繪圖板",
+				Verb: apitool.RequestVerbRead, Path: "/d",
+				Condense: func(content string) string {
+					return domains.NewChartDrawingBoardResponseDomain(content).ToCondensedContent()
+				},
+			},
 			largePayload:       `{"market":"spot","symbol":"BTCUSDT","revision":1,"drawings":[` + aBrushDrawingWith(1, 30) + `]}`,
 			expectedMarkerJson: `"anchorTotalCount":30`,
 		},
@@ -216,15 +255,15 @@ func TestEveryCondensationKindCondensesOnlyWhenSucceeded(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			succeeded := testCase.tool.Relayed(apitool.TradingServiceResponseVo{
+			succeeded := testCase.tool.ToDomain(apitool.WaitLimitsVo{}).Relayed(apitool.TradingServiceResponseVo{
 				Outcome: apitool.TradingServiceSucceeded, Content: testCase.largePayload})
 			assert.Contains(t, succeeded.Content, testCase.expectedMarkerJson)
 
-			refused := testCase.tool.Relayed(apitool.TradingServiceResponseVo{
+			refused := testCase.tool.ToDomain(apitool.WaitLimitsVo{}).Relayed(apitool.TradingServiceResponseVo{
 				Outcome: apitool.TradingServiceRefused, Content: testCase.largePayload})
 			assert.Equal(t, testCase.largePayload, refused.Content)
 
-			unrecognized := testCase.tool.Relayed(apitool.TradingServiceResponseVo{
+			unrecognized := testCase.tool.ToDomain(apitool.WaitLimitsVo{}).Relayed(apitool.TradingServiceResponseVo{
 				Outcome: apitool.TradingServiceIdentityNotRecognized, Content: testCase.largePayload})
 			assert.Equal(t, testCase.largePayload, unrecognized.Content)
 		})
