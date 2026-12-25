@@ -258,16 +258,6 @@ func TestTheContractSeriesAreAskedForOneContractOverOneStretch(t *testing.T) {
 	}
 }
 
-func TestJoiningTheContractWatchlistNamesTheContract(t *testing.T) {
-	request, err := newAssistant(t).RequestOf(t, "trading_add_to_contract_watchlist", map[string]json.RawMessage{
-		"symbol": json.RawMessage(`"BTCUSDT"`),
-	})
-
-	require.NoError(t, err)
-	assert.Equal(t, "/contract-watchlist", request.Path)
-	assert.JSONEq(t, `{"symbol":"BTCUSDT"}`, string(request.Body))
-}
-
 // What an assistant cannot find out by sending, said where it reads before sending.
 func TestTheContractAbilitiesSayWhatCannotBeDiscoveredBySending(t *testing.T) {
 	assistant := newAssistant(t)

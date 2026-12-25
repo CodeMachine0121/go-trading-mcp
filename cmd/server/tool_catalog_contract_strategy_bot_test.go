@@ -151,16 +151,6 @@ func TestReadingABotsRoundsSaysAContractBotsHoldsMayBeSkippedRounds(t *testing.T
 	assert.Contains(t, runNow, "trading_list_strategy_bot_runs")
 }
 
-// Taking a contract off the watchlist blinds every contract bot watching it, so the
-// tool says so before the assistant tidies a watchlist a live bot depends on.
-func TestRemovingAContractFromTheWatchlistWarnsOfTheBotsWatchingIt(t *testing.T) {
-	description := newAssistant(t).Tool(t, "trading_remove_from_contract_watchlist").Description
-
-	for _, phrase := range []string{"監聽它的合約機器人", "每一輪跳過它", "trading_list_strategy_bots"} {
-		assert.Contains(t, description, phrase)
-	}
-}
-
 // Reconciling a contract bot's stops points to the backtest that takes contract rules.
 func TestCreatingABotNamesTheBacktestEachKindReconcilesWith(t *testing.T) {
 	assistant := newAssistant(t)

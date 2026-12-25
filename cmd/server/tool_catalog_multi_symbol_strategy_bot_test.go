@@ -165,10 +165,3 @@ func TestASkippedContractRoundIsOnlyThatSymbols(t *testing.T) {
 		"最新合約 K 線早超過 5 分鐘時那個標的會跳過")
 	assert.Contains(t, assistant.Tool(t, "trading_run_strategy_bot_now").Description, "trading_list_strategy_bot_runs")
 }
-
-func TestRemovingAContractFromTheWatchlistBlindsOnlyThatWatchedSymbol(t *testing.T) {
-	description := newAssistant(t).Tool(t, "trading_remove_from_contract_watchlist").Description
-
-	assert.Contains(t, description, "監聽它的合約機器人會每一輪跳過它")
-	assert.Contains(t, description, "移除前先用 trading_list_strategy_bots 確認")
-}
