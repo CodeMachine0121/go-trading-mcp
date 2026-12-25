@@ -1,4 +1,4 @@
-package domains
+package kcandle
 
 import (
 	"github.com/CodeMachine0121/go-trading-mcp/internal/utilities/rawjson"

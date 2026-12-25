@@ -1,4 +1,4 @@
-package domains_test
+package kcandle
 
 import (
 	"encoding/json"
@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
 )
 
 func aKCandleSeriesWith(count int) string {
@@ -28,7 +28,7 @@ func TestKCandleSeriesKeepsLatestTwoHundredContiguousCandles(t *testing.T) {
 		t.Run(fmt.Sprintf("%d candles", totalCount), func(t *testing.T) {
 			raw := aKCandleSeriesWith(totalCount)
 
-			condensed := domains.NewKCandleSeriesResponseDomain(raw).ToCondensedContent()
+			condensed := NewKCandleSeriesResponseDomain(raw).ToCondensedContent()
 
 			assert.Contains(t, condensed, `"note":"<K線> & 合約"`, "must not HTML-escape")
 			assert.Contains(t, condensed, `"open":"100.123456789012345678"`)
@@ -83,7 +83,30 @@ func TestKCandleSeriesHandsBackUntouchedWhenAtOrUnderLimitOrUnrecognized(t *test
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.content,
-				domains.NewKCandleSeriesResponseDomain(testCase.content).ToCondensedContent())
+				NewKCandleSeriesResponseDomain(testCase.content).ToCondensedContent())
 		})
 	}
+}
+
+func TestKCandleSeriesIsCondensedOnlyWhenSucceeded(t *testing.T) {
+	largePayload := aKCandleSeriesWith(250)
+	tool := apitool.ApiToolVo{
+		Name: "series", Description: "序列",
+		Verb: apitool.RequestVerbRead, Path: "/k",
+		Condense: func(content string) string {
+			return NewKCandleSeriesResponseDomain(content).ToCondensedContent()
+		},
+	}.ToDomain(apitool.WaitLimitsVo{})
+
+	succeeded := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceSucceeded, Content: largePayload})
+	assert.Contains(t, succeeded.Content, `"kCandleTotalCount":250`)
+
+	refused := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceRefused, Content: largePayload})
+	assert.Equal(t, largePayload, refused.Content)
+
+	unrecognized := tool.Relayed(apitool.TradingServiceResponseVo{
+		Outcome: apitool.TradingServiceIdentityNotRecognized, Content: largePayload})
+	assert.Equal(t, largePayload, unrecognized.Content)
 }

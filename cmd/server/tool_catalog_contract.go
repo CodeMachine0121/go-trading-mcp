@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
+	"github.com/CodeMachine0121/go-trading-mcp/internal/kcandle"
 )
 
 var contractKCandleFigureParameters = []apitool.ToolParameterVo{
@@ -69,7 +70,9 @@ var contractApiTools = []apitool.ApiToolVo{
 				apitool.NewOptionalQueryParameterVo("displayableCandleCount", apitool.ToolParameterKindInteger, "可顯示根數，與 interval 擇一"),
 			},
 		),
-		Condense: condensedKCandleSeries,
+		Condense: func(content string) string {
+			return kcandle.NewKCandleSeriesResponseDomain(content).ToCondensedContent()
+		},
 	},
 	{
 		Name:        "trading_get_contract_k_candle",

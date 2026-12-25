@@ -228,18 +228,6 @@ func TestEveryCondensationKindCondensesOnlyWhenSucceeded(t *testing.T) {
 			expectedMarkerJson: `"totalCount":55`,
 		},
 		{
-			name: "k candle series",
-			tool: apitool.ApiToolVo{
-				Name: "series", Description: "序列",
-				Verb: apitool.RequestVerbRead, Path: "/k",
-				Condense: func(content string) string {
-					return domains.NewKCandleSeriesResponseDomain(content).ToCondensedContent()
-				},
-			},
-			largePayload:       aKCandleSeriesWith(250),
-			expectedMarkerJson: `"kCandleTotalCount":250`,
-		},
-		{
 			name: "chart drawing board",
 			tool: apitool.ApiToolVo{
 				Name: "board", Description: "繪圖板",

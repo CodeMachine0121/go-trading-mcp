@@ -4,29 +4,7 @@ import (
 	"slices"
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/apitool"
-	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/models/domains"
 )
-
-// kCandlePriceParameters are the price and volume figures of one K candle.
-//
-// They are shared by creating one and rewriting one, because they are the same eight
-// figures and the trading service applies the same rules to both. Written twice, one
-// copy would eventually be missing a figure that the other has.
-var kCandlePriceParameters = []apitool.ToolParameterVo{
-	apitool.NewRequiredBodyParameterVo("open", apitool.ToolParameterKindString, "開盤價"),
-	apitool.NewRequiredBodyParameterVo("high", apitool.ToolParameterKindString, "最高價"),
-	apitool.NewRequiredBodyParameterVo("low", apitool.ToolParameterKindString, "最低價"),
-	apitool.NewRequiredBodyParameterVo("close", apitool.ToolParameterKindString, "收盤價"),
-	apitool.NewRequiredBodyParameterVo("volume", apitool.ToolParameterKindString, "成交量"),
-	apitool.NewOptionalBodyParameterVo("quoteVolume", apitool.ToolParameterKindString, "成交額（台股請省略）"),
-	apitool.NewOptionalBodyParameterVo("takerBuyBaseVolume", apitool.ToolParameterKindString, "主動買入量（台股請省略）"),
-	apitool.NewOptionalBodyParameterVo("takerBuyQuoteVolume", apitool.ToolParameterKindString, "主動買入額（台股請省略）"),
-}
-
-// condensedKCandleSeries is the one rule for a long series, of spot and contract candles alike.
-func condensedKCandleSeries(content string) string {
-	return domains.NewKCandleSeriesResponseDomain(content).ToCondensedContent()
-}
 
 // strategyScriptWriteParameters are shared by creating a script and rewriting one. The usage is not among them: the
 // trading service refuses a rewrite that carries one, so only creating and switching take it.
@@ -110,7 +88,6 @@ var backtestParameters = []apitool.ToolParameterVo{
 // connector cutting the ask off and having it read as a retryable outage.
 func apiToolCatalog() []apitool.ApiToolVo {
 	return slices.Concat(
-		kCandleApiTools,
 		tradingSymbolApiTools,
 		contractApiTools,
 		indicatorApiTools,
