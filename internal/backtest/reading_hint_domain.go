@@ -53,7 +53,7 @@ func NewBacktestReadingHintDomain(content []byte) BacktestReadingHintDomain {
 
 // Hint is how this result is to be read; false means it is not a kind of result this
 // connector recognises, and the caller passes it on without a guide.
-func (backtestReadingHintDomain BacktestReadingHintDomain) Hint() (string, bool) {
+func (b BacktestReadingHintDomain) Hint() (string, bool) {
 	result := struct {
 		WindowCount *int                       `json:"windowCount"`
 		Segments    map[string]json.RawMessage `json:"segments"`
@@ -62,7 +62,7 @@ func (backtestReadingHintDomain BacktestReadingHintDomain) Hint() (string, bool)
 		SymbolResults      json.RawMessage            `json:"symbolResults"`
 		Summary            map[string]json.RawMessage `json:"summary"`
 	}{}
-	if json.Unmarshal(backtestReadingHintDomain.content, &result) != nil {
+	if json.Unmarshal(b.content, &result) != nil {
 		return "", false
 	}
 

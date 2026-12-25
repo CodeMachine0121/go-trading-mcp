@@ -43,9 +43,9 @@ func TestNoAbilitySaysAutoOrderDoesNotPlaceOrdersYet(t *testing.T) {
 func TestReadingTheBinanceTradingKeyStatusAsksTheStatusViewOnly(t *testing.T) {
 	ability := toolNamed(t, "trading_get_binance_trading_key_status")
 
-	request, buildError := ability.RequestFrom(t, nil)
+	request, err := ability.RequestFrom(t, nil)
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Equal(t, apitool.RequestVerbRead, request.Verb)
 	assert.Equal(t, "/users/me/binance-trading-key/status", request.Path)
 	assert.Empty(t, ability.Parameters)
@@ -69,8 +69,8 @@ func TestNoAbilityWritesABinanceTradingKeyOrSwitchesAutoOrder(t *testing.T) {
 		for _, parameter := range apiTool.Parameters {
 			everyBoxFilledIn[parameter.Name] = json.RawMessage(`"7"`)
 		}
-		request, buildError := apiTool.RequestFrom(t, everyBoxFilledIn)
-		require.NoError(t, buildError, apiTool.Name)
+		request, err := apiTool.RequestFrom(t, everyBoxFilledIn)
+		require.NoError(t, err, apiTool.Name)
 
 		assert.NotContains(t, request.Path, "/auto-order", apiTool.Name)
 		if strings.HasPrefix(request.Path, "/users/me/binance-trading-key") {
@@ -86,9 +86,9 @@ func TestWritingAStrategyBotNeverForwardsAutoOrder(t *testing.T) {
 			_, isDeclared := boxNamed(toolNamed(t, abilityName), "autoOrderEnabled")
 			assert.False(t, isDeclared)
 
-			request, buildError := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"autoOrderEnabled": json.RawMessage(`true`)}))
+			request, err := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"autoOrderEnabled": json.RawMessage(`true`)}))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.NotContains(t, string(request.Body), "autoOrderEnabled")
 			assert.Contains(t, string(request.Body), `"triggerIntervalMinutes":15`)
 		})

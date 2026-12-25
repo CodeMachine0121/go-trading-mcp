@@ -50,12 +50,12 @@ func TestWritingAStrategyBotForwardsItsDirectionAndNotificationsAsGiven(t *testi
 			{"notifications", `{"buy":true,"sell":true,"hold":true}`},
 		} {
 			t.Run(abilityName+" "+given.box+" "+given.value, func(t *testing.T) {
-				request, buildError := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
+				request, err := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
 					"marketDataKind": json.RawMessage(`"contractKCandle"`),
 					given.box:        json.RawMessage(given.value),
 				}))
 
-				require.NoError(t, buildError)
+				require.NoError(t, err)
 				assert.Contains(t, string(request.Body), `"`+given.box+`":`+given.value)
 			})
 		}
@@ -67,9 +67,9 @@ func TestWritingAStrategyBotForwardsItsDirectionAndNotificationsAsGiven(t *testi
 func TestWritingAStrategyBotWithoutDirectionOrNotificationsSendsNeither(t *testing.T) {
 	for _, abilityName := range bothStrategyBotWrites {
 		t.Run(abilityName, func(t *testing.T) {
-			request, buildError := requestOf(t, abilityName, aBotWriteForm(nil))
+			request, err := requestOf(t, abilityName, aBotWriteForm(nil))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.NotContains(t, string(request.Body), "tradingDirections")
 			assert.NotContains(t, string(request.Body), "notifications")
 		})

@@ -70,10 +70,10 @@ func connectedAssistant(
 		HTTPClient: &http.Client{Transport: headerAdding{headers: callerHeaders}},
 	}
 
-	assistantSession, connectError := mcp.NewClient(
+	assistantSession, err := mcp.NewClient(
 		&mcp.Implementation{Name: "assistant", Version: "test"}, nil).
 		Connect(context.Background(), transport, nil)
-	require.NoError(t, connectError)
+	require.NoError(t, err)
 	t.Cleanup(func() { _ = assistantSession.Close() })
 
 	return assistantSession
@@ -90,8 +90,8 @@ type headerAdding struct {
 	headers map[string]string
 }
 
-func (headerAdding headerAdding) RoundTrip(request *http.Request) (*http.Response, error) {
-	for name, value := range headerAdding.headers {
+func (h headerAdding) RoundTrip(request *http.Request) (*http.Response, error) {
+	for name, value := range h.headers {
 		request.Header.Set(name, value)
 	}
 
@@ -118,9 +118,9 @@ func textOf(t *testing.T, result *mcp.CallToolResult) string {
 func TestTheAssistantIsShownEveryAbilityWithItsFormAndNoSignInNote(t *testing.T) {
 	assistantSession := authorizedAssistant(t, alwaysAnswering(http.StatusOK, `{}`))
 
-	listed, listError := assistantSession.ListTools(context.Background(), nil)
+	listed, err := assistantSession.ListTools(context.Background(), nil)
 
-	require.NoError(t, listError)
+	require.NoError(t, err)
 
 	toolsPerNames := map[string]*mcp.Tool{}
 	for _, tool := range listed.Tools {
@@ -159,10 +159,10 @@ func TestEveryAbilityForwardsTheCallersConnectorAuthorization(t *testing.T) {
 				_, _ = writer.Write([]byte(`[{"id":9}]`))
 			})
 
-			result, callError := assistantSession.CallTool(context.Background(),
+			result, err := assistantSession.CallTool(context.Background(),
 				&mcp.CallToolParams{Name: testCase.toolName, Arguments: testCase.arguments})
 
-			require.NoError(t, callError)
+			require.NoError(t, err)
 			assert.False(t, result.IsError)
 			assert.Equal(t, callerAuthorization, forwardedAuthorization)
 		})
@@ -176,10 +176,10 @@ func TestAnAuthorizationTheTradingServiceDoesNotRecognizeAsksToReconnectFromClau
 		writer.WriteHeader(http.StatusUnauthorized)
 	})
 
-	result, callError := assistantSession.CallTool(context.Background(),
+	result, err := assistantSession.CallTool(context.Background(),
 		&mcp.CallToolParams{Name: "trading_list_strategy_scripts"})
 
-	require.NoError(t, callError)
+	require.NoError(t, err)
 	assert.True(t, result.IsError)
 	assert.Contains(t, textOf(t, result), "/mcp")
 	assert.Contains(t, textOf(t, result), "重新連線")
@@ -193,10 +193,10 @@ func TestAnAuthorizationThatIsNotABearerProofIsNotForwarded(t *testing.T) {
 		_, _ = writer.Write([]byte(`[]`))
 	}, map[string]string{"Authorization": "Basic amFtZXM6c2VjcmV0"})
 
-	_, callError := assistantSession.CallTool(context.Background(),
+	_, err := assistantSession.CallTool(context.Background(),
 		&mcp.CallToolParams{Name: "trading_list_strategy_scripts"})
 
-	require.NoError(t, callError)
+	require.NoError(t, err)
 	assert.Empty(t, forwardedAuthorization)
 }
 
@@ -204,10 +204,10 @@ func TestAnAccountNobodyHasLetInYetIsRefusedInTheTradingServicesOwnWords(t *test
 	assistantSession := authorizedAssistant(t, alwaysAnswering(http.StatusForbidden,
 		`{"message":"帳號尚未開通，請寄信申請開通","activationInstruction":{"requestMailbox":"gatekeeper@example.com"}}`))
 
-	result, callError := assistantSession.CallTool(context.Background(),
+	result, err := assistantSession.CallTool(context.Background(),
 		&mcp.CallToolParams{Name: "trading_list_strategy_scripts"})
 
-	require.NoError(t, callError)
+	require.NoError(t, err)
 	assert.True(t, result.IsError)
 	assert.Contains(t, textOf(t, result), "帳號尚未開通")
 	assert.Contains(t, textOf(t, result), "gatekeeper@example.com")
@@ -240,12 +240,12 @@ func TestAHalfFilledFormIsAnsweredWithoutTroublingTheTradingService(t *testing.T
 		writer.WriteHeader(http.StatusOK)
 	}, nil)
 
-	result, callError := assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
+	result, err := assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
 		Name:      "trading_get_k_candle",
 		Arguments: map[string]any{"symbol": "BTCUSDT"},
 	})
 
-	require.NoError(t, callError)
+	require.NoError(t, err)
 	assert.True(t, result.IsError)
 	assert.Contains(t, textOf(t, result), "openTime")
 	assert.False(t, askedAnyway, "少了必填欄位就不必去打擾交易服務")
@@ -254,23 +254,23 @@ func TestAHalfFilledFormIsAnsweredWithoutTroublingTheTradingService(t *testing.T
 func TestAnAbilityThisConnectorDoesNotHaveIsNotOfferedAtAll(t *testing.T) {
 	assistantSession := authorizedAssistant(t, alwaysAnswering(http.StatusOK, `{}`))
 
-	_, callError := assistantSession.CallTool(context.Background(),
+	_, err := assistantSession.CallTool(context.Background(),
 		&mcp.CallToolParams{Name: "trading_place_an_order"})
 
-	require.Error(t, callError)
-	assert.True(t, strings.Contains(strings.ToLower(callError.Error()), "unknown") ||
-		strings.Contains(callError.Error(), "trading_place_an_order"))
+	require.Error(t, err)
+	assert.True(t, strings.Contains(strings.ToLower(err.Error()), "unknown") ||
+		strings.Contains(err.Error(), "trading_place_an_order"))
 }
 
 func TestBoxesThatAreNotEvenASetOfBoxesAreAnsweredRatherThanCrashed(t *testing.T) {
 	assistantSession := authorizedAssistant(t, alwaysAnswering(http.StatusOK, `{}`))
 
-	result, callError := assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
+	result, err := assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
 		Name:      "trading_health",
 		Arguments: 5,
 	})
 
-	require.NoError(t, callError)
+	require.NoError(t, err)
 	assert.True(t, result.IsError)
 	assert.Contains(t, textOf(t, result), "不是一組可以讀的資料")
 }
@@ -303,12 +303,12 @@ func TestAnAbilityWithNoLiveSlotSaysSoAndSaysItWillNotFixItself(t *testing.T) {
 			"data: {\"symbol\":\"2330\",\"status\":\"unavailable\"}\n\n"))
 	}, nil)
 
-	result, callError := assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
+	result, err := assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
 		Name:      "trading_peek_live_k_candle",
 		Arguments: map[string]any{"symbol": "2330"},
 	})
 
-	require.NoError(t, callError)
+	require.NoError(t, err)
 	assert.False(t, result.IsError, "分不到名額是查到的事，不是這次呼叫做錯了")
 	assert.Contains(t, textOf(t, result), "unavailable")
 
@@ -326,13 +326,13 @@ func TestARefusalReachesTheAssistantInTheTradingServicesOwnWordsAndIsMarkedAsOne
 	assistantSession := connectedAssistant(t,
 		alwaysAnswering(http.StatusNotFound, `{"message":"這根 K 線不存在"}`), nil)
 
-	result, callError := assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
+	result, err := assistantSession.CallTool(context.Background(), &mcp.CallToolParams{
 		Name: "trading_get_k_candle",
 		Arguments: map[string]any{
 			"symbol": "BTCUSDT", "openTime": "2026-08-28T09:00:00Z"},
 	})
 
-	require.NoError(t, callError)
+	require.NoError(t, err)
 	assert.True(t, result.IsError)
 	assert.Contains(t, textOf(t, result), "這根 K 線不存在")
 }

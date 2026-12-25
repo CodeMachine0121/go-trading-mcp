@@ -41,8 +41,8 @@ func buildTradeJournalRequest(
 ) apitool.TradingServiceRequestVo {
 	t.Helper()
 
-	request, buildError := requestOf(t, abilityName, boxes)
-	require.NoError(t, buildError)
+	request, err := requestOf(t, abilityName, boxes)
+	require.NoError(t, err)
 
 	return request
 }

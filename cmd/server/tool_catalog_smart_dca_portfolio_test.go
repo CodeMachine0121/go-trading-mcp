@@ -76,9 +76,9 @@ func TestTheSpotBacktestsSendExactlyTheSettingsTheyAreGiven(t *testing.T) {
 				arguments := maps.Clone(expectedBody)
 				arguments["id"] = json.RawMessage(`11`)
 
-				request, buildError := requestOf(t, abilityName, arguments)
+				request, err := requestOf(t, abilityName, arguments)
 
-				require.NoError(t, buildError)
+				require.NoError(t, err)
 				assert.Equal(t, path, request.Path)
 				sent := map[string]json.RawMessage{}
 				require.NoError(t, json.Unmarshal(request.Body, &sent))
@@ -117,7 +117,7 @@ func TestAContractBacktestWithoutStartingCapitalIsHeldBack(t *testing.T) {
 	for _, abilityName := range []string{
 		"trading_backtest_contract_strategy_script", "trading_backtest_contract_trading_strategy",
 	} {
-		_, buildError := requestOf(t, abilityName,
+		_, err := requestOf(t, abilityName,
 			map[string]json.RawMessage{
 				"id":        json.RawMessage(`11`),
 				"symbol":    json.RawMessage(`"BTCUSDT"`),
@@ -125,8 +125,8 @@ func TestAContractBacktestWithoutStartingCapitalIsHeldBack(t *testing.T) {
 				"endTime":   json.RawMessage(`"2026-02-01T00:00:00Z"`),
 			})
 
-		require.ErrorIs(t, buildError, apitool.ErrRequiredArgumentMissing, abilityName)
-		assert.ErrorContains(t, buildError, "initialCapital", abilityName)
+		require.ErrorIs(t, err, apitool.ErrRequiredArgumentMissing, abilityName)
+		assert.ErrorContains(t, err, "initialCapital", abilityName)
 	}
 }
 

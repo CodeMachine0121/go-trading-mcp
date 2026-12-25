@@ -31,22 +31,22 @@ type ApiToolDomain struct {
 // only a successful one from an ability that explains its answers gets a guide; a
 // refusal is the trading service's own sentence and always reaches the assistant
 // exactly as it was said.
-func (apiToolDomain ApiToolDomain) Relay(
+func (a ApiToolDomain) Relay(
 	response TradingServiceResponseVo,
 ) TradingServiceResponseVo {
 	if response.Outcome != TradingServiceSucceeded {
 		return response
 	}
 
-	if apiToolDomain.tool.Condense != nil {
-		response.Content = apiToolDomain.tool.Condense(response.Content)
+	if a.tool.Condense != nil {
+		response.Content = a.tool.Condense(response.Content)
 	}
 
-	if apiToolDomain.tool.ReadingHint.Text != "" {
-		explained := NewReadingHintDomain(response.Content, apiToolDomain.tool.ReadingHint.Text)
-		isExplained := explained.CanExplain(apiToolDomain.tool.ReadingHint.RecognisedByField)
-		if apiToolDomain.tool.ReadingHint.NeedsFinishedRun {
-			isExplained = explained.CanExplainFinished(apiToolDomain.tool.ReadingHint.RecognisedByField)
+	if a.tool.ReadingHint.Text != "" {
+		explained := NewReadingHintDomain(response.Content, a.tool.ReadingHint.Text)
+		isExplained := explained.CanExplain(a.tool.ReadingHint.RecognisedByField)
+		if a.tool.ReadingHint.NeedsFinishedRun {
+			isExplained = explained.CanExplainFinished(a.tool.ReadingHint.RecognisedByField)
 		}
 		if isExplained {
 			response.Content = explained.ToExplainedContent()
@@ -63,33 +63,33 @@ func (apiToolDomain ApiToolDomain) Relay(
 // when its value would name something else), every value routed to the place its declaration named, and whatever is left over
 // gathered into the contents. A caller that had to sequence those four would be a
 // caller that could sequence them differently for the fifty-first ability.
-func (apiToolDomain ApiToolDomain) BuildRequest(
+func (a ApiToolDomain) BuildRequest(
 	arguments ToolArgumentsDomain,
 ) (TradingServiceRequestVo, error) {
 	// Only the first missing one is named: they are filled in one at a time.
-	for _, parameter := range apiToolDomain.tool.Parameters {
+	for _, parameter := range a.tool.Parameters {
 		if parameter.IsRequired && parameter.IsMissingIn(arguments) {
 			return TradingServiceRequestVo{}, fmt.Errorf("%w：%s", ErrRequiredArgumentMissing, parameter.Name)
 		}
 	}
 
-	draft := requestDraft{path: apiToolDomain.tool.Path, query: map[string]string{}}
-	for _, parameter := range apiToolDomain.tool.Parameters {
+	draft := requestDraft{path: a.tool.Path, query: map[string]string{}}
+	for _, parameter := range a.tool.Parameters {
 		if !arguments.Has(parameter.Name) {
 			continue
 		}
-		if placeError := parameter.PlaceValue(arguments.PlainTextAt(parameter.Name), &draft); placeError != nil {
-			return TradingServiceRequestVo{}, placeError
+		if err := parameter.PlaceValue(arguments.PlainTextAt(parameter.Name), &draft); err != nil {
+			return TradingServiceRequestVo{}, err
 		}
 	}
 
 	return TradingServiceRequestVo{
-		Verb:                apiToolDomain.tool.Verb,
+		Verb:                a.tool.Verb,
 		Path:                draft.path,
 		Query:               draft.query,
 		Body:                arguments.EncodedSubset(draft.bodyNames),
-		LiveUpdateWaitLimit: apiToolDomain.liveUpdateWaitLimit,
-		ResponseWaitLimit:   apiToolDomain.responseWaitLimit,
+		LiveUpdateWaitLimit: a.liveUpdateWaitLimit,
+		ResponseWaitLimit:   a.responseWaitLimit,
 	}, nil
 }
 

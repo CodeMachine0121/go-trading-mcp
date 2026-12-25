@@ -47,12 +47,12 @@ func TestCompressGzipCompressesJSONWhenClientAcceptsGzip(t *testing.T) {
 			assert.Empty(t, result.Header.Get("Content-Length"))
 			assert.Less(t, recorder.Body.Len(), len(payload))
 
-			gzipReader, openError := gzip.NewReader(recorder.Body)
-			require.NoError(t, openError)
+			gzipReader, err := gzip.NewReader(recorder.Body)
+			require.NoError(t, err)
 			t.Cleanup(func() { _ = gzipReader.Close() })
 
-			decompressed, readError := io.ReadAll(gzipReader)
-			require.NoError(t, readError)
+			decompressed, err := io.ReadAll(gzipReader)
+			require.NoError(t, err)
 			assert.Equal(t, payload, string(decompressed))
 		})
 	}
@@ -222,12 +222,12 @@ func TestCompressGzipCommitsTheFirstStatusAndNamesTheContentType(t *testing.T) {
 	connector := httptest.NewServer(handler)
 	t.Cleanup(connector.Close)
 
-	response, requestError := http.Get(connector.URL)
-	require.NoError(t, requestError)
+	response, err := http.Get(connector.URL)
+	require.NoError(t, err)
 	t.Cleanup(func() { _ = response.Body.Close() })
-	body, readError := io.ReadAll(response.Body)
+	body, err := io.ReadAll(response.Body)
 
-	require.NoError(t, readError)
+	require.NoError(t, err)
 	assert.Equal(t, http.StatusOK, response.StatusCode)
 	assert.Equal(t, "text/plain; charset=utf-8", response.Header.Get("Content-Type"))
 	assert.True(t, response.Uncompressed, "the answer must have travelled compressed")
@@ -271,12 +271,12 @@ func TestCompressGzipFlushBeforeWriteCommitsHeadersAndCompressesCleanly(t *testi
 	assert.Contains(t, result.Header.Values("Vary"), "Accept-Encoding")
 	assert.True(t, recorder.Flushed)
 
-	gzipReader, openError := gzip.NewReader(recorder.Body)
-	require.NoError(t, openError)
+	gzipReader, err := gzip.NewReader(recorder.Body)
+	require.NoError(t, err)
 	t.Cleanup(func() { _ = gzipReader.Close() })
 
-	decompressed, readError := io.ReadAll(gzipReader)
-	require.NoError(t, readError)
+	decompressed, err := io.ReadAll(gzipReader)
+	require.NoError(t, err)
 	assert.Equal(t, payload, string(decompressed))
 }
 

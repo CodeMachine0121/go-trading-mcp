@@ -20,9 +20,9 @@ func (a wholeAnswer) Response(ctx context.Context) (apitool.TradingServiceRespon
 	defer drainAndClose(a.httpResponse.Body)
 
 	// One byte past the ceiling tells an answer that just fits from one that was cut.
-	content, readError := io.ReadAll(io.LimitReader(a.httpResponse.Body, answerSizeCeiling+1))
-	if readError != nil {
-		return apitool.TradingServiceResponseVo{}, transportError(ctx, readError)
+	content, err := io.ReadAll(io.LimitReader(a.httpResponse.Body, answerSizeCeiling+1))
+	if err != nil {
+		return apitool.TradingServiceResponseVo{}, transportError(ctx, err)
 	}
 
 	// Decided before the answer becomes a string, which would copy all of it. A refusal that was cut is still a refusal,

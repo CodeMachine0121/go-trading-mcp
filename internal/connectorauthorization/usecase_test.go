@@ -43,15 +43,15 @@ func newGatekeeper(t *testing.T) *gatekeeper {
 	}
 }
 
-func (gatekeeper *gatekeeper) verify() error {
-	_, verificationError := gatekeeper.connectorAuthorization.VerifyConnectorAuthorization(
+func (g *gatekeeper) verify() error {
+	_, err := g.connectorAuthorization.VerifyConnectorAuthorization(
 		context.Background(), jamesAccessToken)
 
-	return verificationError
+	return err
 }
 
-func (gatekeeper *gatekeeper) later(elapsed time.Duration) {
-	*gatekeeper.now = firstCallAt.Add(elapsed)
+func (g *gatekeeper) later(elapsed time.Duration) {
+	*g.now = firstCallAt.Add(elapsed)
 }
 
 func judgedLive(audience string, expiresAt time.Time) connectorauthorization.ConnectorAuthorizationInspectionVo {
@@ -80,12 +80,12 @@ func TestAConnectorAuthorizationIsLetInOnlyWhenTheTradingServiceSaysItCountsHere
 				Inspect(gomock.Any(), jamesAccessToken).
 				Return(testCase.inspection, nil)
 
-			verificationError := gatekeeper.verify()
+			err := gatekeeper.verify()
 
 			if testCase.expectedError == nil {
-				assert.NoError(t, verificationError)
+				assert.NoError(t, err)
 			} else {
-				assert.ErrorIs(t, verificationError, testCase.expectedError)
+				assert.ErrorIs(t, err, testCase.expectedError)
 			}
 		})
 	}
@@ -97,10 +97,10 @@ func TestALetInAuthorizationSaysWhoseItIs(t *testing.T) {
 		Inspect(gomock.Any(), jamesAccessToken).
 		Return(judgedLive(protectedResourceURL, firstCallAt.Add(15*time.Minute)), nil)
 
-	authorizationDto, verificationError := gatekeeper.connectorAuthorization.VerifyConnectorAuthorization(
+	authorizationDto, err := gatekeeper.connectorAuthorization.VerifyConnectorAuthorization(
 		context.Background(), jamesAccessToken)
 
-	require.NoError(t, verificationError)
+	require.NoError(t, err)
 	assert.Equal(t, "42", authorizationDto.Subject)
 	assert.Equal(t, firstCallAt.Add(15*time.Minute), authorizationDto.ExpiresAt)
 }
@@ -111,10 +111,10 @@ func TestATradingServiceThatCannotBeReachedIsNotToldAsARejectedAuthorization(t *
 		Inspect(gomock.Any(), jamesAccessToken).
 		Return(connectorauthorization.ConnectorAuthorizationInspectionVo{}, domainerror.ErrTradingServiceUnreachable)
 
-	verificationError := gatekeeper.verify()
+	err := gatekeeper.verify()
 
-	assert.ErrorIs(t, verificationError, domainerror.ErrTradingServiceUnreachable)
-	assert.NotErrorIs(t, verificationError, connectorauthorization.ErrConnectorAuthorizationRejected)
+	assert.ErrorIs(t, err, domainerror.ErrTradingServiceUnreachable)
+	assert.NotErrorIs(t, err, connectorauthorization.ErrConnectorAuthorizationRejected)
 }
 
 func TestTheSameAuthorizationIsAskedAboutAgainOnlyOnceItsJudgementRunsOut(t *testing.T) {
@@ -195,9 +195,9 @@ func TestConcurrentCacheMissesCoalesceIntoASingleIntrospection(t *testing.T) {
 		group.Add(1)
 		go func(slot int) {
 			defer group.Done()
-			authorizationDto, verificationError := gatekeeper.connectorAuthorization.
+			authorizationDto, err := gatekeeper.connectorAuthorization.
 				VerifyConnectorAuthorization(context.Background(), jamesAccessToken)
-			results[slot] = verificationError
+			results[slot] = err
 			subjects[slot] = authorizationDto.Subject
 		}(index)
 	}

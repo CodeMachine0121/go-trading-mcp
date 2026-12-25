@@ -30,10 +30,10 @@ func (h *Handler) Register(server *mcp.Server, apiTools ...ApiToolVo) {
 	call := func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		arguments := map[string]json.RawMessage{}
 		if len(request.Params.Arguments) > 0 {
-			if decodeError := json.Unmarshal(request.Params.Arguments, &arguments); decodeError != nil {
+			if err := json.Unmarshal(request.Params.Arguments, &arguments); err != nil {
 				return replyTo(request.Params.Name, ToolResultDto{
 					Outcome: ToolOutcomeInvalidArguments,
-					Content: "送來的欄位不是一組可以讀的資料：" + decodeError.Error(),
+					Content: "送來的欄位不是一組可以讀的資料：" + err.Error(),
 				}), nil
 			}
 		}
@@ -52,20 +52,20 @@ func (h *Handler) Register(server *mcp.Server, apiTools ...ApiToolVo) {
 }
 
 // ToMCPTool is the tool as the assistant is shown it: its name, what it is for, and the form to fill in.
-func (apiToolVo ApiToolVo) ToMCPTool() *mcp.Tool {
+func (a ApiToolVo) ToMCPTool() *mcp.Tool {
 	schema := inputSchemaDto{
-		Properties: make(map[string]inputPropertyDto, len(apiToolVo.Parameters)),
-		Required:   make([]string, 0, len(apiToolVo.Parameters)),
+		Properties: make(map[string]inputPropertyDto, len(a.Parameters)),
+		Required:   make([]string, 0, len(a.Parameters)),
 		Type:       "object",
 	}
-	for _, parameter := range apiToolVo.Parameters {
+	for _, parameter := range a.Parameters {
 		schema.Properties[parameter.Name] = inputPropertyDto{Description: parameter.Description, Type: parameter.Kind}
 		if parameter.IsRequired {
 			schema.Required = append(schema.Required, parameter.Name)
 		}
 	}
 
-	return &mcp.Tool{Name: apiToolVo.Name, Description: apiToolVo.Description, InputSchema: schema}
+	return &mcp.Tool{Name: a.Name, Description: a.Description, InputSchema: schema}
 }
 
 // replyTo is how every answer and every failure reaches the assistant, marked as an error when it is one: an unmarked
@@ -92,8 +92,8 @@ type mcpCaller struct {
 }
 
 // AccessToken is the bearer authorization the caller brought, empty when there is none.
-func (mcpCaller mcpCaller) AccessToken() string {
-	extra := mcpCaller.request.GetExtra()
+func (m mcpCaller) AccessToken() string {
+	extra := m.request.GetExtra()
 	if extra == nil || extra.Header == nil {
 		return ""
 	}

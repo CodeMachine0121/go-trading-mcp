@@ -68,10 +68,10 @@ func TestEachVerbLeavesAsTheMethodThatMeansIt(t *testing.T) {
 				_, _ = writer.Write([]byte(`{}`))
 			})
 
-			_, sendError := proxy.Send(context.Background(),
+			_, err := proxy.Send(context.Background(),
 				apitool.TradingServiceRequestVo{Verb: testCase.verb, Path: "/k-candles"}, "")
 
-			require.NoError(t, sendError)
+			require.NoError(t, err)
 			assert.Equal(t, testCase.expectedMethod, seen.method)
 		})
 	}
@@ -82,14 +82,14 @@ func TestAnAskArrivesWordedTheWayItWasBuilt(t *testing.T) {
 		_, _ = writer.Write([]byte(`{"ok":true}`))
 	})
 
-	_, sendError := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
+	_, err := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
 		Verb:  apitool.RequestVerbSubmit,
 		Path:  "/k-candles/history",
 		Query: map[string]string{"symbol": "BTCUSDT"},
 		Body:  []byte(`{"lookbackDays":30}`),
 	}, "james-token")
 
-	require.NoError(t, sendError)
+	require.NoError(t, err)
 	assert.Equal(t, "/k-candles/history", seen.path)
 	assert.Equal(t, "symbol=BTCUSDT", seen.rawQuery)
 	assert.JSONEq(t, `{"lookbackDays":30}`, seen.body)
@@ -132,10 +132,10 @@ func TestTheVerdictFollowsWhatTheTradingServiceAnswered(t *testing.T) {
 				_, _ = writer.Write([]byte(`{"message":"交易服務說的話"}`))
 			})
 
-			response, sendError := proxy.Send(context.Background(),
+			response, err := proxy.Send(context.Background(),
 				apitool.TradingServiceRequestVo{Verb: apitool.RequestVerbRead, Path: "/k-candles"}, "")
 
-			require.NoError(t, sendError)
+			require.NoError(t, err)
 			assert.Equal(t, testCase.expectedOutcome, response.Outcome)
 			assert.Equal(t, `{"message":"交易服務說的話"}`, response.Content)
 		})
@@ -147,10 +147,10 @@ func TestSomethingDoneWithNothingToShowStillSaysItWasDone(t *testing.T) {
 		writer.WriteHeader(http.StatusNoContent)
 	})
 
-	response, sendError := proxy.Send(context.Background(),
+	response, err := proxy.Send(context.Background(),
 		apitool.TradingServiceRequestVo{Verb: apitool.RequestVerbRemove, Path: "/watchlist/BTCUSDT"}, "")
 
-	require.NoError(t, sendError)
+	require.NoError(t, err)
 	assert.Equal(t, apitool.TradingServiceSucceeded, response.Outcome)
 	assert.NotEmpty(t, response.Content, "空白的成功讀起來像壞掉了")
 }
@@ -158,10 +158,10 @@ func TestSomethingDoneWithNothingToShowStillSaysItWasDone(t *testing.T) {
 func TestATradingServiceThatIsNotThereIsNotARefusal(t *testing.T) {
 	proxy := NewTradingServiceProxy("http://127.0.0.1:1", time.Second)
 
-	_, sendError := proxy.Send(context.Background(),
+	_, err := proxy.Send(context.Background(),
 		apitool.TradingServiceRequestVo{Verb: apitool.RequestVerbRead, Path: "/health"}, "")
 
-	assert.ErrorIs(t, sendError, domainerror.ErrTradingServiceUnreachable)
+	assert.ErrorIs(t, err, domainerror.ErrTradingServiceUnreachable)
 }
 
 func TestWatchingStopsAtTheFirstUpdate(t *testing.T) {
@@ -171,14 +171,14 @@ func TestWatchingStopsAtTheFirstUpdate(t *testing.T) {
 			"data: {\"symbol\":\"BTCUSDT\",\"status\":\"closed\"}\n\n"))
 	})
 
-	response, sendError := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
+	response, err := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
 		Verb:                apitool.RequestVerbRead,
 		Path:                "/k-candles/live",
 		Query:               map[string]string{"symbol": "BTCUSDT"},
 		LiveUpdateWaitLimit: 2 * time.Second,
 	}, "")
 
-	require.NoError(t, sendError)
+	require.NoError(t, err)
 	assert.Equal(t, apitool.TradingServiceSucceeded, response.Outcome)
 	assert.JSONEq(t, `{"symbol":"BTCUSDT","status":"forming"}`, response.Content)
 	assert.Equal(t, "text/event-stream", seen.accept)
@@ -191,13 +191,13 @@ func TestWatchingAQuietMarketIsNotAFailure(t *testing.T) {
 		time.Sleep(400 * time.Millisecond)
 	})
 
-	response, sendError := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
+	response, err := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
 		Verb:                apitool.RequestVerbRead,
 		Path:                "/k-candles/live",
 		LiveUpdateWaitLimit: 150 * time.Millisecond,
 	}, "")
 
-	require.NoError(t, sendError)
+	require.NoError(t, err)
 	assert.Equal(t, apitool.TradingServiceSucceeded, response.Outcome)
 	assert.Contains(t, response.Content, "沒有收到任何即時更新")
 }
@@ -208,13 +208,13 @@ func TestWatchingSomethingTheTradingServiceRefusesIsStillARefusal(t *testing.T) 
 		_, _ = writer.Write([]byte(`{"message":"symbol 不得為空"}`))
 	})
 
-	response, sendError := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
+	response, err := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
 		Verb:                apitool.RequestVerbRead,
 		Path:                "/k-candles/live",
 		LiveUpdateWaitLimit: time.Second,
 	}, "")
 
-	require.NoError(t, sendError)
+	require.NoError(t, err)
 	assert.Equal(t, apitool.TradingServiceRefused, response.Outcome)
 	assert.Contains(t, response.Content, "symbol 不得為空")
 }
@@ -222,22 +222,22 @@ func TestWatchingSomethingTheTradingServiceRefusesIsStillARefusal(t *testing.T) 
 func TestWatchingSomethingThatIsNotThereIsNotARefusalEither(t *testing.T) {
 	proxy := NewTradingServiceProxy("http://127.0.0.1:1", time.Second)
 
-	_, sendError := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
+	_, err := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
 		Verb:                apitool.RequestVerbRead,
 		Path:                "/k-candles/live",
 		LiveUpdateWaitLimit: time.Second,
 	}, "")
 
-	assert.ErrorIs(t, sendError, domainerror.ErrTradingServiceUnreachable)
+	assert.ErrorIs(t, err, domainerror.ErrTradingServiceUnreachable)
 }
 
 func TestAnAddressThatCannotBeBuiltIsSaidRatherThanSent(t *testing.T) {
 	proxy := NewTradingServiceProxy("://not-an-address", time.Second)
 
-	_, sendError := proxy.Send(context.Background(),
+	_, err := proxy.Send(context.Background(),
 		apitool.TradingServiceRequestVo{Verb: apitool.RequestVerbRead, Path: "/health"}, "")
 
-	assert.ErrorIs(t, sendError, domainerror.ErrTradingServiceUnreachable)
+	assert.ErrorIs(t, err, domainerror.ErrTradingServiceUnreachable)
 }
 
 func TestAStreamThatBreaksMidWayIsNotReportedAsAQuietMarket(t *testing.T) {
@@ -252,13 +252,13 @@ func TestAStreamThatBreaksMidWayIsNotReportedAsAQuietMarket(t *testing.T) {
 
 	proxy := NewTradingServiceProxy(standIn.URL, 5*time.Second)
 
-	_, sendError := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
+	_, err := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
 		Verb:                apitool.RequestVerbRead,
 		Path:                "/k-candles/live",
 		LiveUpdateWaitLimit: 2 * time.Second,
 	}, "")
 
-	assert.ErrorIs(t, sendError, domainerror.ErrTradingServiceUnreachable,
+	assert.ErrorIs(t, err, domainerror.ErrTradingServiceUnreachable,
 		"說成「這段時間沒有更新」會讓人去看市場，而該看的是線路")
 }
 
@@ -290,15 +290,15 @@ func TestAnAnswerOverTheCeilingIsNeverHandedOnCutAsASuccess(t *testing.T) {
 				_, _ = writer.Write([]byte(strings.Repeat("x", tt.size)))
 			})
 
-			response, sendError := proxy.Send(context.Background(),
+			response, err := proxy.Send(context.Background(),
 				apitool.TradingServiceRequestVo{Verb: apitool.RequestVerbRead, Path: "/k-candles"}, "")
 
 			if tt.wantErr != nil {
-				require.ErrorIs(t, sendError, tt.wantErr)
+				require.ErrorIs(t, err, tt.wantErr)
 				assert.Empty(t, response.Content)
 				return
 			}
-			require.NoError(t, sendError)
+			require.NoError(t, err)
 			assert.Equal(t, tt.wantOutcome, response.Outcome)
 			assert.Len(t, response.Content, ceiling)
 		})
@@ -326,18 +326,18 @@ func TestAnAskThatWaitsLongerOutlastsTheUsualWait(t *testing.T) {
 			t.Cleanup(standIn.Close)
 			proxy := NewTradingServiceProxy(standIn.URL, 150*time.Millisecond)
 
-			response, sendError := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
+			response, err := proxy.Send(context.Background(), apitool.TradingServiceRequestVo{
 				Verb: apitool.RequestVerbSubmit, Path: "/backtests", ResponseWaitLimit: testCase.responseWaitLimit,
 			}, "")
 
 			if testCase.wantsAnswer {
-				require.NoError(t, sendError)
+				require.NoError(t, err)
 				assert.Equal(t, apitool.TradingServiceSucceeded, response.Outcome)
 
 				return
 			}
-			assert.ErrorIs(t, sendError, domainerror.ErrTradingServiceTimedOut)
-			assert.NotErrorIs(t, sendError, domainerror.ErrTradingServiceUnreachable)
+			assert.ErrorIs(t, err, domainerror.ErrTradingServiceTimedOut)
+			assert.NotErrorIs(t, err, domainerror.ErrTradingServiceUnreachable)
 		})
 	}
 }
@@ -348,9 +348,9 @@ func TestInspectingAConnectorAuthorizationPostsTheTokenAsAFormAndReadsTheJudgeme
 			`{"active":true,"sub":"42","aud":"https://trading-mcp.example.com/mcp","exp":1790000000}`))
 	})
 
-	inspection, inspectionError := proxy.Inspect(context.Background(), "a-token")
+	inspection, err := proxy.Inspect(context.Background(), "a-token")
 
-	require.NoError(t, inspectionError)
+	require.NoError(t, err)
 	assert.Equal(t, http.MethodPost, seen.method)
 	assert.Equal(t, "/oauth/introspection", seen.path)
 	assert.Equal(t, "token=a-token", seen.body)
@@ -366,9 +366,9 @@ func TestAnInactiveJudgementIsAJudgementRatherThanAFailure(t *testing.T) {
 		_, _ = writer.Write([]byte(`{"active":false}`))
 	})
 
-	inspection, inspectionError := proxy.Inspect(context.Background(), "a-token")
+	inspection, err := proxy.Inspect(context.Background(), "a-token")
 
-	require.NoError(t, inspectionError)
+	require.NoError(t, err)
 	assert.False(t, inspection.IsActive)
 	assert.True(t, inspection.ExpiresAt.IsZero())
 }
@@ -386,9 +386,9 @@ func TestNotGettingAJudgementIsBeingUnableToReachTheTradingService(t *testing.T)
 		t.Run(testCase.name, func(t *testing.T) {
 			proxy, _ := standingInFor(t, testCase.answer)
 
-			_, inspectionError := proxy.Inspect(context.Background(), "a-token")
+			_, err := proxy.Inspect(context.Background(), "a-token")
 
-			assert.ErrorIs(t, inspectionError, domainerror.ErrTradingServiceUnreachable)
+			assert.ErrorIs(t, err, domainerror.ErrTradingServiceUnreachable)
 		})
 	}
 }
@@ -406,9 +406,9 @@ func TestInspectingWhenTheTradingServiceIsNotThereIsNotAJudgement(t *testing.T) 
 		t.Run(testCase.name, func(t *testing.T) {
 			proxy := NewTradingServiceProxy(testCase.baseURL, time.Second)
 
-			_, inspectionError := proxy.Inspect(context.Background(), "a-token")
+			_, err := proxy.Inspect(context.Background(), "a-token")
 
-			assert.ErrorIs(t, inspectionError, domainerror.ErrTradingServiceUnreachable)
+			assert.ErrorIs(t, err, domainerror.ErrTradingServiceUnreachable)
 		})
 	}
 }
@@ -448,9 +448,9 @@ func TestKeepAliveConnectionsAreReusedAcrossConcurrentRequests(t *testing.T) {
 		wave1Group.Add(1)
 		go func() {
 			defer wave1Group.Done()
-			_, sendError := proxy.Send(context.Background(),
+			_, err := proxy.Send(context.Background(),
 				apitool.TradingServiceRequestVo{Verb: apitool.RequestVerbRead, Path: "/wave1"}, "")
-			if !assert.NoError(t, sendError) {
+			if !assert.NoError(t, err) {
 				failOnce.Do(func() { close(wave1Failed) })
 			}
 		}()
@@ -475,9 +475,9 @@ func TestKeepAliveConnectionsAreReusedAcrossConcurrentRequests(t *testing.T) {
 		wave2Group.Add(1)
 		go func() {
 			defer wave2Group.Done()
-			_, sendError := proxy.Send(context.Background(),
+			_, err := proxy.Send(context.Background(),
 				apitool.TradingServiceRequestVo{Verb: apitool.RequestVerbRead, Path: "/wave2"}, "")
-			assert.NoError(t, sendError)
+			assert.NoError(t, err)
 		}()
 	}
 	wave2Group.Wait()
@@ -508,15 +508,15 @@ func TestNon200IntrospectionResponseDrainsBodyAndReusesConnection(t *testing.T) 
 
 	proxy := NewTradingServiceProxy(standIn.URL, 5*time.Second)
 
-	_, firstError := proxy.Inspect(context.Background(), "token-1")
-	assert.ErrorIs(t, firstError, domainerror.ErrTradingServiceUnreachable)
+	_, err := proxy.Inspect(context.Background(), "token-1")
+	assert.ErrorIs(t, err, domainerror.ErrTradingServiceUnreachable)
 
-	inspection, secondError := proxy.Inspect(context.Background(), "token-2")
-	require.NoError(t, secondError)
+	inspection, err := proxy.Inspect(context.Background(), "token-2")
+	require.NoError(t, err)
 	assert.True(t, inspection.IsActive)
 
-	_, thirdError := proxy.Inspect(context.Background(), "token-3")
-	require.NoError(t, thirdError)
+	_, err = proxy.Inspect(context.Background(), "token-3")
+	require.NoError(t, err)
 
 	assert.Equal(t, int64(1), newConnections.Load(),
 		"draining non-200 bodies and trailing JSON newlines must preserve keep-alive reuse")
@@ -531,7 +531,7 @@ func TestAnOversizedAnswerStopsDrainingAtTheCeiling(t *testing.T) {
 		// Write 17 MiB (16 MiB answer ceiling + 1 MiB beyond), then block until test ends
 		// or client disconnects. An unbounded drain would hang here forever.
 		for range 17 {
-			if _, writeError := writer.Write(chunk); writeError != nil {
+			if _, err := writer.Write(chunk); err != nil {
 				return
 			}
 		}
@@ -549,10 +549,10 @@ func TestAnOversizedAnswerStopsDrainingAtTheCeiling(t *testing.T) {
 	proxy := NewTradingServiceProxy(standIn.URL, 5*time.Second)
 
 	startedAt := time.Now()
-	_, sendError := proxy.Send(context.Background(),
+	_, err := proxy.Send(context.Background(),
 		apitool.TradingServiceRequestVo{Verb: apitool.RequestVerbRead, Path: "/k-candles"}, "")
 
-	require.ErrorIs(t, sendError, domainerror.ErrTradingServiceAnswerTooLarge)
+	require.ErrorIs(t, err, domainerror.ErrTradingServiceAnswerTooLarge)
 	assert.Less(t, time.Since(startedAt), 2*time.Second,
 		"bounded drain must close after 64 KiB rather than waiting for the rest of a runaway body")
 }
@@ -633,10 +633,10 @@ func TestTimeoutIsDistinguishedFromUnreachableOnSendAndIntrospection(t *testing.
 			t.Cleanup(standIn.Close)
 			proxy := NewTradingServiceProxy(standIn.URL, 100*time.Millisecond)
 
-			callError := testCase.call(proxy)
+			err := testCase.call(proxy)
 
-			assert.ErrorIs(t, callError, testCase.expectedErr)
-			assert.NotErrorIs(t, callError, testCase.notErr)
+			assert.ErrorIs(t, err, testCase.expectedErr)
+			assert.NotErrorIs(t, err, testCase.notErr)
 		})
 	}
 }

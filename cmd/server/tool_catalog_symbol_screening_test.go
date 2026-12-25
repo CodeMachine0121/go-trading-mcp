@@ -67,9 +67,9 @@ func TestEveryScreeningAbilityAsksTheRightPlace(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			request, buildError := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
+			request, err := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.Equal(t, testCase.expectedVerb, request.Verb)
 			assert.Equal(t, testCase.expectedPath, request.Path)
 		})
@@ -94,9 +94,9 @@ func TestSubmittingAScreeningSendsThePastedListUntouched(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			pastedJSON, _ := json.Marshal(testCase.pasted)
 
-			request, buildError := requestOf(t, "trading_submit_symbol_screening_run", filledInArguments(map[string]string{"profileId": `4`, "symbols": string(pastedJSON)}))
+			request, err := requestOf(t, "trading_submit_symbol_screening_run", filledInArguments(map[string]string{"profileId": `4`, "symbols": string(pastedJSON)}))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			sent := map[string]json.RawMessage{}
 			require.NoError(t, json.Unmarshal(request.Body, &sent))
 			sentSymbols := ""
@@ -134,9 +134,9 @@ func TestLookingAtAScreeningCanWaitAWhile(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			request, buildError := requestOf(t, "trading_get_symbol_screening_run", filledInArguments(testCase.arguments))
+			request, err := requestOf(t, "trading_get_symbol_screening_run", filledInArguments(testCase.arguments))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.Equal(t, "/symbol-screening-runs/9", request.Path)
 			if len(testCase.expectedQuery) == 0 {
 				assert.Empty(t, request.Query)
@@ -170,9 +170,9 @@ func TestCreatingAProfileSendsOnlyWhatTheUserSaid(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			request, buildError := requestOf(t, "trading_create_symbol_screening_profile", filledInArguments(testCase.arguments))
+			request, err := requestOf(t, "trading_create_symbol_screening_profile", filledInArguments(testCase.arguments))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			sent := map[string]json.RawMessage{}
 			require.NoError(t, json.Unmarshal(request.Body, &sent))
 			sentFields := []string{}

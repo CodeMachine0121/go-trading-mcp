@@ -41,12 +41,12 @@ func backtestArgumentsWith(extra map[string]json.RawMessage) map[string]json.Raw
 func TestEveryBacktestForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
 	for _, abilityName := range backtestAbilityNames {
 		t.Run(abilityName, func(t *testing.T) {
-			request, buildError := requestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{
+			request, err := requestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{
 				"fillTiming":          json.RawMessage(`"nextOpen"`),
 				"validationStartTime": json.RawMessage(`"2026-01-21T00:00:00Z"`),
 			}))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.Contains(t, string(request.Body), `"fillTiming":"nextOpen"`)
 			assert.Contains(t, string(request.Body), `"validationStartTime":"2026-01-21T00:00:00Z"`)
 		})
@@ -55,9 +55,9 @@ func TestEveryBacktestForwardsTheFillTimingAndTheValidationStart(t *testing.T) {
 
 func TestABacktestWithNeitherSendsWhatItSentBefore(t *testing.T) {
 	for _, abilityName := range backtestAbilityNames {
-		request, buildError := requestOf(t, abilityName, backtestArgumentsWith(nil))
+		request, err := requestOf(t, abilityName, backtestArgumentsWith(nil))
 
-		require.NoError(t, buildError)
+		require.NoError(t, err)
 		assert.NotContains(t, string(request.Body), "fillTiming", abilityName)
 		assert.NotContains(t, string(request.Body), "validationStartTime", abilityName)
 	}
@@ -83,10 +83,10 @@ func TestEachAbilityWaitsAsLongAsItsTierSaysAndNoLonger(t *testing.T) {
 	foundLong := 0
 	foundBacktest := 0
 	for _, apiTool := range everyTool(t) {
-		request, buildError := apiTool.RequestFrom(t, backtestArgumentsWith(map[string]json.RawMessage{
+		request, err := apiTool.RequestFrom(t, backtestArgumentsWith(map[string]json.RawMessage{
 			"market": json.RawMessage(`"crypto"`),
 		}))
-		if buildError != nil {
+		if err != nil {
 			continue
 		}
 

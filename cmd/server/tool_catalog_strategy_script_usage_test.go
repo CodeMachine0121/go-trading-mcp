@@ -46,9 +46,9 @@ func TestCreatingAStrategyScriptForwardsTheUsageOnlyWhenGiven(t *testing.T) {
 				extraBoxes["usage"] = json.RawMessage(testCase.givenUsage)
 			}
 
-			request, buildError := requestOf(t, "trading_create_strategy_script", aScriptWriteForm(extraBoxes))
+			request, err := requestOf(t, "trading_create_strategy_script", aScriptWriteForm(extraBoxes))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			if testCase.mustSend != "" {
 				assert.Contains(t, string(request.Body), testCase.mustSend)
 			}
@@ -79,8 +79,8 @@ func TestRewritingAStrategyScriptNeverCarriesAUsage(t *testing.T) {
 	assert.False(t, isDeclared)
 	assert.Contains(t, ability.Description, "改用途用 trading_switch_strategy_script_usage")
 
-	request, buildError := requestOf(t, "trading_update_strategy_script", aScriptWriteForm(map[string]json.RawMessage{"usage": json.RawMessage(`"chart"`)}))
-	require.NoError(t, buildError)
+	request, err := requestOf(t, "trading_update_strategy_script", aScriptWriteForm(map[string]json.RawMessage{"usage": json.RawMessage(`"chart"`)}))
+	require.NoError(t, err)
 	assert.Equal(t, "/strategy-scripts/5", request.Path)
 	assert.NotContains(t, string(request.Body), "usage")
 }
@@ -89,13 +89,13 @@ func TestRewritingAStrategyScriptNeverCarriesAUsage(t *testing.T) {
 func TestSwitchingAStrategyScriptsUsageSendsOnlyTheUsage(t *testing.T) {
 	for _, givenUsage := range []string{"chart", "calculation"} {
 		t.Run(givenUsage, func(t *testing.T) {
-			request, buildError := requestOf(t, "trading_switch_strategy_script_usage", map[string]json.RawMessage{
+			request, err := requestOf(t, "trading_switch_strategy_script_usage", map[string]json.RawMessage{
 				"id":    json.RawMessage(`"5"`),
 				"usage": json.RawMessage(`"` + givenUsage + `"`),
 				"name":  json.RawMessage(`"不該送出"`),
 			})
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.Equal(t, apitool.RequestVerbReplace, request.Verb)
 			assert.Equal(t, "/strategy-scripts/5/usage", request.Path)
 			assert.JSONEq(t, `{"usage":"`+givenUsage+`"}`, string(request.Body))
@@ -104,10 +104,10 @@ func TestSwitchingAStrategyScriptsUsageSendsOnlyTheUsage(t *testing.T) {
 }
 
 func TestSwitchingAStrategyScriptsUsageHoldsBackAMissingUsage(t *testing.T) {
-	_, buildError := requestOf(t, "trading_switch_strategy_script_usage", map[string]json.RawMessage{"id": json.RawMessage(`"5"`)})
+	_, err := requestOf(t, "trading_switch_strategy_script_usage", map[string]json.RawMessage{"id": json.RawMessage(`"5"`)})
 
-	require.ErrorIs(t, buildError, apitool.ErrRequiredArgumentMissing)
-	assert.ErrorContains(t, buildError, "usage")
+	require.ErrorIs(t, err, apitool.ErrRequiredArgumentMissing)
+	assert.ErrorContains(t, err, "usage")
 }
 
 func TestSwitchingAStrategyScriptsUsageSaysWhenItIsRefusedAndWhatItKeeps(t *testing.T) {

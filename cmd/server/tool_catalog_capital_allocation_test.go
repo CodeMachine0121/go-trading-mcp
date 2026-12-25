@@ -19,12 +19,12 @@ func TestWritingAStrategyBotForwardsTheCapitalAllocationsAsGiven(t *testing.T) {
 			`{"capital":"1000","capitalAllocations":[{"symbol":"SOLUSDT","allocationPercentage":"10"}]}`,
 		} {
 			t.Run(abilityName+" "+givenPositionPlan, func(t *testing.T) {
-				request, buildError := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
+				request, err := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
 					"symbols":      json.RawMessage(`["BTCUSDT","ETHUSDT"]`),
 					"positionPlan": json.RawMessage(givenPositionPlan),
 				}))
 
-				require.NoError(t, buildError)
+				require.NoError(t, err)
 				assert.Contains(t, string(request.Body), `"positionPlan":`+givenPositionPlan)
 			})
 		}
@@ -34,12 +34,12 @@ func TestWritingAStrategyBotForwardsTheCapitalAllocationsAsGiven(t *testing.T) {
 func TestWritingAStrategyBotWithoutCapitalAllocationsSendsNone(t *testing.T) {
 	for _, abilityName := range bothStrategyBotWrites {
 		t.Run(abilityName, func(t *testing.T) {
-			request, buildError := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
+			request, err := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
 				"symbols":      json.RawMessage(`["BTCUSDT","ETHUSDT","SOLUSDT"]`),
 				"positionPlan": json.RawMessage(`{"capital":"1000"}`),
 			}))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.NotContains(t, string(request.Body), "capitalAllocations")
 			assert.NotContains(t, string(request.Body), "allocationPercentage")
 		})

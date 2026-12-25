@@ -77,8 +77,8 @@ func TestStrategyScriptListHandsBackUntouchedWhenNothingToOmitOrUnrecognized(t *
 func mustJSONQuote(t *testing.T, text string) string {
 	t.Helper()
 
-	encoded, encodeError := json.Marshal(text)
-	require.NoError(t, encodeError)
+	encoded, err := json.Marshal(text)
+	require.NoError(t, err)
 
 	return string(encoded)
 }

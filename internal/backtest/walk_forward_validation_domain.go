@@ -32,7 +32,7 @@ func NewWalkForwardValidationResultDomain(content []byte) WalkForwardValidationR
 
 // Condense is the windows laid out as a short table; false means this is not a
 // walk-forward validation result, and the caller passes the answer on untouched.
-func (walkForwardValidationResultDomain WalkForwardValidationResultDomain) Condense() (string, bool) {
+func (w WalkForwardValidationResultDomain) Condense() (string, bool) {
 	result := struct {
 		SelectionMetric json.RawMessage `json:"selectionMetric"`
 		Axes            []struct {
@@ -42,7 +42,7 @@ func (walkForwardValidationResultDomain WalkForwardValidationResultDomain) Conde
 		WalkForwardEfficiency        json.RawMessage     `json:"walkForwardEfficiency"`
 		CombinedValidationReturnRate json.RawMessage     `json:"combinedValidationReturnRate"`
 	}{}
-	if json.Unmarshal(walkForwardValidationResultDomain.content, &result) != nil || result.Windows == nil {
+	if json.Unmarshal(w.content, &result) != nil || result.Windows == nil {
 		return "", false
 	}
 

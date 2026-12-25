@@ -21,12 +21,12 @@ func TestEveryBacktestCanSendAWalkForwardValidation(t *testing.T) {
 			assert.Equal(t, string(apitool.ToolParameterKindObject), box.Kind)
 			assert.Contains(t, box.Description, "trading_get_backtest_run")
 
-			walking, walkingError := requestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{
+			walking, err := requestOf(t, abilityName, backtestArgumentsWith(map[string]json.RawMessage{
 				"parameterSweep":        json.RawMessage(aTwoAxisSweep),
 				"walkForwardValidation": json.RawMessage(aWalkForwardValidation),
 			}))
 
-			require.NoError(t, walkingError)
+			require.NoError(t, err)
 			sent := map[string]json.RawMessage{}
 			require.NoError(t, json.Unmarshal(walking.Body, &sent))
 			assert.JSONEq(t, aWalkForwardValidation, string(sent["walkForwardValidation"]))

@@ -66,13 +66,13 @@ func (bearerAdding) RoundTrip(request *http.Request) (*http.Response, error) {
 func assistantSessionOn(t *testing.T, connectorStandIn *httptest.Server) *mcp.ClientSession {
 	t.Helper()
 
-	assistantSession, connectError := mcp.NewClient(
+	assistantSession, err := mcp.NewClient(
 		&mcp.Implementation{Name: "assistant", Version: "test"}, nil).
 		Connect(context.Background(), &mcp.StreamableClientTransport{
 			Endpoint:   connectorStandIn.URL + "/mcp",
 			HTTPClient: &http.Client{Transport: bearerAdding{}},
 		}, nil)
-	require.NoError(t, connectError)
+	require.NoError(t, err)
 	t.Cleanup(func() { _ = assistantSession.Close() })
 
 	return assistantSession
@@ -81,8 +81,8 @@ func assistantSessionOn(t *testing.T, connectorStandIn *httptest.Server) *mcp.Cl
 func TestTheAssembledConnectorOffersEveryAbilityOverTheWire(t *testing.T) {
 	assistantSession := assistantSessionOn(t, assembledConnector(t))
 
-	listed, listError := assistantSession.ListTools(context.Background(), nil)
-	require.NoError(t, listError)
+	listed, err := assistantSession.ListTools(context.Background(), nil)
+	require.NoError(t, err)
 
 	offeredNames := map[string]bool{}
 	for _, tool := range listed.Tools {
@@ -98,8 +98,8 @@ func TestTheAssembledConnectorOffersEveryAbilityOverTheWire(t *testing.T) {
 func TestTheAssembledConnectorTurnsAwayACallWithoutAConnectorAuthorization(t *testing.T) {
 	connectorStandIn := assembledConnector(t)
 
-	answer, requestError := http.Post(connectorStandIn.URL+"/mcp", "application/json", nil)
-	require.NoError(t, requestError)
+	answer, err := http.Post(connectorStandIn.URL+"/mcp", "application/json", nil)
+	require.NoError(t, err)
 	t.Cleanup(func() { _ = answer.Body.Close() })
 
 	assert.Equal(t, http.StatusUnauthorized, answer.StatusCode)
@@ -114,8 +114,8 @@ func TestTheAssembledConnectorServesTheSameMetadataAtBothAddresses(t *testing.T)
 	for _, path := range []string{
 		"/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"} {
 		t.Run(path, func(t *testing.T) {
-			answer, requestError := http.Get(connectorStandIn.URL + path)
-			require.NoError(t, requestError)
+			answer, err := http.Get(connectorStandIn.URL + path)
+			require.NoError(t, err)
 			t.Cleanup(func() { _ = answer.Body.Close() })
 			body, _ := io.ReadAll(answer.Body)
 
@@ -131,8 +131,8 @@ func TestTheAssembledConnectorServesTheSameMetadataAtBothAddresses(t *testing.T)
 func TestTheConnectorSaysItIsAliveWithoutAnAuthorizationOrTheTradingService(t *testing.T) {
 	connectorStandIn := assembledConnector(t)
 
-	answer, requestError := http.Get(connectorStandIn.URL + "/health")
-	require.NoError(t, requestError)
+	answer, err := http.Get(connectorStandIn.URL + "/health")
+	require.NoError(t, err)
 	t.Cleanup(func() { _ = answer.Body.Close() })
 
 	assert.Equal(t, http.StatusOK, answer.StatusCode)
@@ -168,17 +168,17 @@ func TestTheConnectorInstructionsSayItDrawsOnlyAssistantLines(t *testing.T) {
 func TestTheAssembledConnectorAnswersACallThatCarriesNoSession(t *testing.T) {
 	connectorStandIn := assembledConnector(t)
 	callWithoutSession := func(body string) (int, http.Header, []byte) {
-		request, requestError := http.NewRequest(http.MethodPost, connectorStandIn.URL+"/mcp", strings.NewReader(body))
-		require.NoError(t, requestError)
+		request, err := http.NewRequest(http.MethodPost, connectorStandIn.URL+"/mcp", strings.NewReader(body))
+		require.NoError(t, err)
 		request.Header.Set("Authorization", "Bearer live")
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("Accept", "application/json, text/event-stream")
 
-		answer, answerError := http.DefaultClient.Do(request)
-		require.NoError(t, answerError)
+		answer, err := http.DefaultClient.Do(request)
+		require.NoError(t, err)
 		defer func() { _ = answer.Body.Close() }()
-		content, readError := io.ReadAll(answer.Body)
-		require.NoError(t, readError)
+		content, err := io.ReadAll(answer.Body)
+		require.NoError(t, err)
 
 		return answer.StatusCode, answer.Header, content
 	}
@@ -230,9 +230,9 @@ func TestTheAssembledConnectorServesJSONAndGzipOverTheWireWithinBudget(t *testin
 	toolsListRequestBody := `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`
 
 	sendMCPPost := func(acceptEncoding string) (int, http.Header, []byte) {
-		request, requestError := http.NewRequest(
+		request, err := http.NewRequest(
 			http.MethodPost, connectorStandIn.URL+"/mcp", strings.NewReader(toolsListRequestBody))
-		require.NoError(t, requestError)
+		require.NoError(t, err)
 		request.Header.Set("Authorization", "Bearer live")
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("Accept", "application/json, text/event-stream")
@@ -240,11 +240,11 @@ func TestTheAssembledConnectorServesJSONAndGzipOverTheWireWithinBudget(t *testin
 			request.Header.Set("Accept-Encoding", acceptEncoding)
 		}
 
-		response, doError := rawClient.Do(request)
-		require.NoError(t, doError)
+		response, err := rawClient.Do(request)
+		require.NoError(t, err)
 		defer func() { _ = response.Body.Close() }()
-		wireBytes, readError := io.ReadAll(response.Body)
-		require.NoError(t, readError)
+		wireBytes, err := io.ReadAll(response.Body)
+		require.NoError(t, err)
 
 		return response.StatusCode, response.Header, wireBytes
 	}
@@ -259,12 +259,12 @@ func TestTheAssembledConnectorServesJSONAndGzipOverTheWireWithinBudget(t *testin
 		assert.LessOrEqualf(t, len(wireBytes), maximumGzipToolsListBytes,
 			"gzipped tools/list wire size is %d bytes, over the limit of %d", len(wireBytes), maximumGzipToolsListBytes)
 
-		gzipReader, openError := gzip.NewReader(strings.NewReader(string(wireBytes)))
-		require.NoError(t, openError)
+		gzipReader, err := gzip.NewReader(strings.NewReader(string(wireBytes)))
+		require.NoError(t, err)
 		t.Cleanup(func() { _ = gzipReader.Close() })
 
-		decodedBytes, decompressError := io.ReadAll(gzipReader)
-		require.NoError(t, decompressError)
+		decodedBytes, err := io.ReadAll(gzipReader)
+		require.NoError(t, err)
 		assert.True(t, json.Valid(decodedBytes))
 		assert.Contains(t, string(decodedBytes), "trading_get_backtest_run")
 	})

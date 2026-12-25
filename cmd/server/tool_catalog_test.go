@@ -214,8 +214,8 @@ func TestEveryAbilityRefusesAValueThatWouldNameSomethingElseInItsAddress(t *test
 				filledIn[other.Name] = json.RawMessage(`1`)
 			}
 			filledIn[parameter.Name] = json.RawMessage(`"` + marker + `"`)
-			request, buildError := apiTool.RequestFrom(t, filledIn)
-			require.NoError(t, buildError)
+			request, err := apiTool.RequestFrom(t, filledIn)
+			require.NoError(t, err)
 			if !strings.Contains(request.Path, marker) {
 				continue
 			}
@@ -223,8 +223,8 @@ func TestEveryAbilityRefusesAValueThatWouldNameSomethingElseInItsAddress(t *test
 			checkedParameterCount++
 			for value, refusal := range refusalsPerValue {
 				filledIn[parameter.Name] = json.RawMessage(value)
-				_, buildError = apiTool.RequestFrom(t, filledIn)
-				assert.EqualError(t, buildError, refusal+parameter.Name, "%s with %s", apiTool.Name, value)
+				_, err = apiTool.RequestFrom(t, filledIn)
+				assert.EqualError(t, err, refusal+parameter.Name, "%s with %s", apiTool.Name, value)
 			}
 		}
 	}
@@ -234,8 +234,8 @@ func TestEveryAbilityRefusesAValueThatWouldNameSomethingElseInItsAddress(t *test
 
 func TestOnlyWatchingAnAbilityStaysOnTheLine(t *testing.T) {
 	for _, apiTool := range everyTool(t) {
-		request, buildError := apiTool.RequestFrom(t, nil)
-		if buildError != nil {
+		request, err := apiTool.RequestFrom(t, nil)
+		if err != nil {
 			continue
 		}
 
@@ -604,7 +604,7 @@ func TestNeitherBacktestTakesALeverage(t *testing.T) {
 // only what it declares, so an undeclared box is dropped — and the trading service
 // would have refused it in any case.
 func TestAFilledInLeverageNeverLeavesTheConnector(t *testing.T) {
-	request, buildError := requestOf(t, "trading_backtest_strategy_script", map[string]json.RawMessage{
+	request, err := requestOf(t, "trading_backtest_strategy_script", map[string]json.RawMessage{
 		"symbol":                json.RawMessage(`"BTCUSDT"`),
 		"startTime":             json.RawMessage(`"2026-09-01T00:00:00Z"`),
 		"endTime":               json.RawMessage(`"2026-09-10T00:00:00Z"`),
@@ -613,7 +613,7 @@ func TestAFilledInLeverageNeverLeavesTheConnector(t *testing.T) {
 		"maintenanceMarginRate": json.RawMessage(`"0.5"`),
 	})
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.NotContains(t, string(request.Body), "leverage")
 	assert.NotContains(t, string(request.Body), "maintenanceMarginRate")
 	// The conditions that are still real go out untouched, so this is not passing
@@ -725,20 +725,20 @@ func serverInstructions(t *testing.T) string {
 func TestTheCatalogStaysWithinPayloadSizeBudgets(t *testing.T) {
 	listed := listedTools(t)
 
-	encodedList, marshalError := json.Marshal(listed)
-	require.NoError(t, marshalError)
+	encodedList, err := json.Marshal(listed)
+	require.NoError(t, err)
 
 	gzipped := bytes.Buffer{}
 	gzipWriter := gzip.NewWriter(&gzipped)
-	_, writeError := gzipWriter.Write(encodedList)
-	require.NoError(t, writeError)
+	_, err = gzipWriter.Write(encodedList)
+	require.NoError(t, err)
 	require.NoError(t, gzipWriter.Close())
 
 	sizeByToolName := map[string]int{}
 	toolNames := []string{}
 	for _, tool := range listed.Tools {
-		encodedTool, toolMarshalError := json.Marshal(tool)
-		require.NoError(t, toolMarshalError)
+		encodedTool, err := json.Marshal(tool)
+		require.NoError(t, err)
 		sizeByToolName[tool.Name] = len(encodedTool)
 		toolNames = append(toolNames, tool.Name)
 		assert.LessOrEqualf(t, len(encodedTool), maximumSingleToolBytes,
@@ -876,15 +876,15 @@ func TestTheSpotBacktestsForwardSlippageOnlyWhenGiven(t *testing.T) {
 				"initialCapital": json.RawMessage(`"10000"`),
 			}
 
-			blank, buildError := requestOf(t, abilityName, arguments)
-			require.NoError(t, buildError)
+			blank, err := requestOf(t, abilityName, arguments)
+			require.NoError(t, err)
 			assert.Equal(t, path, blank.Path)
 			assert.NotContains(t, string(blank.Body), "slippagePercentage")
 			assert.Contains(t, string(blank.Body), `"initialCapital":"10000"`)
 
 			arguments["slippagePercentage"] = json.RawMessage(`"0.05"`)
-			given, buildError := requestOf(t, abilityName, arguments)
-			require.NoError(t, buildError)
+			given, err := requestOf(t, abilityName, arguments)
+			require.NoError(t, err)
 			assert.Contains(t, string(given.Body), `"slippagePercentage":"0.05"`)
 		})
 	}

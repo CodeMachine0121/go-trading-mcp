@@ -87,14 +87,14 @@ func TestTheOrderFlowReachIsExplainedWhereverItCanRefuse(t *testing.T) {
 func TestAnOrderFlowPriceStepIsForwardedUntouched(t *testing.T) {
 	declared := `[{"name":"寬","kind":"orderFlowPriceStep","defaultValue":0.5}]`
 
-	request, buildError := requestOf(t, "trading_create_strategy_script", map[string]json.RawMessage{
+	request, err := requestOf(t, "trading_create_strategy_script", map[string]json.RawMessage{
 		"name":           json.RawMessage(`"足跡"`),
 		"script":         json.RawMessage(`"package main"`),
 		"marketDataKind": json.RawMessage(`"contractKCandle"`),
 		"parameters":     json.RawMessage(declared),
 	})
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	sentBody := map[string]json.RawMessage{}
 	require.NoError(t, json.Unmarshal(request.Body, &sentBody))
 	assert.JSONEq(t, declared, string(sentBody["parameters"]))

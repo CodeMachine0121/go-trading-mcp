@@ -55,18 +55,18 @@ func TestWritingAStrategyBotSaysWhichKindItIs(t *testing.T) {
 func TestWritingAStrategyBotForwardsTheKindOnlyWhenGiven(t *testing.T) {
 	for _, abilityName := range []string{"trading_create_strategy_bot", "trading_update_strategy_bot"} {
 		t.Run(abilityName+" given", func(t *testing.T) {
-			request, buildError := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
+			request, err := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{
 				"marketDataKind": json.RawMessage(`"contractKCandle"`),
 			}))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.Contains(t, string(request.Body), `"marketDataKind":"contractKCandle"`)
 		})
 
 		t.Run(abilityName+" left out", func(t *testing.T) {
-			request, buildError := requestOf(t, abilityName, aBotWriteForm(nil))
+			request, err := requestOf(t, abilityName, aBotWriteForm(nil))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.NotContains(t, string(request.Body), "marketDataKind")
 		})
 	}
@@ -79,17 +79,17 @@ func TestRewritingAStrategyBotSaysTheKindIsKept(t *testing.T) {
 // A contract bot's leverage travels inside the plan exactly as given, and a plan that
 // gives none sends none.
 func TestAContractBotsLeverageTravelsInsideItsPlan(t *testing.T) {
-	givenRequest, givenError := requestOf(t, "trading_create_strategy_bot", aBotWriteForm(map[string]json.RawMessage{
+	givenRequest, err := requestOf(t, "trading_create_strategy_bot", aBotWriteForm(map[string]json.RawMessage{
 		"marketDataKind": json.RawMessage(`"contractKCandle"`),
 		"positionPlan":   json.RawMessage(`{"capital":"1000","leverage":"5"}`),
 	}))
-	require.NoError(t, givenError)
+	require.NoError(t, err)
 	assert.Contains(t, string(givenRequest.Body), `"positionPlan":{"capital":"1000","leverage":"5"}`)
 
-	leftOutRequest, leftOutError := requestOf(t, "trading_create_strategy_bot", aBotWriteForm(map[string]json.RawMessage{
+	leftOutRequest, err := requestOf(t, "trading_create_strategy_bot", aBotWriteForm(map[string]json.RawMessage{
 		"positionPlan": json.RawMessage(`{"capital":"1000"}`),
 	}))
-	require.NoError(t, leftOutError)
+	require.NoError(t, err)
 	assert.NotContains(t, string(leftOutRequest.Body), "leverage")
 }
 
@@ -102,15 +102,15 @@ func TestListingStrategyBotsCanAskForOneKind(t *testing.T) {
 	assert.False(t, marketDataKind.IsRequired)
 	assert.Contains(t, marketDataKind.Description, "只列其中一種")
 
-	narrowedRequest, narrowedError := requestOf(t, "trading_list_strategy_bots", map[string]json.RawMessage{
+	narrowedRequest, err := requestOf(t, "trading_list_strategy_bots", map[string]json.RawMessage{
 		"marketDataKind": json.RawMessage(`"contractKCandle"`),
 	})
-	require.NoError(t, narrowedError)
+	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"marketDataKind": "contractKCandle"}, narrowedRequest.Query)
 	assert.Empty(t, narrowedRequest.Body)
 
-	everyRequest, everyError := requestOf(t, "trading_list_strategy_bots", nil)
-	require.NoError(t, everyError)
+	everyRequest, err := requestOf(t, "trading_list_strategy_bots", nil)
+	require.NoError(t, err)
 	assert.Empty(t, everyRequest.Query)
 }
 

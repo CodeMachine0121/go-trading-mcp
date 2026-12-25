@@ -34,11 +34,11 @@ func newVerdictBucket(capacity int) verdictBucket {
 	}
 }
 
-func (verdictBucket *verdictBucket) find(
+func (v *verdictBucket) find(
 	fingerprint [sha256.Size]byte,
 	now time.Time,
 ) (connectorauthorization.ConnectorAuthorizationDomain, bool) {
-	element, isRemembered := verdictBucket.entries[fingerprint]
+	element, isRemembered := v.entries[fingerprint]
 	if !isRemembered {
 		return connectorauthorization.ConnectorAuthorizationDomain{}, false
 	}
@@ -51,27 +51,27 @@ func (verdictBucket *verdictBucket) find(
 	return remembered.verdict, true
 }
 
-func (verdictBucket *verdictBucket) save(entry rememberedVerdict) {
-	if existing, isRemembered := verdictBucket.entries[entry.fingerprint]; isRemembered {
+func (v *verdictBucket) save(entry rememberedVerdict) {
+	if existing, isRemembered := v.entries[entry.fingerprint]; isRemembered {
 		existing.Value = entry
-		verdictBucket.order.MoveToBack(existing)
+		v.order.MoveToBack(existing)
 		return
 	}
 
-	element := verdictBucket.order.PushBack(entry)
-	verdictBucket.entries[entry.fingerprint] = element
+	element := v.order.PushBack(entry)
+	v.entries[entry.fingerprint] = element
 
-	for verdictBucket.order.Len() > verdictBucket.capacity {
-		oldest := verdictBucket.order.Front()
-		verdictBucket.order.Remove(oldest)
-		delete(verdictBucket.entries, oldest.Value.(rememberedVerdict).fingerprint)
+	for v.order.Len() > v.capacity {
+		oldest := v.order.Front()
+		v.order.Remove(oldest)
+		delete(v.entries, oldest.Value.(rememberedVerdict).fingerprint)
 	}
 }
 
-func (verdictBucket *verdictBucket) delete(fingerprint [sha256.Size]byte) {
-	if existing, isRemembered := verdictBucket.entries[fingerprint]; isRemembered {
-		verdictBucket.order.Remove(existing)
-		delete(verdictBucket.entries, fingerprint)
+func (v *verdictBucket) delete(fingerprint [sha256.Size]byte) {
+	if existing, isRemembered := v.entries[fingerprint]; isRemembered {
+		v.order.Remove(existing)
+		delete(v.entries, fingerprint)
 	}
 }
 
@@ -90,23 +90,23 @@ func NewConnectorAuthorizationVerdictRepository() *ConnectorAuthorizationVerdict
 	}
 }
 
-func (connectorAuthorizationVerdictRepository *ConnectorAuthorizationVerdictRepository) Find(
+func (c *ConnectorAuthorizationVerdictRepository) Find(
 	accessToken string,
 	now time.Time,
 ) (connectorauthorization.ConnectorAuthorizationDomain, bool) {
 	fingerprint := sha256.Sum256([]byte(accessToken))
 
-	connectorAuthorizationVerdictRepository.guard.RLock()
-	defer connectorAuthorizationVerdictRepository.guard.RUnlock()
+	c.guard.RLock()
+	defer c.guard.RUnlock()
 
-	if verdict, isFound := connectorAuthorizationVerdictRepository.activeVerdicts.find(fingerprint, now); isFound {
+	if verdict, isFound := c.activeVerdicts.find(fingerprint, now); isFound {
 		return verdict, true
 	}
 
-	return connectorAuthorizationVerdictRepository.inactiveVerdicts.find(fingerprint, now)
+	return c.inactiveVerdicts.find(fingerprint, now)
 }
 
-func (connectorAuthorizationVerdictRepository *ConnectorAuthorizationVerdictRepository) Save(
+func (c *ConnectorAuthorizationVerdictRepository) Save(
 	accessToken string,
 	verdict connectorauthorization.ConnectorAuthorizationDomain,
 	now time.Time,
@@ -118,15 +118,15 @@ func (connectorAuthorizationVerdictRepository *ConnectorAuthorizationVerdictRepo
 		rememberedUntil: verdict.RememberedUntil(now),
 	}
 
-	connectorAuthorizationVerdictRepository.guard.Lock()
-	defer connectorAuthorizationVerdictRepository.guard.Unlock()
+	c.guard.Lock()
+	defer c.guard.Unlock()
 
 	if verdict.IsActive() {
-		connectorAuthorizationVerdictRepository.inactiveVerdicts.delete(fingerprint)
-		connectorAuthorizationVerdictRepository.activeVerdicts.save(entry)
+		c.inactiveVerdicts.delete(fingerprint)
+		c.activeVerdicts.save(entry)
 		return
 	}
 
-	connectorAuthorizationVerdictRepository.activeVerdicts.delete(fingerprint)
-	connectorAuthorizationVerdictRepository.inactiveVerdicts.save(entry)
+	c.activeVerdicts.delete(fingerprint)
+	c.inactiveVerdicts.save(entry)
 }

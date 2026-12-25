@@ -26,7 +26,7 @@ func main() {
 	settings := newServerSettings()
 	httpServer := newConnector(settings)
 
-	stopSignalled, stopListening := signal.NotifyContext(
+	ctx, stopListening := signal.NotifyContext(
 		context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stopListening()
 
@@ -36,19 +36,19 @@ func main() {
 			settings.MCPPath, settings.ProtectedResourceURL(),
 			settings.TradingServiceBaseURL, settings.TradingServicePublicURL)
 
-		if serveError := httpServer.ListenAndServe(); !errors.Is(serveError, http.ErrServerClosed) {
-			log.Fatalf("外掛停止服務：%v", serveError)
+		if err := httpServer.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("外掛停止服務：%v", err)
 		}
 	}()
 
-	<-stopSignalled.Done()
+	<-ctx.Done()
 	log.Println("收到關機訊號，等已經收下的請求回答完")
 
 	drainCtx, stopDraining := context.WithTimeout(context.Background(), shutdownDrainLimit)
 	defer stopDraining()
 
-	if shutdownError := httpServer.Shutdown(drainCtx); shutdownError != nil {
-		log.Printf("關機時還有請求沒排空：%v", shutdownError)
+	if err := httpServer.Shutdown(drainCtx); err != nil {
+		log.Printf("關機時還有請求沒排空：%v", err)
 	}
 
 	log.Println("已關機。")

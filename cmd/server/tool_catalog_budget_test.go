@@ -29,8 +29,8 @@ const (
 func listedTools(t *testing.T) *mcp.ListToolsResult {
 	t.Helper()
 
-	listed, listError := connectedServer(t).session.ListTools(context.Background(), nil)
-	require.NoError(t, listError)
+	listed, err := connectedServer(t).session.ListTools(context.Background(), nil)
+	require.NoError(t, err)
 
 	return listed
 }

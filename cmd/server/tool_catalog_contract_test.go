@@ -94,8 +94,8 @@ func TestContractAbilitiesOnlyEverReachTheContractLine(t *testing.T) {
 	checkedContractAbilities := 0
 	filledIn := everyBoxFilledIn(t)
 	for _, apiTool := range everyTool(t) {
-		request, buildError := apiTool.RequestFrom(t, filledIn)
-		require.NoError(t, buildError, apiTool.Name)
+		request, err := apiTool.RequestFrom(t, filledIn)
+		require.NoError(t, err, apiTool.Name)
 
 		// A contract trading strategy's backtest hangs under the trading strategy it
 		// backtests, so "contract" may be the last segment rather than the first.
@@ -162,9 +162,9 @@ func TestEveryContractAbilityAsksTheRightWayAtTheRightAddress(t *testing.T) {
 			filledIn["openTime"] = json.RawMessage(`"2026-09-23T08:00:00Z"`)
 			filledIn["id"] = json.RawMessage(`"7"`)
 
-			request, buildError := requestOf(t, testCase.abilityName, filledIn)
+			request, err := requestOf(t, testCase.abilityName, filledIn)
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.Equal(t, testCase.expectedVerb, request.Verb)
 			assert.Equal(t, testCase.expectedPath, request.Path)
 		})
@@ -205,9 +205,9 @@ func filledInContractCandle() map[string]json.RawMessage {
 // A filled-in contract candle leaves the connector whole: the negative premium and a
 // trade count of zero go out as they were given.
 func TestAWrittenContractCandleCarriesItsPriceLines(t *testing.T) {
-	request, buildError := requestOf(t, "trading_create_contract_k_candle", filledInContractCandle())
+	request, err := requestOf(t, "trading_create_contract_k_candle", filledInContractCandle())
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Equal(t, "/contract-k-candles", request.Path)
 	assert.Contains(t, string(request.Body), `"premiumIndexClose":"-0.0005"`)
 	assert.Contains(t, string(request.Body), `"tradeCount":0`)
@@ -232,9 +232,9 @@ func TestAContractCandleMissingALineNeverLeavesTheConnector(t *testing.T) {
 			filledIn := filledInContractCandle()
 			delete(filledIn, testCase.leftOut)
 
-			_, buildError := requestOf(t, testCase.abilityName, filledIn)
+			_, err := requestOf(t, testCase.abilityName, filledIn)
 
-			assert.ErrorContains(t, buildError, testCase.leftOut)
+			assert.ErrorContains(t, err, testCase.leftOut)
 		})
 	}
 }
@@ -280,11 +280,11 @@ func TestTheContractSeriesAreAskedForOneContractOverOneStretch(t *testing.T) {
 }
 
 func TestJoiningTheContractWatchlistNamesTheContract(t *testing.T) {
-	request, buildError := requestOf(t, "trading_add_to_contract_watchlist", map[string]json.RawMessage{
+	request, err := requestOf(t, "trading_add_to_contract_watchlist", map[string]json.RawMessage{
 		"symbol": json.RawMessage(`"BTCUSDT"`),
 	})
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Equal(t, "/contract-watchlist", request.Path)
 	assert.JSONEq(t, `{"symbol":"BTCUSDT"}`, string(request.Body))
 }
@@ -362,13 +362,13 @@ func TestReadingCandlesAsksTheRightLineForTheRightStretch(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			request, buildError := requestOf(t, testCase.abilityName, map[string]json.RawMessage{
+			request, err := requestOf(t, testCase.abilityName, map[string]json.RawMessage{
 				"symbol":    json.RawMessage(`"BTCUSDT"`),
 				"startTime": json.RawMessage(`"2026-09-23T08:00:00Z"`),
 				"endTime":   json.RawMessage(`"2026-09-23T09:00:00Z"`),
 			})
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.Equal(t, testCase.expectedPath, request.Path)
 			assert.Equal(t, "BTCUSDT", request.Query["symbol"])
 			assert.Equal(t, "2026-09-23T08:00:00Z", request.Query["startTime"])
@@ -380,14 +380,14 @@ func TestReadingCandlesAsksTheRightLineForTheRightStretch(t *testing.T) {
 // The series takes the spot series' two ways of asking for an interval, and hands
 // on whichever one was given.
 func TestTheContractSeriesAsksForAnIntervalTheWayTheSpotOneDoes(t *testing.T) {
-	request, buildError := requestOf(t, "trading_get_contract_k_candle_series", map[string]json.RawMessage{
+	request, err := requestOf(t, "trading_get_contract_k_candle_series", map[string]json.RawMessage{
 		"symbol":                 json.RawMessage(`"BTCUSDT"`),
 		"startTime":              json.RawMessage(`"2026-09-16T00:00:00Z"`),
 		"endTime":                json.RawMessage(`"2026-09-23T00:00:00Z"`),
 		"displayableCandleCount": json.RawMessage(`100`),
 	})
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Equal(t, "100", request.Query["displayableCandleCount"])
 	for _, boxName := range []string{"interval", "displayableCandleCount"} {
 		box, isDeclared := boxNamed(toolNamed(t, "trading_get_contract_k_candle_series"), boxName)

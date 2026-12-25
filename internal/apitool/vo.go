@@ -165,9 +165,9 @@ type ApiToolVo struct {
 }
 
 // ToDomain is the declared tool with the waits of this connector.
-func (apiToolVo ApiToolVo) ToDomain(waitLimits WaitLimitsVo) ApiToolDomain {
-	apiTool := ApiToolDomain{tool: apiToolVo}
-	switch apiToolVo.WaitTier {
+func (a ApiToolVo) ToDomain(waitLimits WaitLimitsVo) ApiToolDomain {
+	apiTool := ApiToolDomain{tool: a}
+	switch a.WaitTier {
 	case WaitTierLong:
 		apiTool.responseWaitLimit = waitLimits.Long
 	case WaitTierBacktest:
@@ -250,16 +250,16 @@ type TradingServiceResponseVo struct {
 
 // ToToolResultDto is this answer in the shape the caller is given it, in the trading
 // service's own words either way.
-func (tradingServiceResponseVo TradingServiceResponseVo) ToToolResultDto() ToolResultDto {
-	if tradingServiceResponseVo.Outcome == TradingServiceSucceeded {
+func (t TradingServiceResponseVo) ToToolResultDto() ToolResultDto {
+	if t.Outcome == TradingServiceSucceeded {
 		return ToolResultDto{
 			Outcome: ToolOutcomeSucceeded,
-			Content: tradingServiceResponseVo.Content,
+			Content: t.Content,
 		}
 	}
 
 	return ToolResultDto{
 		Outcome: ToolOutcomeRefusedByTradingService,
-		Content: tradingServiceResponseVo.Content,
+		Content: t.Content,
 	}
 }

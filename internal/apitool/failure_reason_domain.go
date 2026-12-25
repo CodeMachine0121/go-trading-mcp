@@ -36,20 +36,20 @@ func NewFailureReasonDomain(cause error) FailureReasonDomain {
 
 // ToToolResultDto is this failure in the shape a caller is given it. One that is not known reads as a trading service that
 // could not be reached.
-func (failureReasonDomain FailureReasonDomain) ToToolResultDto() ToolResultDto {
+func (f FailureReasonDomain) ToToolResultDto() ToolResultDto {
 	// Only the sentence that says what to do, without what was wrapped around it.
-	if errors.Is(failureReasonDomain.cause, ErrReconnectRequired) {
+	if errors.Is(f.cause, ErrReconnectRequired) {
 		return ToolResultDto{Outcome: ToolOutcomeReconnectRequired, Content: ErrReconnectRequired.Error()}
 	}
 
 	for _, known := range failureOutcomes {
-		if errors.Is(failureReasonDomain.cause, known.cause) {
-			return ToolResultDto{Outcome: known.outcome, Content: known.introduction + failureReasonDomain.cause.Error()}
+		if errors.Is(f.cause, known.cause) {
+			return ToolResultDto{Outcome: known.outcome, Content: known.introduction + f.cause.Error()}
 		}
 	}
 
 	return ToolResultDto{
 		Outcome: ToolOutcomeTradingServiceUnreachable,
-		Content: domainerror.ErrTradingServiceUnreachable.Error() + "：" + failureReasonDomain.cause.Error(),
+		Content: domainerror.ErrTradingServiceUnreachable.Error() + "：" + f.cause.Error(),
 	}
 }

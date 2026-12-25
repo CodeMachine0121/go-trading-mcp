@@ -56,9 +56,9 @@ func (a liveAnswer) FirstUpdate() (apitool.TradingServiceResponseVo, error) {
 	// long to read, or a connection cut mid-event, would otherwise arrive as "nothing
 	// came through in ten seconds" — a sentence that is not true, and that sends
 	// somebody to look at the market when they should be looking at the wire.
-	if readError := lines.Err(); readError != nil && !errors.Is(readError, context.DeadlineExceeded) {
+	if err := lines.Err(); err != nil && !errors.Is(err, context.DeadlineExceeded) {
 		return apitool.TradingServiceResponseVo{}, fmt.Errorf(
-			"%w：即時更新讀到一半斷了：%s", domainerror.ErrTradingServiceUnreachable, readError.Error())
+			"%w：即時更新讀到一半斷了：%s", domainerror.ErrTradingServiceUnreachable, err.Error())
 	}
 
 	return apitool.TradingServiceResponseVo{

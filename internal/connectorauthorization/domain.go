@@ -32,34 +32,34 @@ func NewConnectorAuthorizationDomain(
 	}
 }
 
-func (connectorAuthorizationDomain ConnectorAuthorizationDomain) IsActive() bool {
-	return connectorAuthorizationDomain.isActive
+func (c ConnectorAuthorizationDomain) IsActive() bool {
+	return c.isActive
 }
 
-func (connectorAuthorizationDomain ConnectorAuthorizationDomain) IsGrantedTo(
+func (c ConnectorAuthorizationDomain) IsGrantedTo(
 	protectedResourceURL string,
 ) bool {
-	return connectorAuthorizationDomain.isActive &&
-		connectorAuthorizationDomain.audience == strings.TrimSuffix(protectedResourceURL, "/")
+	return c.isActive &&
+		c.audience == strings.TrimSuffix(protectedResourceURL, "/")
 }
 
-func (connectorAuthorizationDomain ConnectorAuthorizationDomain) RememberedUntil(now time.Time) time.Time {
-	if !connectorAuthorizationDomain.isActive {
+func (c ConnectorAuthorizationDomain) RememberedUntil(now time.Time) time.Time {
+	if !c.isActive {
 		return now.Add(inactiveVerdictLifetime)
 	}
 
 	lifetimeEnd := now.Add(activeVerdictLifetime)
-	if !connectorAuthorizationDomain.expiresAt.IsZero() &&
-		connectorAuthorizationDomain.expiresAt.Before(lifetimeEnd) {
-		return connectorAuthorizationDomain.expiresAt
+	if !c.expiresAt.IsZero() &&
+		c.expiresAt.Before(lifetimeEnd) {
+		return c.expiresAt
 	}
 
 	return lifetimeEnd
 }
 
-func (connectorAuthorizationDomain ConnectorAuthorizationDomain) ToDto() ConnectorAuthorizationDto {
+func (c ConnectorAuthorizationDomain) ToDto() ConnectorAuthorizationDto {
 	return ConnectorAuthorizationDto{
-		Subject:   connectorAuthorizationDomain.subject,
-		ExpiresAt: connectorAuthorizationDomain.expiresAt,
+		Subject:   c.subject,
+		ExpiresAt: c.expiresAt,
 	}
 }

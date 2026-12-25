@@ -24,20 +24,20 @@ func NewApiToolUseCase(toolRequestProxy IToolRequestProxy, waitLimits WaitLimits
 // take the place of the first, and an assistant would call something else than what was listed.
 //
 // Declaring ends before the first call. After that the names are only read, which is why nothing guards them.
-func (apiToolUseCase *ApiToolUseCase) Declare(apiTool ApiToolVo) {
-	if _, isDeclared := apiToolUseCase.toolsByName[apiTool.Name]; isDeclared {
+func (a *ApiToolUseCase) Declare(apiTool ApiToolVo) {
+	if _, isDeclared := a.toolsByName[apiTool.Name]; isDeclared {
 		panic(fmt.Sprintf("api tool %q is declared twice", apiTool.Name))
 	}
-	apiToolUseCase.toolsByName[apiTool.Name] = apiTool.ToDomain(apiToolUseCase.waitLimits)
+	a.toolsByName[apiTool.Name] = apiTool.ToDomain(a.waitLimits)
 }
 
 // Call refuses a name that was never declared before anything is sent. The MCP server refuses such a name earlier
 // still, because only the declared ones are registered on it.
-func (apiToolUseCase *ApiToolUseCase) Call(
+func (a *ApiToolUseCase) Call(
 	ctx context.Context,
 	toolCallDto ToolCallDto,
 ) ToolResultDto {
-	apiTool, isDeclared := apiToolUseCase.toolsByName[toolCallDto.ToolName]
+	apiTool, isDeclared := a.toolsByName[toolCallDto.ToolName]
 	if !isDeclared {
 		return ToolResultDto{
 			Outcome: ToolOutcomeInvalidArguments,
@@ -45,18 +45,18 @@ func (apiToolUseCase *ApiToolUseCase) Call(
 		}
 	}
 
-	request, buildError := apiTool.BuildRequest(
+	request, err := apiTool.BuildRequest(
 		NewToolArgumentsDomain(toolCallDto.Arguments))
-	if buildError != nil {
+	if err != nil {
 		return ToolResultDto{
 			Outcome: ToolOutcomeInvalidArguments,
-			Content: buildError.Error(),
+			Content: err.Error(),
 		}
 	}
 
-	response, sendError := apiToolUseCase.toolRequestProxy.Send(ctx, request, toolCallDto.AccessToken)
-	if sendError != nil {
-		return NewFailureReasonDomain(sendError).ToToolResultDto()
+	response, err := a.toolRequestProxy.Send(ctx, request, toolCallDto.AccessToken)
+	if err != nil {
+		return NewFailureReasonDomain(err).ToToolResultDto()
 	}
 
 	if response.Outcome == TradingServiceIdentityNotRecognized {

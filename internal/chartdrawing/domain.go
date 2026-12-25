@@ -28,10 +28,10 @@ func NewChartDrawingBoardResponseDomain(content string) ChartDrawingBoardRespons
 // Condense returns the chart drawing board with oversized brush strokes
 // sampled to 20 anchors, or the original content untouched when no brush exceeds the
 // limit or the payload is not the expected object shape.
-func (chartDrawingBoardResponseDomain ChartDrawingBoardResponseDomain) Condense() string {
-	board, isObject := rawjson.ParseObject([]byte(chartDrawingBoardResponseDomain.content))
+func (c ChartDrawingBoardResponseDomain) Condense() string {
+	board, isObject := rawjson.ParseObject([]byte(c.content))
 	if !isObject {
-		return chartDrawingBoardResponseDomain.content
+		return c.content
 	}
 
 	// A board without a list of drawings has none here, and stays as it is.
@@ -44,7 +44,7 @@ func (chartDrawingBoardResponseDomain ChartDrawingBoardResponseDomain) Condense(
 		}
 	}
 	if !isShortened {
-		return chartDrawingBoardResponseDomain.content
+		return c.content
 	}
 
 	board["drawings"] = drawings.Encode()

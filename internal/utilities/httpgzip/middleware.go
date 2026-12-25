@@ -23,17 +23,17 @@ type gzipResponseWriter struct {
 	isHeaderWritten bool
 }
 
-func (writer *gzipResponseWriter) WriteHeader(statusCode int) {
+func (w *gzipResponseWriter) WriteHeader(statusCode int) {
 	if statusCode >= 100 && statusCode < 200 {
-		writer.ResponseWriter.WriteHeader(statusCode)
+		w.ResponseWriter.WriteHeader(statusCode)
 		return
 	}
-	if writer.isHeaderWritten {
+	if w.isHeaderWritten {
 		return
 	}
-	writer.isHeaderWritten = true
+	w.isHeaderWritten = true
 
-	header := writer.Header()
+	header := w.Header()
 	contentType := strings.ToLower(strings.TrimSpace(header.Get("Content-Type")))
 	shouldSkip := statusCode == http.StatusNoContent ||
 		statusCode == http.StatusNotModified ||
@@ -44,42 +44,42 @@ func (writer *gzipResponseWriter) WriteHeader(statusCode int) {
 		header.Del("Content-Length")
 		header.Set("Content-Encoding", "gzip")
 		pooledWriter := gzipWriterPool.Get().(*gzip.Writer)
-		pooledWriter.Reset(writer.ResponseWriter)
-		writer.gzipWriter = pooledWriter
+		pooledWriter.Reset(w.ResponseWriter)
+		w.gzipWriter = pooledWriter
 	}
 
-	writer.ResponseWriter.WriteHeader(statusCode)
+	w.ResponseWriter.WriteHeader(statusCode)
 }
 
-func (writer *gzipResponseWriter) Write(data []byte) (int, error) {
-	if !writer.isHeaderWritten {
-		if writer.Header().Get("Content-Type") == "" {
-			writer.Header().Set("Content-Type", http.DetectContentType(data))
+func (w *gzipResponseWriter) Write(data []byte) (int, error) {
+	if !w.isHeaderWritten {
+		if w.Header().Get("Content-Type") == "" {
+			w.Header().Set("Content-Type", http.DetectContentType(data))
 		}
-		writer.WriteHeader(http.StatusOK)
+		w.WriteHeader(http.StatusOK)
 	}
 
-	if writer.gzipWriter != nil {
-		return writer.gzipWriter.Write(data)
+	if w.gzipWriter != nil {
+		return w.gzipWriter.Write(data)
 	}
 
-	return writer.ResponseWriter.Write(data)
+	return w.ResponseWriter.Write(data)
 }
 
-func (writer *gzipResponseWriter) Flush() {
-	if !writer.isHeaderWritten {
-		writer.WriteHeader(http.StatusOK)
+func (w *gzipResponseWriter) Flush() {
+	if !w.isHeaderWritten {
+		w.WriteHeader(http.StatusOK)
 	}
-	if writer.gzipWriter != nil {
-		_ = writer.gzipWriter.Flush()
+	if w.gzipWriter != nil {
+		_ = w.gzipWriter.Flush()
 	}
-	if flusher, ok := writer.ResponseWriter.(http.Flusher); ok {
+	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
 		flusher.Flush()
 	}
 }
 
-func (writer *gzipResponseWriter) Unwrap() http.ResponseWriter {
-	return writer.ResponseWriter
+func (w *gzipResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
 }
 
 // acceptedEncodings are the values of the Accept-Encoding headers of one request.

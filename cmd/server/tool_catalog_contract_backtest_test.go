@@ -13,7 +13,7 @@ import (
 // A contract script backtest goes to the contract backtest with the contract conditions
 // the assistant filled in, and only those.
 func TestTheContractScriptBacktestForwardsTheContractConditions(t *testing.T) {
-	request, buildError := requestOf(t, "trading_backtest_contract_strategy_script", map[string]json.RawMessage{
+	request, err := requestOf(t, "trading_backtest_contract_strategy_script", map[string]json.RawMessage{
 		"strategyScriptId":    json.RawMessage(`21`),
 		"symbol":              json.RawMessage(`"BTCUSDT"`),
 		"aggregationInterval": json.RawMessage(`"1h"`),
@@ -25,7 +25,7 @@ func TestTheContractScriptBacktestForwardsTheContractConditions(t *testing.T) {
 		"slippagePercentage":  json.RawMessage(`"0.05"`),
 	})
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Equal(t, apitool.RequestVerbSubmit, request.Verb)
 	assert.Equal(t, "/contract-backtests", request.Path)
 	body := string(request.Body)
@@ -40,7 +40,7 @@ func TestTheContractScriptBacktestForwardsTheContractConditions(t *testing.T) {
 // What the assistant left blank never leaves as a value: the trading service's own
 // defaults decide — one times, long and short, no slippage.
 func TestTheContractScriptBacktestSendsNothingForWhatWasLeftBlank(t *testing.T) {
-	request, buildError := requestOf(t, "trading_backtest_contract_strategy_script", map[string]json.RawMessage{
+	request, err := requestOf(t, "trading_backtest_contract_strategy_script", map[string]json.RawMessage{
 		"script":         json.RawMessage(`"package main"`),
 		"symbol":         json.RawMessage(`"BTCUSDT"`),
 		"startTime":      json.RawMessage(`"2026-08-01T00:00:00Z"`),
@@ -48,7 +48,7 @@ func TestTheContractScriptBacktestSendsNothingForWhatWasLeftBlank(t *testing.T) 
 		"initialCapital": json.RawMessage(`"10000"`),
 	})
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	for _, blank := range []string{"leverage", "tradingMode", "slippagePercentage"} {
 		assert.NotContains(t, string(request.Body), blank)
 	}
@@ -61,15 +61,15 @@ func TestTheContractBacktestsHoldBackAMissingSymbol(t *testing.T) {
 		"trading_backtest_contract_trading_strategy",
 	} {
 		t.Run(abilityName, func(t *testing.T) {
-			_, buildError := requestOf(t, abilityName, map[string]json.RawMessage{
+			_, err := requestOf(t, abilityName, map[string]json.RawMessage{
 				"id":             json.RawMessage(`"11"`),
 				"startTime":      json.RawMessage(`"2026-08-01T00:00:00Z"`),
 				"endTime":        json.RawMessage(`"2026-09-01T00:00:00Z"`),
 				"initialCapital": json.RawMessage(`"10000"`),
 			})
 
-			require.ErrorIs(t, buildError, apitool.ErrRequiredArgumentMissing)
-			assert.ErrorContains(t, buildError, "symbol")
+			require.ErrorIs(t, err, apitool.ErrRequiredArgumentMissing)
+			assert.ErrorContains(t, err, "symbol")
 		})
 	}
 }
@@ -93,16 +93,16 @@ func TestTheContractTradingStrategyBacktestIsToldItsTradingModeByTheRun(t *testi
 		"initialCapital": json.RawMessage(`"10000"`),
 		"leverage":       json.RawMessage(`"3"`),
 	}
-	leftOutRequest, leftOutError := requestOf(t, "trading_backtest_contract_trading_strategy", form)
-	require.NoError(t, leftOutError)
+	leftOutRequest, err := requestOf(t, "trading_backtest_contract_trading_strategy", form)
+	require.NoError(t, err)
 	assert.Equal(t, "/trading-strategies/11/contract-backtests", leftOutRequest.Path)
 	assert.Contains(t, string(leftOutRequest.Body), `"leverage":"3"`)
 	// Left out, the trading service backtests long and short; the connector fills nothing in.
 	assert.NotContains(t, string(leftOutRequest.Body), "tradingMode")
 
 	form["tradingMode"] = json.RawMessage(`"shortOnly"`)
-	givenRequest, givenError := requestOf(t, "trading_backtest_contract_trading_strategy", form)
-	require.NoError(t, givenError)
+	givenRequest, err := requestOf(t, "trading_backtest_contract_trading_strategy", form)
+	require.NoError(t, err)
 	assert.Contains(t, string(givenRequest.Body), `"tradingMode":"shortOnly"`)
 }
 
@@ -246,7 +246,7 @@ func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) 
 	assert.Contains(t, serverInstructions(t), "marketDataKind：kCandle（現貨 K 線，建立時的預設）或 contractKCandle（永續合約）")
 	assert.Contains(t, toolNamed(t, "trading_update_trading_strategy").Description, "marketDataKind 不給時保留原本的")
 
-	request, buildError := requestOf(t, "trading_update_trading_strategy", map[string]json.RawMessage{
+	request, err := requestOf(t, "trading_update_trading_strategy", map[string]json.RawMessage{
 		"id":            json.RawMessage(`"11"`),
 		"name":          json.RawMessage(`"合約黃金交叉"`),
 		"signalSources": json.RawMessage(`[]`),
@@ -254,7 +254,7 @@ func TestWritingATradingStrategySaysItsKindAndOffersNoTradingMode(t *testing.T) 
 		"sellCondition": json.RawMessage(`{}`),
 		"tradingMode":   json.RawMessage(`"longOnly"`),
 	})
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.NotContains(t, string(request.Body), "tradingMode")
 	assert.NotContains(t, string(request.Body), "marketDataKind")
 }

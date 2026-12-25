@@ -85,13 +85,13 @@ func TestEveryExplainedAnswerKeepsItsFiguresAndGainsAShortGuide(t *testing.T) {
 				result := map[string]json.RawMessage{}
 				require.NoError(t, json.Unmarshal(explained["result"], &result))
 				delete(result, "readingHint")
-				unexplainedResult, encodeError := json.Marshal(result)
-				require.NoError(t, encodeError)
+				unexplainedResult, err := json.Marshal(result)
+				require.NoError(t, err)
 				explained["result"] = unexplainedResult
 			}
 			delete(explained, "readingHint")
-			unexplained, encodeError := json.Marshal(explained)
-			require.NoError(t, encodeError)
+			unexplained, err := json.Marshal(explained)
+			require.NoError(t, err)
 
 			assert.JSONEq(t, testCase.reply, string(unexplained))
 			assert.LessOrEqual(t, utf8.RuneCountInString(readingHintOf(t, testCase.abilityName, testCase.reply)), maximumReadingHintCharacters)

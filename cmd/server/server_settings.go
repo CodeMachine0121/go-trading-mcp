@@ -56,20 +56,20 @@ func newServerSettings() serverSettings {
 }
 
 // Configured rather than derived: Traefik rewrites the scheme.
-func (settings serverSettings) ProtectedResourceURL() string {
-	return settings.PublicBaseURL + settings.MCPPath
+func (s serverSettings) ProtectedResourceURL() string {
+	return s.PublicBaseURL + s.MCPPath
 }
 
-func (settings serverSettings) ResourceMetadataURL() string {
-	return settings.PublicBaseURL + resourceMetadataPath + settings.MCPPath
+func (s serverSettings) ResourceMetadataURL() string {
+	return s.PublicBaseURL + resourceMetadataPath + s.MCPPath
 }
 
 // WaitLimits is how long each tier of the slow tools waits.
-func (settings serverSettings) WaitLimits() apitool.WaitLimitsVo {
+func (s serverSettings) WaitLimits() apitool.WaitLimitsVo {
 	return apitool.WaitLimitsVo{
-		Long:       settings.TradingServiceLongRequestTimeout,
-		Backtest:   settings.TradingServiceBacktestTimeout,
-		LiveUpdate: settings.LiveUpdateWaitLimit,
+		Long:       s.TradingServiceLongRequestTimeout,
+		Backtest:   s.TradingServiceBacktestTimeout,
+		LiveUpdate: s.LiveUpdateWaitLimit,
 	}
 }
 
@@ -94,8 +94,8 @@ func wholeNumberWithDefault(name string, fallback int) int {
 		return fallback
 	}
 
-	wholeNumber, parseError := strconv.Atoi(declared)
-	if parseError != nil || wholeNumber <= 0 {
+	wholeNumber, err := strconv.Atoi(declared)
+	if err != nil || wholeNumber <= 0 {
 		return fallback
 	}
 

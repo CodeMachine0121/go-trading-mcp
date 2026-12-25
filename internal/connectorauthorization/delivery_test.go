@@ -82,11 +82,11 @@ func callConnector(t *testing.T, connectorURL string, authorization string) (int
 		request.Header.Set("Authorization", authorization)
 	}
 
-	response, requestError := http.DefaultClient.Do(request)
-	require.NoError(t, requestError)
+	response, err := http.DefaultClient.Do(request)
+	require.NoError(t, err)
 	defer func() { _ = response.Body.Close() }()
-	body, readError := io.ReadAll(response.Body)
-	require.NoError(t, readError)
+	body, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
 
 	return response.StatusCode, response.Header, string(body)
 }
@@ -172,8 +172,8 @@ func TestATradingServiceThatCannotBeReachedIsNotAnsweredAsARejectedAuthorization
 func TestTheMetadataSaysWhichResourceThisIsAndWhereToGetAnAuthorization(t *testing.T) {
 	connectorStandIn, _ := guardedConnector(t, judging(`{"active":false}`))
 
-	response, requestError := http.Get(connectorStandIn.URL + "/.well-known/oauth-protected-resource")
-	require.NoError(t, requestError)
+	response, err := http.Get(connectorStandIn.URL + "/.well-known/oauth-protected-resource")
+	require.NoError(t, err)
 	t.Cleanup(func() { _ = response.Body.Close() })
 	body, _ := io.ReadAll(response.Body)
 

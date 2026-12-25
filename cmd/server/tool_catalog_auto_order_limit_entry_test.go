@@ -31,9 +31,9 @@ func TestAGivenEntrySlippageToleranceTravelsAsGiven(t *testing.T) {
 	for _, abilityName := range bothStrategyBotWrites {
 		for _, givenTolerance := range []string{`"0.05"`, `"0"`} {
 			t.Run(abilityName+" "+givenTolerance, func(t *testing.T) {
-				request, buildError := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{entrySlippageToleranceBox: json.RawMessage(givenTolerance)}))
+				request, err := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{entrySlippageToleranceBox: json.RawMessage(givenTolerance)}))
 
-				require.NoError(t, buildError)
+				require.NoError(t, err)
 				assert.Contains(t, string(request.Body), `"`+entrySlippageToleranceBox+`":`+givenTolerance)
 			})
 		}
@@ -43,9 +43,9 @@ func TestAGivenEntrySlippageToleranceTravelsAsGiven(t *testing.T) {
 func TestAnUngivenEntrySlippageToleranceIsNotSentSoTheTradingServiceDefaultsOrKeepsIt(t *testing.T) {
 	for _, abilityName := range bothStrategyBotWrites {
 		t.Run(abilityName, func(t *testing.T) {
-			request, buildError := requestOf(t, abilityName, aBotWriteForm(nil))
+			request, err := requestOf(t, abilityName, aBotWriteForm(nil))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.NotContains(t, string(request.Body), entrySlippageToleranceBox)
 		})
 	}

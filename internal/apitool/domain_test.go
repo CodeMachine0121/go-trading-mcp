@@ -13,8 +13,8 @@ func argumentsOf(t *testing.T, filledIn map[string]any) ToolArgumentsDomain {
 
 	values := map[string]json.RawMessage{}
 	for name, value := range filledIn {
-		encodedValue, encodeError := json.Marshal(value)
-		require.NoError(t, encodeError)
+		encodedValue, err := json.Marshal(value)
+		require.NoError(t, err)
 		values[name] = encodedValue
 	}
 
@@ -33,14 +33,14 @@ func TestBuildRequestPlacesEachValueWhereItsDeclarationSays(t *testing.T) {
 		},
 	}.ToDomain(WaitLimitsVo{})
 
-	request, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{
+	request, err := apiTool.BuildRequest(argumentsOf(t, map[string]any{
 		"symbol":   "BTCUSDT",
 		"openTime": "2026-08-28T09:00:00Z",
 		"interval": "1h",
 		"close":    "110",
 	}))
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Equal(t, RequestVerbReplace, request.Verb)
 	assert.Equal(t, "/k-candles/BTCUSDT/2026-08-28T09:00:00Z", request.Path)
 	assert.Equal(t, map[string]string{"interval": "1h"}, request.Query)
@@ -69,9 +69,9 @@ func TestBuildRequestEscapesAValueThatWouldOtherwiseNameSomethingElse(t *testing
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			request, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{"symbol": tt.symbol}))
+			request, err := apiTool.BuildRequest(argumentsOf(t, map[string]any{"symbol": tt.symbol}))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.Equal(t, tt.wantPath, request.Path)
 		})
 	}
@@ -87,10 +87,10 @@ func TestBuildRequestRefusesAPathValueThatWouldNameSomethingElse(t *testing.T) {
 	}.ToDomain(WaitLimitsVo{})
 	for _, id := range []string{".", "..", "/", "a/b", "../watchlist"} {
 		t.Run("Failure: "+id, func(t *testing.T) {
-			_, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{"id": id}))
+			_, err := apiTool.BuildRequest(argumentsOf(t, map[string]any{"id": id}))
 
-			require.ErrorIs(t, buildError, ErrPathValueNotAllowed)
-			assert.EqualError(t, buildError, "放進網址的欄位不能是「.」或「..」，也不能含有「/」：id")
+			require.ErrorIs(t, err, ErrPathValueNotAllowed)
+			assert.EqualError(t, err, "放進網址的欄位不能是「.」或「..」，也不能含有「/」：id")
 		})
 	}
 }
@@ -105,9 +105,9 @@ func TestBuildRequestLeavesOutBoxesThatWereNotFilledIn(t *testing.T) {
 		},
 	}.ToDomain(WaitLimitsVo{})
 
-	request, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{"symbol": "BTCUSDT"}))
+	request, err := apiTool.BuildRequest(argumentsOf(t, map[string]any{"symbol": "BTCUSDT"}))
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"symbol": "BTCUSDT"}, request.Query)
 }
 
@@ -117,9 +117,9 @@ func TestBuildRequestSendsNoContentsWhenNothingBelongsInside(t *testing.T) {
 		Verb: RequestVerbRead, Path: "/trading-symbols",
 	}.ToDomain(WaitLimitsVo{})
 
-	request, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{}))
+	request, err := apiTool.BuildRequest(argumentsOf(t, map[string]any{}))
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Nil(t, request.Body)
 }
 
@@ -133,10 +133,10 @@ func TestBuildRequestNamesTheRequiredBoxThatWasLeftEmpty(t *testing.T) {
 		},
 	}.ToDomain(WaitLimitsVo{})
 
-	_, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{"symbol": "BTCUSDT"}))
+	_, err := apiTool.BuildRequest(argumentsOf(t, map[string]any{"symbol": "BTCUSDT"}))
 
-	require.ErrorIs(t, buildError, ErrRequiredArgumentMissing)
-	assert.Contains(t, buildError.Error(), "lookbackDays")
+	require.ErrorIs(t, err, ErrRequiredArgumentMissing)
+	assert.Contains(t, err.Error(), "lookbackDays")
 }
 
 func TestBuildRequestRefusesARequiredPathValueThatWouldLeaveTheAddressUnfinished(t *testing.T) {
@@ -165,14 +165,14 @@ func TestBuildRequestRefusesARequiredPathValueThatWouldLeaveTheAddressUnfinished
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			request, buildError := apiTool.BuildRequest(argumentsOf(t, tt.filledIn))
+			request, err := apiTool.BuildRequest(argumentsOf(t, tt.filledIn))
 
 			if tt.wantErr != "" {
-				require.ErrorIs(t, buildError, ErrRequiredArgumentMissing)
-				assert.Equal(t, tt.wantErr, buildError.Error())
+				require.ErrorIs(t, err, ErrRequiredArgumentMissing)
+				assert.Equal(t, tt.wantErr, err.Error())
 				return
 			}
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.Equal(t, tt.wantPath, request.Path)
 			assert.Equal(t, tt.wantBody, string(request.Body))
 		})
@@ -202,9 +202,9 @@ func TestWatchingSetsHowLongToStayOnTheLine(t *testing.T) {
 		WaitTier: WaitTierLiveUpdate,
 	}.ToDomain(WaitLimitsVo{LiveUpdate: 7_000_000_000})
 
-	request, buildError := apiTool.BuildRequest(argumentsOf(t, map[string]any{}))
+	request, err := apiTool.BuildRequest(argumentsOf(t, map[string]any{}))
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.EqualValues(t, 7_000_000_000, request.LiveUpdateWaitLimit)
 }
 

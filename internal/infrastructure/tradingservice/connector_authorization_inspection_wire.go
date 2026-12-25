@@ -13,16 +13,16 @@ type connectorAuthorizationInspectionWire struct {
 	Expiration int64  `json:"exp"`
 }
 
-func (connectorAuthorizationInspectionWire connectorAuthorizationInspectionWire) ToConnectorAuthorizationInspectionVo() connectorauthorization.ConnectorAuthorizationInspectionVo {
+func (c connectorAuthorizationInspectionWire) ToConnectorAuthorizationInspectionVo() connectorauthorization.ConnectorAuthorizationInspectionVo {
 	expiresAt := time.Time{}
-	if connectorAuthorizationInspectionWire.Expiration > 0 {
-		expiresAt = time.Unix(connectorAuthorizationInspectionWire.Expiration, 0)
+	if c.Expiration > 0 {
+		expiresAt = time.Unix(c.Expiration, 0)
 	}
 
 	return connectorauthorization.ConnectorAuthorizationInspectionVo{
-		IsActive:  connectorAuthorizationInspectionWire.IsActive,
-		Subject:   connectorAuthorizationInspectionWire.Subject,
-		Audience:  connectorAuthorizationInspectionWire.Audience,
+		IsActive:  c.IsActive,
+		Subject:   c.Subject,
+		Audience:  c.Audience,
 		ExpiresAt: expiresAt,
 	}
 }

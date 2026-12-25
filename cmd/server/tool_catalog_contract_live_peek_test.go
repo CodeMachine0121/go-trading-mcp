@@ -15,16 +15,16 @@ import (
 // nobody signed in, and stays on the line for the first update exactly as long as the
 // spot peek does.
 func TestPeekingAtAContractAsksItsOwnLiveLineForTheFirstUpdate(t *testing.T) {
-	request, buildError := requestOf(t, "trading_peek_live_contract_k_candle", map[string]json.RawMessage{"symbol": json.RawMessage(`"BTCUSDT"`)})
+	request, err := requestOf(t, "trading_peek_live_contract_k_candle", map[string]json.RawMessage{"symbol": json.RawMessage(`"BTCUSDT"`)})
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Equal(t, apitool.RequestVerbRead, request.Verb)
 	assert.Equal(t, "/contract-k-candles/live", request.Path)
 	assert.Equal(t, "BTCUSDT", request.Query["symbol"])
 	assert.Equal(t, 10*time.Second, request.LiveUpdateWaitLimit)
 
-	spotRequest, spotBuildError := requestOf(t, "trading_peek_live_k_candle", map[string]json.RawMessage{"symbol": json.RawMessage(`"BTCUSDT"`)})
-	require.NoError(t, spotBuildError)
+	spotRequest, err := requestOf(t, "trading_peek_live_k_candle", map[string]json.RawMessage{"symbol": json.RawMessage(`"BTCUSDT"`)})
+	require.NoError(t, err)
 	assert.Equal(t, "/k-candles/live", spotRequest.Path, "現貨的看一眼照舊走現貨那一條")
 }
 

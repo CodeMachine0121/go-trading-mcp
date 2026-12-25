@@ -60,8 +60,8 @@ func TestEveryBacktestStillSendsWhatItSentBefore(t *testing.T) {
 				assert.Equal(t, strings.Contains(abilityName, "contract"), box.IsRequired, contractRequiredName)
 			}
 
-			request, buildError := requestOf(t, abilityName, backtestArgumentsWith(nil))
-			require.NoError(t, buildError)
+			request, err := requestOf(t, abilityName, backtestArgumentsWith(nil))
+			require.NoError(t, err)
 			assert.Equal(t, apitool.RequestVerbSubmit, request.Verb)
 			assert.Equal(t, expectedPaths[abilityName], request.Path)
 		})
@@ -77,12 +77,12 @@ func TestLookingAtABacktestRunCanWaitAWhile(t *testing.T) {
 	require.True(t, hasWait)
 	assert.False(t, waitBox.IsRequired)
 
-	request, buildError := requestOf(t, "trading_get_backtest_run", map[string]json.RawMessage{
+	request, err := requestOf(t, "trading_get_backtest_run", map[string]json.RawMessage{
 		"id":          json.RawMessage(`40`),
 		"waitSeconds": json.RawMessage(`30`),
 	})
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Equal(t, apitool.RequestVerbRead, request.Verb)
 	assert.Equal(t, "/backtest-runs/40", request.Path)
 	assert.Equal(t, map[string]string{"waitSeconds": "30"}, request.Query)
@@ -90,9 +90,9 @@ func TestLookingAtABacktestRunCanWaitAWhile(t *testing.T) {
 }
 
 func TestLookingAtABacktestRunWithoutWaitingSendsNoWait(t *testing.T) {
-	request, buildError := requestOf(t, "trading_get_backtest_run", map[string]json.RawMessage{"id": json.RawMessage(`40`)})
+	request, err := requestOf(t, "trading_get_backtest_run", map[string]json.RawMessage{"id": json.RawMessage(`40`)})
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Empty(t, request.Query)
 }
 
@@ -116,12 +116,12 @@ func TestListingBacktestRunsFiltersOnlyWhatWasAsked(t *testing.T) {
 		assert.False(t, box.IsRequired, optionalName)
 	}
 
-	request, buildError := requestOf(t, "trading_list_backtest_runs", map[string]json.RawMessage{
+	request, err := requestOf(t, "trading_list_backtest_runs", map[string]json.RawMessage{
 		"status": json.RawMessage(`"failed"`),
 		"limit":  json.RawMessage(`20`),
 	})
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Equal(t, apitool.RequestVerbRead, request.Verb)
 	assert.Equal(t, "/backtest-runs", request.Path)
 	assert.Equal(t, map[string]string{"status": "failed", "limit": "20"}, request.Query)
@@ -140,9 +140,9 @@ func TestCancellingABacktestRunNamesTheRun(t *testing.T) {
 	require.True(t, hasID)
 	assert.True(t, idBox.IsRequired)
 
-	request, buildError := requestOf(t, "trading_cancel_backtest_run", map[string]json.RawMessage{"id": json.RawMessage(`42`)})
+	request, err := requestOf(t, "trading_cancel_backtest_run", map[string]json.RawMessage{"id": json.RawMessage(`42`)})
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Equal(t, apitool.RequestVerbSubmit, request.Verb)
 	assert.Equal(t, "/backtest-runs/42/cancel", request.Path)
 

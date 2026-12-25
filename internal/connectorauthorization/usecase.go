@@ -29,16 +29,16 @@ func NewConnectorAuthorizationUseCase(
 
 // VerifyConnectorAuthorization returns whose authorization it is, ErrConnectorAuthorizationRejected for one that does not
 // count here, or another error when no judgement was obtained.
-func (connectorAuthorizationUseCase *ConnectorAuthorizationUseCase) VerifyConnectorAuthorization(
+func (c *ConnectorAuthorizationUseCase) VerifyConnectorAuthorization(
 	ctx context.Context,
 	accessToken string,
 ) (ConnectorAuthorizationDto, error) {
-	verdict, inspectionError := connectorAuthorizationUseCase.verdictInspections.VerdictOn(ctx, accessToken)
-	if inspectionError != nil {
-		return ConnectorAuthorizationDto{}, inspectionError
+	verdict, err := c.verdictInspections.VerdictOn(ctx, accessToken)
+	if err != nil {
+		return ConnectorAuthorizationDto{}, err
 	}
 
-	if !verdict.IsGrantedTo(connectorAuthorizationUseCase.protectedResourceURL) {
+	if !verdict.IsGrantedTo(c.protectedResourceURL) {
 		return ConnectorAuthorizationDto{}, ErrConnectorAuthorizationRejected
 	}
 

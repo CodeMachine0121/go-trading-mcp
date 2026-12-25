@@ -177,17 +177,17 @@ func (p *backendProgram) Stop() error {
 	}
 	stopping := p.running
 	p.running = nil
-	signalError := stopping.Process.Signal(syscall.SIGTERM)
-	if signalError != nil {
-		signalError = fmt.Errorf("stop the trading service: %w", signalError)
+	err := stopping.Process.Signal(syscall.SIGTERM)
+	if err != nil {
+		err = fmt.Errorf("stop the trading service: %w", err)
 	}
 	select {
 	case <-p.ended:
-		return signalError
+		return err
 	case <-time.After(programStopLimit):
 		_ = stopping.Process.Kill()
 		<-p.ended
-		return errors.Join(signalError,
+		return errors.Join(err,
 			fmt.Errorf("the trading service did not stop within %s and was killed", programStopLimit))
 	}
 }

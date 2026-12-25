@@ -39,8 +39,8 @@ type ToolResultDto struct {
 }
 
 // Succeeded reports whether there is an answer here rather than a reason there is not.
-func (toolResultDto ToolResultDto) Succeeded() bool {
-	return toolResultDto.Outcome == ToolOutcomeSucceeded
+func (t ToolResultDto) Succeeded() bool {
+	return t.Outcome == ToolOutcomeSucceeded
 }
 
 type ToolCallDto struct {

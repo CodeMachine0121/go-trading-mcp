@@ -48,8 +48,8 @@ func TestWritingAStrategyScriptForwardsTheMarketKindOnlyWhenGiven(t *testing.T) 
 				filledIn["marketDataKind"] = json.RawMessage(testCase.marketKind)
 			}
 
-			request, buildError := requestOf(t, testCase.abilityName, filledIn)
-			require.NoError(t, buildError)
+			request, err := requestOf(t, testCase.abilityName, filledIn)
+			require.NoError(t, err)
 
 			sentBody := map[string]json.RawMessage{}
 			require.NoError(t, json.Unmarshal(request.Body, &sentBody))
@@ -183,9 +183,9 @@ func aContractCalculation() map[string]json.RawMessage {
 // Naming a contract strategy script for one day of BTCUSDT asks the contract line's
 // calculation, as whoever is signed in, with everything that was said.
 func TestTheContractIndicatorCalculationAsksTheContractLine(t *testing.T) {
-	request, buildError := requestOf(t, "trading_calculate_contract_indicator", aContractCalculation())
+	request, err := requestOf(t, "trading_calculate_contract_indicator", aContractCalculation())
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	assert.Equal(t, apitool.RequestVerbSubmit, request.Verb)
 	assert.Equal(t, "/contract-indicator-calculations", request.Path)
 	assert.JSONEq(t, `{
@@ -207,9 +207,9 @@ func TestTheContractIndicatorCalculationCarriesABroughtAlongScript(t *testing.T)
 	filledIn["parameters"] = json.RawMessage(`[{"name":"期數","kind":"lookbackCount","defaultValue":20}]`)
 	filledIn["parameterValues"] = json.RawMessage(`[{"name":"期數","value":12}]`)
 
-	request, buildError := requestOf(t, "trading_calculate_contract_indicator", filledIn)
+	request, err := requestOf(t, "trading_calculate_contract_indicator", filledIn)
 
-	require.NoError(t, buildError)
+	require.NoError(t, err)
 	sentBody := map[string]json.RawMessage{}
 	require.NoError(t, json.Unmarshal(request.Body, &sentBody))
 	assert.JSONEq(t, `"package main"`, string(sentBody["script"]))
@@ -239,8 +239,8 @@ func TestBothIndicatorCalculationsTakeTheSameBoxes(t *testing.T) {
 
 	for _, abilityName := range []string{"trading_calculate_indicator", "trading_calculate_contract_indicator"} {
 		filledIn := everyBoxFilledIn(t)
-		request, buildError := requestOf(t, abilityName, filledIn)
-		require.NoError(t, buildError)
+		request, err := requestOf(t, abilityName, filledIn)
+		require.NoError(t, err)
 
 		sentBody := map[string]json.RawMessage{}
 		require.NoError(t, json.Unmarshal(request.Body, &sentBody))
@@ -259,10 +259,10 @@ func TestTheContractIndicatorCalculationStopsAMissingBox(t *testing.T) {
 			filledIn := aContractCalculation()
 			delete(filledIn, leftOut)
 
-			_, buildError := requestOf(t, "trading_calculate_contract_indicator", filledIn)
+			_, err := requestOf(t, "trading_calculate_contract_indicator", filledIn)
 
-			assert.ErrorIs(t, buildError, apitool.ErrRequiredArgumentMissing)
-			assert.ErrorContains(t, buildError, leftOut)
+			assert.ErrorIs(t, err, apitool.ErrRequiredArgumentMissing)
+			assert.ErrorContains(t, err, leftOut)
 		})
 	}
 }
@@ -315,8 +315,8 @@ func TestTheSpotCalculationStillAsksWhereItAlwaysDid(t *testing.T) {
 	assert.Equal(t, "交易標的", symbol.Description)
 
 	filledIn := aContractCalculation()
-	request, buildError := requestOf(t, "trading_calculate_indicator", filledIn)
-	require.NoError(t, buildError)
+	request, err := requestOf(t, "trading_calculate_indicator", filledIn)
+	require.NoError(t, err)
 	assert.Equal(t, apitool.RequestVerbSubmit, request.Verb)
 	assert.Equal(t, "/indicator-calculations", request.Path)
 }

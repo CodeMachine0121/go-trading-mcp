@@ -53,9 +53,9 @@ func TestEveryChartDrawingAbilityAsksTheRightBoard(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName+" "+testCase.expectedPath, func(t *testing.T) {
-			request, buildError := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
+			request, err := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.Equal(t, testCase.expectedVerb, request.Verb)
 			assert.Equal(t, testCase.expectedPath, request.Path)
 			assert.Equal(t, testCase.expectedQuery, request.Query)
@@ -74,9 +74,9 @@ func TestReadingOrRemovingSendsNothingInTheContents(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			request, buildError := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
+			request, err := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.Nil(t, request.Body)
 		})
 	}
@@ -107,11 +107,11 @@ func TestAddingDrawingsHandsTheIntervalAndEveryDrawingOverUntouched(t *testing.T
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			request, buildError := requestOf(t, "trading_add_chart_drawings", filledInArguments(
+			request, err := requestOf(t, "trading_add_chart_drawings", filledInArguments(
 				map[string]string{"market": `"contract"`, "symbol": `"BTCUSDT"`,
 					"interval": testCase.interval, "drawings": testCase.drawings}))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.JSONEq(t, `{"interval":`+testCase.interval+`,"drawings":`+testCase.drawings+`}`, string(request.Body))
 		})
 	}
@@ -135,10 +135,10 @@ func TestEveryChartDrawingAbilityNeedsItsBoxesFilledIn(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName+" without "+testCase.missingName, func(t *testing.T) {
-			_, buildError := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
+			_, err := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
 
-			require.ErrorIs(t, buildError, apitool.ErrRequiredArgumentMissing)
-			assert.Contains(t, buildError.Error(), testCase.missingName)
+			require.ErrorIs(t, err, apitool.ErrRequiredArgumentMissing)
+			assert.Contains(t, err.Error(), testCase.missingName)
 		})
 	}
 }
@@ -159,8 +159,8 @@ func TestNoAbilityCanRewriteAWholeChartDrawingBoard(t *testing.T) {
 			arguments[parameter.Name] = `"filled"`
 		}
 
-		request, buildError := apiTool.RequestFrom(t, filledInArguments(arguments))
-		require.NoError(t, buildError, apiTool.Name)
+		request, err := apiTool.RequestFrom(t, filledInArguments(arguments))
+		require.NoError(t, err, apiTool.Name)
 		if !strings.HasPrefix(request.Path, "/users/me/chart-drawings/") {
 			continue
 		}
@@ -262,9 +262,9 @@ func TestChartDrawingAbilitiesWaitOnlyTheUsualTime(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.abilityName, func(t *testing.T) {
-			request, buildError := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
+			request, err := requestOf(t, testCase.abilityName, filledInArguments(testCase.arguments))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.Zero(t, request.ResponseWaitLimit)
 			assert.Zero(t, request.LiveUpdateWaitLimit)
 		})

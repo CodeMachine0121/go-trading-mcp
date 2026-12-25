@@ -25,15 +25,15 @@ func NewKCandleSeriesResponseDomain(content string) KCandleSeriesResponseDomain 
 
 // Condense returns the series condensed to the latest 200 candles when over
 // limit, or the original content untouched otherwise.
-func (kCandleSeriesResponseDomain KCandleSeriesResponseDomain) Condense() string {
-	series, isObject := rawjson.ParseObject([]byte(kCandleSeriesResponseDomain.content))
+func (k KCandleSeriesResponseDomain) Condense() string {
+	series, isObject := rawjson.ParseObject([]byte(k.content))
 	if !isObject {
-		return kCandleSeriesResponseDomain.content
+		return k.content
 	}
 
 	candles, isList := rawjson.ParseList(series["kCandles"])
 	if !isList || len(candles) <= condensedKCandleLimit {
-		return kCandleSeriesResponseDomain.content
+		return k.content
 	}
 
 	series["kCandles"] = candles.Last(condensedKCandleLimit).Encode()

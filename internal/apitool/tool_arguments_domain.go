@@ -25,8 +25,8 @@ func NewToolArgumentsDomain(values map[string]json.RawMessage) ToolArgumentsDoma
 }
 
 // Has reports whether this box was filled in at all.
-func (toolArgumentsDomain ToolArgumentsDomain) Has(name string) bool {
-	_, isFilledIn := toolArgumentsDomain.values[name]
+func (t ToolArgumentsDomain) Has(name string) bool {
+	_, isFilledIn := t.values[name]
 
 	return isFilledIn
 }
@@ -36,8 +36,8 @@ func (toolArgumentsDomain ToolArgumentsDomain) Has(name string) bool {
 // A string loses its quotation marks; everything else is already written the way it
 // belongs there. Leaving the marks on would send `"BTCUSDT"` as a trading symbol,
 // and the trading service would — correctly — not find it.
-func (toolArgumentsDomain ToolArgumentsDomain) PlainTextAt(name string) string {
-	rawValue, isFilledIn := toolArgumentsDomain.values[name]
+func (t ToolArgumentsDomain) PlainTextAt(name string) string {
+	rawValue, isFilledIn := t.values[name]
 	if !isFilledIn {
 		return ""
 	}
@@ -57,10 +57,10 @@ func (toolArgumentsDomain ToolArgumentsDomain) PlainTextAt(name string) string {
 // trading service reads "left out" and "given as nothing" differently in places, so
 // filling the gaps here would be answering questions nobody asked. For the same
 // reason, nothing to gather is nothing at all, not an empty set.
-func (toolArgumentsDomain ToolArgumentsDomain) EncodedSubset(names []string) []byte {
+func (t ToolArgumentsDomain) EncodedSubset(names []string) []byte {
 	subset := make(map[string]json.RawMessage, len(names))
 	for _, name := range names {
-		if rawValue, isFilledIn := toolArgumentsDomain.values[name]; isFilledIn {
+		if rawValue, isFilledIn := t.values[name]; isFilledIn {
 			subset[name] = rawValue
 		}
 	}
@@ -69,8 +69,8 @@ func (toolArgumentsDomain ToolArgumentsDomain) EncodedSubset(names []string) []b
 		return nil
 	}
 
-	encodedSubset, encodeError := json.Marshal(subset)
-	if encodeError != nil {
+	encodedSubset, err := json.Marshal(subset)
+	if err != nil {
 		return nil
 	}
 

@@ -39,8 +39,8 @@ func TestToMCPToolTellsTheAssistantEverythingItHasToKnowToChoose(t *testing.T) {
 
 			assert.Equal(t, "trading_add_to_watchlist", mcpTool.Name)
 			assert.Equal(t, "加進觀察清單", mcpTool.Description)
-			encodedSchema, encodeError := json.Marshal(mcpTool.InputSchema)
-			require.NoError(t, encodeError)
+			encodedSchema, err := json.Marshal(mcpTool.InputSchema)
+			require.NoError(t, err)
 			assert.JSONEq(t, testCase.expectedSchema, string(encodedSchema))
 		})
 	}
@@ -88,9 +88,9 @@ func TestEachWaitTierWaitsAsLongAsTheConnectorWasSetUpTo(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			apiTool := ApiToolVo{Name: "a", Path: "/a", WaitTier: testCase.waitTier}.ToDomain(waitLimits)
 
-			request, buildError := apiTool.BuildRequest(NewToolArgumentsDomain(nil))
+			request, err := apiTool.BuildRequest(NewToolArgumentsDomain(nil))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.Equal(t, testCase.expectedResponseWait, request.ResponseWaitLimit)
 			assert.Equal(t, testCase.expectedLiveUpdateWait, request.LiveUpdateWaitLimit)
 		})

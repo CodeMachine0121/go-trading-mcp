@@ -35,8 +35,8 @@ func newConnector(t *testing.T, apiTools ...apitool.ApiToolVo) *connector {
 	return &connector{apiTools: apiToolUseCase, tradingService: toolRequestProxy}
 }
 
-func (connector *connector) call(toolName string, accessToken string) apitool.ToolResultDto {
-	return connector.apiTools.Call(context.Background(), apitool.ToolCallDto{
+func (c *connector) call(toolName string, accessToken string) apitool.ToolResultDto {
+	return c.apiTools.Call(context.Background(), apitool.ToolCallDto{
 		ToolName: toolName, Arguments: map[string]json.RawMessage{}, AccessToken: accessToken})
 }
 
@@ -156,8 +156,8 @@ func TestABacktestAbilityWaitsLongerAndCondensesOnlyWhatSucceeded(t *testing.T) 
 		},
 	}.ToDomain(apitool.WaitLimitsVo{Backtest: 120 * time.Second})
 
-	request, buildError := backtest.BuildRequest(apitool.NewToolArgumentsDomain(nil))
-	require.NoError(t, buildError)
+	request, err := backtest.BuildRequest(apitool.NewToolArgumentsDomain(nil))
+	require.NoError(t, err)
 	assert.Equal(t, 120*time.Second, request.ResponseWaitLimit)
 
 	succeeded := backtest.Relay(apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: longContent})
@@ -175,8 +175,8 @@ func TestAnOrdinaryAbilityNeitherWaitsLongerNorCondenses(t *testing.T) {
 		Verb: apitool.RequestVerbRead, Path: "/k-candles",
 	}.ToDomain(apitool.WaitLimitsVo{})
 
-	request, buildError := ordinary.BuildRequest(apitool.NewToolArgumentsDomain(nil))
-	require.NoError(t, buildError)
+	request, err := ordinary.BuildRequest(apitool.NewToolArgumentsDomain(nil))
+	require.NoError(t, err)
 	assert.Zero(t, request.ResponseWaitLimit)
 
 	relayed := ordinary.Relay(apitool.TradingServiceResponseVo{Outcome: apitool.TradingServiceSucceeded, Content: longContent})

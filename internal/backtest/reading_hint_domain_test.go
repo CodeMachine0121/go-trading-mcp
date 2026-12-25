@@ -24,15 +24,15 @@ func withoutReadingHint(t *testing.T, content string) (explainedRun, string) {
 	result := string(fields["result"])
 	delete(fields, "result")
 	assert.NotContains(t, fields, "readingHint")
-	runWithoutResult, encodeError := json.Marshal(fields)
-	require.NoError(t, encodeError)
+	runWithoutResult, err := json.Marshal(fields)
+	require.NoError(t, err)
 
 	explained := struct {
 		ReadingHint string `json:"readingHint"`
 	}{}
 	require.NoError(t, json.Unmarshal([]byte(result), &explained))
-	buffer, encodeError := json.Marshal(explained.ReadingHint)
-	require.NoError(t, encodeError)
+	buffer, err := json.Marshal(explained.ReadingHint)
+	require.NoError(t, err)
 	hintSuffix := `,"readingHint":` + string(buffer) + `}`
 	require.Truef(t, len(result) > len(hintSuffix) && result[len(result)-len(hintSuffix):] == hintSuffix,
 		"讀法提示必須是成績單的最後一個欄位：%s", result)

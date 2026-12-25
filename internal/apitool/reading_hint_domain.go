@@ -22,16 +22,16 @@ func NewReadingHintDomain(content string, hint string) ReadingHintDomain {
 
 // CanExplain is whether the reply is an object that has this field filled in,
 // whatever state it says it is in.
-func (readingHintDomain ReadingHintDomain) CanExplain(fieldName string) bool {
-	reply, _ := rawjson.ParseObject([]byte(readingHintDomain.content))
+func (r ReadingHintDomain) CanExplain(fieldName string) bool {
+	reply, _ := rawjson.ParseObject([]byte(r.content))
 
 	return rawjson.IsPresent(reply[fieldName])
 }
 
 // CanExplainFinished is the same for a run that is asked for now and finishes
 // later: while it is still queued or running there is nothing in it to read.
-func (readingHintDomain ReadingHintDomain) CanExplainFinished(fieldName string) bool {
-	reply, _ := rawjson.ParseObject([]byte(readingHintDomain.content))
+func (r ReadingHintDomain) CanExplainFinished(fieldName string) bool {
+	reply, _ := rawjson.ParseObject([]byte(r.content))
 	switch string(reply["status"]) {
 	case `"queued"`, `"running"`:
 		return false
@@ -41,7 +41,7 @@ func (readingHintDomain ReadingHintDomain) CanExplainFinished(fieldName string) 
 }
 
 // ToExplainedContent is the reply with its guide as the last key.
-func (readingHintDomain ReadingHintDomain) ToExplainedContent() string {
+func (r ReadingHintDomain) ToExplainedContent() string {
 	return string(rawjson.AppendField(
-		[]byte(readingHintDomain.content), ReadingHintFieldName, rawjson.Text(readingHintDomain.hint)))
+		[]byte(r.content), ReadingHintFieldName, rawjson.Text(r.hint)))
 }

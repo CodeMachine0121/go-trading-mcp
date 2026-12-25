@@ -41,11 +41,11 @@ func newConnector(t *testing.T, apiTools ...ApiToolVo) *connector {
 }
 
 // offered is what an assistant that connects is told about.
-func (connector *connector) offered(t *testing.T) []*mcp.Tool {
+func (c *connector) offered(t *testing.T) []*mcp.Tool {
 	t.Helper()
 
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()
-	_, err := connector.server.Connect(context.Background(), serverTransport, nil)
+	_, err := c.server.Connect(context.Background(), serverTransport, nil)
 	require.NoError(t, err)
 	session, err := mcp.NewClient(&mcp.Implementation{Name: "assistant", Version: "test"}, nil).
 		Connect(context.Background(), clientTransport, nil)
@@ -88,8 +88,8 @@ func notRecognized() TradingServiceResponseVo {
 		Outcome: TradingServiceIdentityNotRecognized, Content: "請重新登入"}
 }
 
-func (connector *connector) call(toolName string, accessToken string) ToolResultDto {
-	return connector.apiTools.Call(context.Background(), ToolCallDto{
+func (c *connector) call(toolName string, accessToken string) ToolResultDto {
+	return c.apiTools.Call(context.Background(), ToolCallDto{
 		ToolName: toolName, Arguments: noArguments(), AccessToken: accessToken})
 }
 

@@ -39,10 +39,10 @@ func NewBacktestResultDomain(content string) BacktestResultDomain {
 // nothing too long in it and nothing to explain comes back exactly as it arrived,
 // and so does anything that is not a backtest result at all — condensing must never be the
 // reason an answer does not reach the assistant.
-func (backtestResultDomain BacktestResultDomain) Condense() string {
-	condensed, isChanged := backtestPart{content: []byte(backtestResultDomain.content)}.Condense()
+func (b BacktestResultDomain) Condense() string {
+	condensed, isChanged := backtestPart{content: []byte(b.content)}.Condense()
 	if !isChanged {
-		return backtestResultDomain.content
+		return b.content
 	}
 
 	return string(condensed)

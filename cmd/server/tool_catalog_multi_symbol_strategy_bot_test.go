@@ -44,9 +44,9 @@ func TestWritingAStrategyBotForwardsTheSymbolListAsGiven(t *testing.T) {
 			`["BTCUSDT","btcusdt"]`,
 		} {
 			t.Run(abilityName+" "+givenSymbols, func(t *testing.T) {
-				request, buildError := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"symbols": json.RawMessage(givenSymbols)}))
+				request, err := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"symbols": json.RawMessage(givenSymbols)}))
 
-				require.NoError(t, buildError)
+				require.NoError(t, err)
 				assert.Contains(t, string(request.Body), `"symbols":`+givenSymbols)
 			})
 		}
@@ -57,9 +57,9 @@ func TestWritingAStrategyBotForwardsTheSymbolListAsGiven(t *testing.T) {
 func TestWritingAStrategyBotNeverForwardsASingleSymbol(t *testing.T) {
 	for _, abilityName := range bothStrategyBotWrites {
 		t.Run(abilityName, func(t *testing.T) {
-			request, buildError := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"symbol": json.RawMessage(`"SOLUSDT"`)}))
+			request, err := requestOf(t, abilityName, aBotWriteForm(map[string]json.RawMessage{"symbol": json.RawMessage(`"SOLUSDT"`)}))
 
-			require.NoError(t, buildError)
+			require.NoError(t, err)
 			assert.NotContains(t, string(request.Body), `"symbol"`)
 			assert.NotContains(t, string(request.Body), "SOLUSDT")
 		})
@@ -69,14 +69,14 @@ func TestWritingAStrategyBotNeverForwardsASingleSymbol(t *testing.T) {
 func TestWritingAStrategyBotWithoutSymbolsIsNotSent(t *testing.T) {
 	for _, abilityName := range bothStrategyBotWrites {
 		t.Run(abilityName, func(t *testing.T) {
-			_, buildError := requestOf(t, abilityName, map[string]json.RawMessage{
+			_, err := requestOf(t, abilityName, map[string]json.RawMessage{
 				"id":                     json.RawMessage(`"7"`),
 				"name":                   json.RawMessage(`"BTC 永續五倍"`),
 				"tradingStrategyId":      json.RawMessage(`3`),
 				"triggerIntervalMinutes": json.RawMessage(`15`),
 			})
 
-			assert.Error(t, buildError)
+			assert.Error(t, err)
 		})
 	}
 }
@@ -129,15 +129,15 @@ func TestReadingABotsRoundsCanAskForOneSymbol(t *testing.T) {
 		assert.Contains(t, symbol.Description, phrase)
 	}
 
-	narrowedRequest, narrowedError := requestOf(t, "trading_list_strategy_bot_runs", map[string]json.RawMessage{
+	narrowedRequest, err := requestOf(t, "trading_list_strategy_bot_runs", map[string]json.RawMessage{
 		"id":     json.RawMessage(`"3"`),
 		"symbol": json.RawMessage(`"ETHUSDT"`),
 	})
-	require.NoError(t, narrowedError)
+	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"symbol": "ETHUSDT"}, narrowedRequest.Query)
 
-	everyRequest, everyError := requestOf(t, "trading_list_strategy_bot_runs", map[string]json.RawMessage{"id": json.RawMessage(`"3"`)})
-	require.NoError(t, everyError)
+	everyRequest, err := requestOf(t, "trading_list_strategy_bot_runs", map[string]json.RawMessage{"id": json.RawMessage(`"3"`)})
+	require.NoError(t, err)
 	assert.Empty(t, everyRequest.Query)
 }
 

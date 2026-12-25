@@ -75,7 +75,7 @@ func NewTradingServiceProxy(baseURL string, requestTimeout time.Duration) *Tradi
 }
 
 // Send carries out one ask.
-func (tradingServiceProxy *TradingServiceProxy) Send(
+func (t *TradingServiceProxy) Send(
 	ctx context.Context,
 	request apitool.TradingServiceRequestVo,
 	accessToken string,
@@ -86,13 +86,13 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 	}
 
 	if request.LiveUpdateWaitLimit > 0 {
-		watchCtx, stopWatching := context.WithTimeout(ctx, request.LiveUpdateWaitLimit)
+		ctx, stopWatching := context.WithTimeout(ctx, request.LiveUpdateWaitLimit)
 		defer stopWatching()
 
 		question.accepting = "text/event-stream"
-		httpResponse, sendError := tradingServiceProxy.ask(watchCtx, question) //nolint:bodyclose // closed by FirstUpdate
-		if sendError != nil {
-			return apitool.TradingServiceResponseVo{}, sendError
+		httpResponse, err := t.ask(ctx, question) //nolint:bodyclose // closed by FirstUpdate
+		if err != nil {
+			return apitool.TradingServiceResponseVo{}, err
 		}
 
 		return liveAnswer{httpResponse: httpResponse, waitLimit: request.LiveUpdateWaitLimit}.FirstUpdate()
@@ -100,35 +100,35 @@ func (tradingServiceProxy *TradingServiceProxy) Send(
 
 	// The wait covers reading the answer as well as sending the ask, so it is held
 	// until this returns.
-	responseWaitLimit := tradingServiceProxy.requestTimeout
+	responseWaitLimit := t.requestTimeout
 	if request.ResponseWaitLimit > 0 {
 		responseWaitLimit = request.ResponseWaitLimit
 	}
-	askCtx, stopWaiting := context.WithTimeout(ctx, responseWaitLimit)
+	ctx, stopWaiting := context.WithTimeout(ctx, responseWaitLimit)
 	defer stopWaiting()
 
-	httpResponse, sendError := tradingServiceProxy.ask(askCtx, question) //nolint:bodyclose // closed by Response
-	if sendError != nil {
-		return apitool.TradingServiceResponseVo{}, sendError
+	httpResponse, err := t.ask(ctx, question) //nolint:bodyclose // closed by Response
+	if err != nil {
+		return apitool.TradingServiceResponseVo{}, err
 	}
 
-	return wholeAnswer{httpResponse: httpResponse}.Response(askCtx)
+	return wholeAnswer{httpResponse: httpResponse}.Response(ctx)
 }
 
-func (tradingServiceProxy *TradingServiceProxy) Inspect(
+func (t *TradingServiceProxy) Inspect(
 	ctx context.Context,
 	accessToken string,
 ) (connectorauthorization.ConnectorAuthorizationInspectionVo, error) {
-	askCtx, stopWaiting := context.WithTimeout(ctx, tradingServiceProxy.requestTimeout)
+	ctx, stopWaiting := context.WithTimeout(ctx, t.requestTimeout)
 	defer stopWaiting()
 
-	httpResponse, sendError := tradingServiceProxy.ask(askCtx, questionVo{ //nolint:bodyclose // closed by drainAndClose
+	httpResponse, err := t.ask(ctx, questionVo{ //nolint:bodyclose // closed by drainAndClose
 		method: http.MethodPost, path: "/oauth/introspection",
 		body:        []byte(url.Values{"token": {accessToken}}.Encode()),
 		contentType: "application/x-www-form-urlencoded", accepting: "application/json",
 	})
-	if sendError != nil {
-		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, sendError
+	if err != nil {
+		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, err
 	}
 	defer drainAndClose(httpResponse.Body)
 
@@ -138,12 +138,12 @@ func (tradingServiceProxy *TradingServiceProxy) Inspect(
 	}
 
 	var inspection connectorAuthorizationInspectionWire
-	decodeError := json.NewDecoder(io.LimitReader(httpResponse.Body, answerSizeCeiling)).Decode(&inspection)
+	err = json.NewDecoder(io.LimitReader(httpResponse.Body, answerSizeCeiling)).Decode(&inspection)
 	switch {
-	case decodeError == nil:
+	case err == nil:
 		return inspection.ToConnectorAuthorizationInspectionVo(), nil
-	case hasTimedOut(askCtx, decodeError):
-		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, transportError(askCtx, decodeError)
+	case hasTimedOut(ctx, err):
+		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, transportError(ctx, err)
 	default:
 		return connectorauthorization.ConnectorAuthorizationInspectionVo{}, fmt.Errorf(
 			"%w：交易服務回了一份看不懂的外掛授權確認", domainerror.ErrTradingServiceUnreachable)
@@ -164,19 +164,19 @@ type questionVo struct {
 }
 
 // ask is the one place a request actually leaves this process. The caller closes the body of the answer.
-func (tradingServiceProxy *TradingServiceProxy) ask(ctx context.Context, question questionVo) (*http.Response, error) {
+func (t *TradingServiceProxy) ask(ctx context.Context, question questionVo) (*http.Response, error) {
 	query := url.Values{}
 	for name, value := range question.query {
 		query.Set(name, value)
 	}
-	address := tradingServiceProxy.baseURL + question.path
+	address := t.baseURL + question.path
 	if len(query) > 0 {
 		address += "?" + query.Encode()
 	}
 
-	httpRequest, buildError := http.NewRequestWithContext(ctx, question.method, address, bytes.NewReader(question.body))
-	if buildError != nil {
-		return nil, fmt.Errorf("%w：%s", domainerror.ErrTradingServiceUnreachable, buildError.Error())
+	httpRequest, err := http.NewRequestWithContext(ctx, question.method, address, bytes.NewReader(question.body))
+	if err != nil {
+		return nil, fmt.Errorf("%w：%s", domainerror.ErrTradingServiceUnreachable, err.Error())
 	}
 	httpRequest.Header.Set("Accept", question.accepting)
 	if len(question.body) > 0 {
@@ -186,9 +186,9 @@ func (tradingServiceProxy *TradingServiceProxy) ask(ctx context.Context, questio
 		httpRequest.Header.Set("Authorization", "Bearer "+question.accessToken)
 	}
 
-	httpResponse, sendError := tradingServiceProxy.httpClient.Do(httpRequest)
-	if sendError != nil {
-		return nil, transportError(ctx, sendError)
+	httpResponse, err := t.httpClient.Do(httpRequest)
+	if err != nil {
+		return nil, transportError(ctx, err)
 	}
 
 	return httpResponse, nil
