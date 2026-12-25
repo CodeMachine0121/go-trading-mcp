@@ -6,9 +6,10 @@ import (
 	"time"
 )
 
+// How long a verdict is remembered: at most this long for an active one, and shorter for an inactive one.
 const (
-	connectorAuthorizationVerdictMemoryLimit = time.Minute
-	inactiveAuthorizationVerdictMemoryLimit  = 15 * time.Second
+	activeVerdictLifetime   = time.Minute
+	inactiveVerdictLifetime = 15 * time.Second
 )
 
 var ErrConnectorAuthorizationRejected = errors.New("外掛授權無效，或不是發給這個外掛的")
@@ -44,16 +45,16 @@ func (connectorAuthorizationDomain ConnectorAuthorizationDomain) IsGrantedTo(
 
 func (connectorAuthorizationDomain ConnectorAuthorizationDomain) RememberedUntil(now time.Time) time.Time {
 	if !connectorAuthorizationDomain.isActive {
-		return now.Add(inactiveAuthorizationVerdictMemoryLimit)
+		return now.Add(inactiveVerdictLifetime)
 	}
 
-	memoryLimit := now.Add(connectorAuthorizationVerdictMemoryLimit)
+	lifetimeEnd := now.Add(activeVerdictLifetime)
 	if !connectorAuthorizationDomain.expiresAt.IsZero() &&
-		connectorAuthorizationDomain.expiresAt.Before(memoryLimit) {
+		connectorAuthorizationDomain.expiresAt.Before(lifetimeEnd) {
 		return connectorAuthorizationDomain.expiresAt
 	}
 
-	return memoryLimit
+	return lifetimeEnd
 }
 
 func (connectorAuthorizationDomain ConnectorAuthorizationDomain) ToDto() ConnectorAuthorizationDto {
