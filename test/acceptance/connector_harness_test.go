@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -24,6 +25,8 @@ const (
 	startAttemptLimit      = 5
 	startWaitLimit         = 30 * time.Second
 	answerWaitLimit        = 30 * time.Second
+	// stopWaitLimit is longer than the time the program gives accepted requests to finish.
+	stopWaitLimit = 20 * time.Second
 )
 
 // connector is the built program, running with settings of its own.
@@ -132,6 +135,24 @@ func tryStartConnector(t *testing.T, backendURL string, settings []string) (*con
 	require.FailNow(t, "the connector did not answer in time", started.output.String())
 
 	return nil, false
+}
+
+// AskToStop sends the signal a deployment stops the program with.
+func (c *connector) AskToStop(t *testing.T) {
+	t.Helper()
+	require.NoError(t, c.command.Process.Signal(syscall.SIGTERM))
+}
+
+// ExitCode waits for the program to end.
+func (c *connector) ExitCode(t *testing.T) int {
+	t.Helper()
+	select {
+	case <-c.ended:
+	case <-time.After(stopWaitLimit):
+		require.FailNow(t, "the connector did not stop in time", c.output.String())
+	}
+
+	return c.command.ProcessState.ExitCode()
 }
 
 // httpAnswer is one HTTP response, read to its end.
