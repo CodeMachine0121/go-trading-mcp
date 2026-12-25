@@ -7,6 +7,7 @@ import (
 
 	"github.com/CodeMachine0121/go-trading-mcp/internal/application"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/controller"
+	_interface "github.com/CodeMachine0121/go-trading-mcp/internal/domain/interface"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/domain/service"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/clock"
 	"github.com/CodeMachine0121/go-trading-mcp/internal/infrastructure/persistence"
@@ -85,7 +86,7 @@ const connectorInstructions = "這個外掛讓你代使用者操作交易服務�
 
 func buildMcpServer(
 	applicationConfig ApplicationConfig,
-	tradingServiceProxy *tradingservice.TradingServiceProxy,
+	tradingServiceProxy _interface.ITradingServiceProxy,
 ) *mcp.Server {
 	apiToolService := service.NewApiToolService(
 		apiToolCatalog(
