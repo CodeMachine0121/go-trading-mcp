@@ -68,42 +68,40 @@ type privateFunctions map[string]*privateFunctionDomain
 
 // Add takes in the functions a package declares and their uses. Generated code and mocks neither declare nor use.
 func (p privateFunctions) Add(loaded loadedPackageVo) {
-	handwritten := slices.DeleteFunc(slices.Clone(loaded.files), func(file *ast.File) bool {
-		return ast.IsGenerated(file) || strings.HasSuffix(loaded.positions.Position(file.Package).Filename, "_mock.go")
-	})
-	declared := map[types.Object]*privateFunctionDomain{}
-	for _, file := range handwritten {
-		for _, declaration := range file.Decls {
-			function, isFunction := declaration.(*ast.FuncDecl)
-			if !isFunction || function.Name.IsExported() || slices.Contains([]string{"main", "init", "_"}, function.Name.Name) {
-				continue
-			}
-			name := loaded.NameOf(function)
-			if p[name.String()] == nil {
-				p[name.String()] = &privateFunctionDomain{name: name, position: loaded.PositionOf(function.Name), callers: map[string]functionNameVo{}}
-			}
-			declared[loaded.info.Defs[function.Name]] = p[name.String()]
+	declarations := []ast.Decl{}
+	for _, file := range loaded.files {
+		if !ast.IsGenerated(file) && !strings.HasSuffix(loaded.positions.Position(file.Package).Filename, "_mock.go") {
+			declarations = append(declarations, file.Decls...)
 		}
+	}
+
+	declared := map[types.Object]*privateFunctionDomain{}
+	for _, declaration := range declarations {
+		function, isFunction := declaration.(*ast.FuncDecl)
+		if !isFunction || function.Name.IsExported() || slices.Contains([]string{"main", "init", "_"}, function.Name.Name) {
+			continue
+		}
+		name := loaded.NameOf(function)
+		if p[name.String()] == nil {
+			p[name.String()] = &privateFunctionDomain{name: name, position: loaded.PositionOf(function.Name), callers: map[string]functionNameVo{}}
+		}
+		declared[loaded.info.Defs[function.Name]] = p[name.String()]
 	}
 	for _, method := range loaded.MethodsInterfacesNeed() {
 		if function, found := declared[method]; found {
 			function.isNeededByInterface = true
 		}
 	}
-	for _, file := range handwritten {
-		for _, declaration := range file.Decls {
-			caller := loaded.NameOf(declaration)
-			ast.Inspect(declaration, func(node ast.Node) bool {
-				identifier, isIdentifier := node.(*ast.Ident)
-				if !isIdentifier {
-					return true
-				}
-				if used, isFunction := loaded.info.Uses[identifier].(*types.Func); isFunction && declared[used.Origin()] != nil {
-					declared[used.Origin()].callers[loaded.PositionOf(identifier)] = caller
-				}
-				return true
-			})
-		}
+
+	for _, declaration := range declarations {
+		caller := loaded.NameOf(declaration)
+		ast.Inspect(declaration, func(node ast.Node) bool {
+			identifier, _ := node.(*ast.Ident)
+			if used, isFunction := loaded.info.Uses[identifier].(*types.Func); isFunction && declared[used.Origin()] != nil {
+				declared[used.Origin()].callers[loaded.PositionOf(identifier)] = caller
+			}
+			return true
+		})
 	}
 }
 
