@@ -150,11 +150,12 @@ func TestConcurrentFindAndSaveAreRaceFree(t *testing.T) {
 			defer group.Done()
 			for step := range 200 {
 				token := "token-" + strconv.Itoa((id*31+step)%100)
-				if step%3 == 0 {
+				switch step % 3 {
+				case 0:
 					repository.Save(token, aLiveVerdict(), savedAt)
-				} else if step%3 == 1 {
+				case 1:
 					repository.Save(token, inactiveVerdict, savedAt)
-				} else {
+				default:
 					_, _ = repository.Find(token, savedAt.Add(5*time.Second))
 				}
 			}
