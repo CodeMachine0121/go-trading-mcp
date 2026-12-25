@@ -110,8 +110,9 @@ func TestConnector_PeeksAtTheFirstLiveUpdate(t *testing.T) {
 	})
 
 	// The wait limit is left at ten seconds: an answer that waits for the line to end would come much later than this one.
+	connector := startConnector(t, backend.URL)
 	asked := time.Now()
-	reply := startConnector(t, backend.URL).CallTool(t, peekLiveTool, peekLiveArguments)
+	reply := connector.CallTool(t, peekLiveTool, peekLiveArguments)
 
 	assert.Equal(t, toolReply{Text: `{"status":"forming"}`}, reply)
 	assert.Less(t, time.Since(asked), 8*time.Second)
