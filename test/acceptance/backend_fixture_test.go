@@ -13,10 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// recordedFolder holds what tools/backendanswers wrote. Its files are never edited by hand.
+// recordedFolder holds answers of the real trading service. They are kept by hand: nothing compares them with it.
 const recordedFolder = "backend"
 
-// TestRecordedAnswers_ShowWhatTheyAreRecordedFor notices a new recording that lost the state a condenser is tested
+// TestRecordedAnswers_ShowWhatTheyAreRecordedFor notices a changed answer that lost the state a condenser is tested
 // with.
 func TestRecordedAnswers_ShowWhatTheyAreRecordedFor(t *testing.T) {
 	tests := []struct {
