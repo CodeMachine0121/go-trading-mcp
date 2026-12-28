@@ -5,7 +5,7 @@ model or AI provider runs the review. Keep it short and concrete; add a rule whe
 human finds a class of bug the review missed, or when the review keeps raising the same
 false alarm.
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-28
 
 > The commit that moves a file also updates the paths below: a path left behind silently lowers the risk of a security
 > change.
@@ -25,7 +25,8 @@ A hit on any of these is always `Important`, even if the code otherwise works.
 - **Invalid test doubles or stale mocks:** Hand-written fake/stub repository or proxy types instead of generated mocks, a `repository_mock.go` out of sync with its `repository.go`, or an expectation without `Once()` or `Times(n)`, which accepts any number of calls.
 - **Interface / abstraction violations:** `interface` declared inside an implementation file or used to abstract pure data instead of behavior; external service interface named after a provider rather than a capability (`I{Capability}Proxy`).
 - **Catalogue budget:** a size limit raised, or how-to-read text added to a tool description instead of a `readingHint`.
-- **What the assistant sees changed without saying so:** a golden (`test/acceptance/testdata/golden/**`) or a recorded answer (`test/acceptance/testdata/backend/**`) differs, and the commit does not state the external change that caused it. A commit that claims to move or tidy code never changes one.
+- **What the assistant sees changed without saying so:** a golden (`test/acceptance/testdata/golden/**`) or a recorded answer (`test/acceptance/testdata/backend/**`) differs, and the commit does not state the external change that caused it. A commit that claims to move or tidy code never changes one. The recorded answers are kept by hand and nothing compares them with the real service, so the reviewer compares a changed one with the trading service's change.
+- **A check that needs Docker or a real PostgreSQL:** a test or a tool that starts or requires either one.
 - **An exception nobody agreed to:** an entry added to `tools/singleuse/exceptions.go` without the owner's agreement.
 - **A test that no longer runs:** a move leaves fewer tests than before (`go test -list . ./...`), or an expected value was edited to make a refactor pass.
 
@@ -103,3 +104,4 @@ survives.
 | 2026-12-18 | Initial rules | Derived from `CLAUDE.md`, `.claude/rules/`, `Makefile`, and `.github/workflows/ci.yml` |
 | 2026-12-25 | Goldens, recorded answers and the `singleuse` exceptions: fail conditions and Sensitive paths; lint replaces `gofmt` | They are what proves that the move to feature folders changes nothing, so a quiet edit to them hides exactly what they are there to show |
 | 2026-12-26 | Paths and conditions follow the feature folders; the composition root and `.mockery.yml` are Sensitive; mock expectations say how often | `dependencies.go` decides what is guarded, `.mockery.yml` what is mocked, and testify accepts any number of calls where gomock accepted one |
+| 2026-12-28 | Recorded answers are kept by hand; no check may need Docker or a real PostgreSQL | Owner decision: the tool that recorded and compared them ran the trading service on PostgreSQL in Docker, and was removed |

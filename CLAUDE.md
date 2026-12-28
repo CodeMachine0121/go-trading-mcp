@@ -27,7 +27,7 @@
 | :--- | :--- |
 | 加或改一個能力（名稱、參數、說明、回答） | 架構檔（「加或改一個能力」）；大小上限見 [README.md](README.md) |
 | golden 測試失敗 | [testing/go-package-by-feature.md](.claude/rules/testing/go-package-by-feature.md)（「Golden」：重構改到就是程式錯了；有意要改才 `-update`） |
-| 交易服務改了 DTO、controller 或 JSON tag | [testing/go-package-by-feature.md](.claude/rules/testing/go-package-by-feature.md)（`tools/backendanswers -check`） |
+| 交易服務改了 DTO、controller 或 JSON tag | [testing/go-package-by-feature.md](.claude/rules/testing/go-package-by-feature.md)（「Golden」：手動更新 `backend/` 的回答） |
 | 決定一段程式碼要放哪個 feature / 資料夾 | [architecture/go-package-by-feature.md](.claude/rules/architecture/go-package-by-feature.md)（目錄結構） |
 | 新增 domain model、DTO、VO | 架構檔、[naming.md](.claude/rules/naming.md) |
 | 精簡一種回答，或附上怎麼讀的說明 | 架構檔（規則放該 feature 的 Domain Model；數字以原文轉交） |
@@ -116,8 +116,8 @@ reviewer runs `/contract` and `/review` in a fresh sub-session with an explicit 
    No agent runs `gh pr merge`.
 
 This connector reads the API of `go-trading` as it is today. A change it needs there is agreed with that repository first,
-and a pull request there that touches a DTO, a controller or a JSON tag is checked with `tools/backendanswers -check`
-before it merges.
+and a pull request there that touches a DTO, a controller or a JSON tag needs the recorded answers here
+(`test/acceptance/testdata/backend/`) updated by hand: nothing compares them with the real service.
 
 ### Waiting and hand-off
 
@@ -146,5 +146,4 @@ make test                          # go test -race ./...
 make acceptance                    # builds the connector, starts it and calls it over HTTP; needs only Go
 ```
 
-CI runs all of these and `govulncheck` on Linux. `tools/backendanswers -check` needs Docker and a checkout of `go-trading`,
-so it runs by hand.
+CI runs all of these and `govulncheck` on Linux. No test or tool may need Docker or a real PostgreSQL.
