@@ -44,8 +44,7 @@ go-trading-mcp/
 │       └── memory/             授權確認結果的短暫記憶
 ├── test/acceptance/            從外部驅動組裝好的程式（build tag: acceptance）
 └── tools/
-    ├── singleuse/              CI 檢查：只被一處使用的 private function / method
-    └── backendanswers/         從真的交易服務錄下測試用的回答
+    └── singleuse/              CI 檢查：只被一處使用的 private function / method
 ```
 
 feature 的名字跟著交易服務（go-trading）的 package 走，同一件事在兩邊叫同一個名字。

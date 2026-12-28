@@ -59,7 +59,7 @@ make acceptance   # 驗收測試：編譯外掛、啟動它、透過 HTTP 呼叫
 | :--- | :--- | :--- |
 | `golden/catalogue/` | `tools/list`、`initialize` 的本文，以及每個能力送出的請求 | `-update` 寫出 |
 | `golden/condenser/` | 每一種回答交給助理時的文字 | `-update` 寫出 |
-| `backend/` | 真的交易服務的回答，原始位元組，附 `manifest.json` | `tools/backendanswers` 錄下，**不手改** |
+| `backend/` | 真的交易服務的回答，原始位元組，附 `manifest.json` | 當初從真的交易服務錄下，現在**由人手維護** |
 | `edge/` | 小的、手寫的回答，用來測上限與怪形狀 | 手寫 |
 
 - 比對用 `assertGolden`，一個位元組不同就失敗。不解碼、不排版、不補換行。
@@ -72,15 +72,13 @@ make acceptance   # 驗收測試：編譯外掛、啟動它、透過 HTTP 呼叫
 2. 逐檔看過差異。
 3. golden 跟造成它改變的程式放同一個 commit，訊息寫清楚助理現在看到的有什麼不同。
 
-**交易服務的回答變了沒**，fixture 自己看不出來，要對著新的 commit 比：
+**交易服務的回答變了沒**，沒有工具會比對，`backend/` 由人手維護。交易服務的 PR 只要動到 DTO、controller 或 JSON tag：
 
-```bash
-go run ./tools/backendanswers -backend ../go-trading -commit <commit> -check   # 只比對
-go run ./tools/backendanswers -backend ../go-trading -commit <commit>          # 重新錄
-```
+1. 照那個 PR 改 `backend/` 裡對應的回答：欄位的名稱、順序、有沒有出現，都跟交易服務送出的一樣。
+2. 照上面的步驟更新 golden，兩者放同一個 commit，訊息寫清楚是交易服務的哪個改變。
 
-它需要 Docker，會自己開一個丟棄式的 PostgreSQL，結束就收掉；交易服務的資料夾只會被讀。交易服務的 PR 只要動到 DTO、controller 或
-JSON tag，合併之前就先跑 `-check`。它只在錄製時的 `GOARCH` 上比對，因為不同架構的比率最後幾位可能不同。
+`manifest.json` 的 `backendCommit` 與 `goarch` 是當初錄製的來源，不代表現在的交易服務。
+**測試與工具都不准需要 Docker 或真的 PostgreSQL。**
 
 ## 與共用規則的差異（本架構覆寫）
 

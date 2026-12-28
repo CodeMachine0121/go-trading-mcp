@@ -519,7 +519,6 @@ curl localhost:8090/health   # {"status":"Healthy"}
 | `make singleuse` | 找出只被一處使用的 private function / method |
 | `make mock` | 重新產生 mock（mockery，設定在 `.mockery.yml`） |
 | `make vet` | 靜態檢查 |
-| `go run ./tools/backendanswers -backend ../go-trading -commit <commit> -check` | 交易服務的回答跟錄下的還一不一樣（需要 Docker） |
 
 mockery 由 `go run` 以固定版本執行，不需要另外安裝，也不進 `go.mod`。
 
@@ -547,8 +546,8 @@ internal/
     ├── tradingservice/     ★ 唯一呼叫交易服務的地方（含即時跟盤那條線）
     └── memory/             外掛授權確認結果的短暫記憶（只記指紋）
 
-test/acceptance/            驗收測試：從外部呼叫編譯好的外掛
-tools/                      singleuse（CI 檢查）、backendanswers（錄下交易服務的回答）
+test/acceptance/            驗收測試：從外部呼叫編譯好的外掛；交易服務的回答（testdata/backend/）由人手維護
+tools/                      singleuse（CI 檢查）
 ```
 
 依賴方向一律指向業務核心：`infrastructure/` 認得 feature，feature 不認得它。每個資料夾是什麼見
